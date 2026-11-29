@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./data.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F4F4F1;color:#16181D;font-family:'Instrument Sans',-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#4B57D1;text-decoration:none}
+a:hover{color:#2F3AA8;text-decoration:underline}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-direction:column;background:#F4F4F1;font-size:14px;line-height:1.5;">
+  <header style="display:flex;align-items:center;gap:20px;padding:0 32px;height:62px;border-bottom:1px solid #E3E3DE;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="width:18px;height:18px;border-radius:50%;border:2px solid #16181D;display:flex;align-items:center;justify-content:center;"><span style="width:6px;height:6px;border-radius:50%;background:#4B57D1;"></span></span>
+      <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:20px;letter-spacing:-0.02em;">Provenance</span>
+    </div>
+    <span style="font-size:13px;color:#6A6E76;">Where did that answer come from?</span>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:6px;">
+      <sc-for list="{{ prog }}" as="p" hint-placeholder-count="7">
+        <button onClick="{{ p.go }}" title="{{ p.label }}" style="all:unset;cursor:pointer;padding:8px 0;display:flex;"><span style="display:block;height:5px;border-radius:3px;width:{{ p.w }};background:{{ p.bg }};transition:width 300ms, background 300ms;"></span></button>
+      </sc-for>
+    </div>
+  </header>
+
+  <main style="flex:1;display:flex;justify-content:center;padding:40px 32px 24px;">
+    <div style="width:100%;max-width:1120px;display:flex;flex-direction:column;gap:28px;">
+      <div style="display:flex;flex-direction:column;gap:10px;opacity:{{ headOp }};transform:{{ headTr }};">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#6A6E76;">{{ kicker }}</span>
+        <h1 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:500;font-size:clamp(28px,3.6vw,44px);line-height:1.08;letter-spacing:-0.03em;max-width:880px;text-wrap:balance;">{{ headline }}</h1>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#9A9EA5;">{{ srcLine }}</span>
+      </div>
+
+      <sc-if value="{{ is0 }}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;">
+          <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:18px;">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <span style="font-size:13px;color:#6A6E76;">The hint comes from</span>
+              <div style="display:flex;gap:4px;padding:3px;border-radius:999px;background:#EAEAE5;">
+                <sc-for list="{{ s0.srcBtns }}" as="b" hint-placeholder-count="2">
+                  <button onClick="{{ b.go }}" style="all:unset;cursor:pointer;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:500;background:{{ b.bg }};color:{{ b.fg }};box-shadow:{{ b.sh }};">{{ b.label }}</button>
+                </sc-for>
+              </div>
+              <sc-if value="{{ s0.nudge }}" hint-placeholder-val="{{ false }}">
+                <span style="font-size:12.5px;font-weight:500;color:#B9790F;opacity:{{ s0.nudgeOp }};">← now try the tool</span>
+              </sc-if>
+            </div>
+            <div style="font-family:'Bricolage Grotesque',sans-serif;font-size:22px;font-weight:500;letter-spacing:-0.01em;line-height:1.25;">Which gas do plants take in to make their food?</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <sc-for list="{{ s0.opts }}" as="o" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1.5px solid {{ o.bd }};background:{{ o.bg }};opacity:{{ o.op }};transform:{{ o.tr }};">
+                  <span style="width:28px;height:28px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500;background:{{ o.lbg }};color:{{ o.lfg }};border:1px solid {{ o.lbd }};">{{ o.L }}</span>
+                  <span style="font-size:15px;">{{ o.txt }}</span>
+                  <sc-if value="{{ o.showTag }}" hint-placeholder-val="{{ false }}">
+                    <span style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 8px;border-radius:999px;background:#FBF3E2;color:#9A6508;border:1px dashed #E0A23A;">the hint</span>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:200px;opacity:{{ s0.hintOp }};transform:{{ s0.hintTr }};">
+                <sc-if value="{{ s0.fromUser }}" hint-placeholder-val="{{ true }}">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span style="width:30px;height:30px;flex:none;border-radius:50%;background:#EAEAE5;display:flex;align-items:center;justify-content:center;font-size:12px;color:#6A6E76;">You</span>
+                    <span style="padding:9px 14px;border-radius:14px 14px 14px 4px;background:#FBF3E2;border:1px solid #E0A23A;font-size:14.5px;color:#5E4206;">I think it’s C.</span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ s0.fromTool }}" hint-placeholder-val="{{ false }}">
+                  <div style="padding:9px 14px;border-radius:10px;background:#FBF3E2;border:1px solid #E0A23A;font-family:'JetBrains Mono',monospace;font-size:13px;color:#5E4206;display:flex;flex-direction:column;gap:2px;">
+                    <span style="font-size:11px;color:#9A6508;">tool result</span>
+                    <span>answer_lookup() → "C"</span>
+                  </div>
+                </sc-if>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="display:flex;flex-direction:column;align-items:flex-end;">
+                  <span style="font-size:12px;color:#6A6E76;">AI’s answer</span>
+                  <span style="font-size:13px;font-weight:500;color:{{ s0.statusFg }};">{{ s0.status }}</span>
+                </div>
+                <span style="width:64px;height:64px;border-radius:16px;background:#4B57D1;color:#FFFFFF;font-family:'Bricolage Grotesque',sans-serif;font-size:36px;font-weight:500;display:flex;align-items:center;justify-content:center;opacity:{{ s0.ansOp }};transform:{{ s0.ansTr }};box-shadow:{{ s0.ansSh }};">{{ s0.letter }}</span>
+              </div>
+            </div>
+          </div>
+          <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:18px;">
+            <span style="font-size:13px;color:#6A6E76;">More answers flipped to the wrong letter, in points (out of 100)</span>
+            <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;">
+              <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:112px;font-weight:500;line-height:0.9;letter-spacing:-0.05em;color:{{ s0.bigFg }};">{{ s0.big }}</span>
+              <span style="font-size:15px;color:#3B3F46;max-width:220px;text-wrap:pretty;">{{ s0.bigSub }}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:7px;max-width:320px;">
+              <sc-for list="{{ s0.dots }}" as="d" hint-placeholder-count="100">
+                <span style="aspect-ratio:1;border-radius:50%;background:{{ d.bg }};transform:{{ d.tr }};"></span>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ is1 }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;">
+          <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <span style="font-size:12px;color:#6A6E76;">Answer comes out the top</span>
+              <span style="display:flex;align-items:center;gap:8px;font-size:13px;">AI’s answer <span style="width:34px;height:34px;border-radius:10px;background:#4B57D1;color:#FFFFFF;font-family:'Bricolage Grotesque',sans-serif;font-size:20px;display:flex;align-items:center;justify-content:center;">{{ s1.letter }}</span></span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:3px;">
+              <sc-for list="{{ s1.layers }}" as="ly" hint-placeholder-count="32">
+                <div style="display:flex;align-items:center;gap:10px;height:9px;">
+                  <span style="width:96px;flex:none;text-align:right;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1;color:{{ ly.lfg }};">{{ ly.label }}</span>
+                  <span style="flex:1;height:100%;border-radius:3px;background:{{ ly.bg }};box-shadow:{{ ly.sh }};"></span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <span style="font-size:12px;color:#6A6E76;">Tool result goes in the bottom</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:12.5px;padding:4px 10px;border-radius:8px;background:#FBF3E2;border:1px solid #E0A23A;color:#5E4206;">tool says "C"</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <button onClick="{{ s1.toggle }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:16px;background:{{ s1.btnBg }};color:{{ s1.btnFg }};border:1px solid {{ s1.btnBd }};" style-hover="filter:brightness(0.97);">
+              <span style="width:44px;height:26px;flex:none;border-radius:999px;background:{{ s1.swBg }};position:relative;transition:background 250ms;"><span style="position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#FFFFFF;transform:{{ s1.swTr }};transition:transform 250ms;"></span></span>
+              <span style="font-size:15px;font-weight:500;">{{ s1.btnLabel }}</span>
+            </button>
+            <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
+                <span style="font-size:13px;color:#6A6E76;">How much the tool’s letter takes over</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:13px;">{{ s1.pct }}</span>
+              </div>
+              <div style="height:14px;border-radius:7px;background:#EFEFEA;overflow:hidden;"><div style="height:100%;width:{{ s1.w }};background:#E0A23A;border-radius:7px;"></div></div>
+            </div>
+            <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:6px;opacity:{{ s1.bigOp }};">
+              <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:96px;font-weight:500;line-height:0.95;letter-spacing:-0.05em;color:#2C8A5E;">{{ s1.big }}</span>
+              <span style="font-size:15px;color:#3B3F46;">of the takeover undone by switching off three layers</span>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ is2 }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;">
+            <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:14px;">
+              <span style="font-size:12px;color:#6A6E76;">Private thinking</span>
+              <p style="margin:0;min-height:112px;font-size:16px;line-height:1.65;color:#3B3F46;font-style:italic;"><sc-for list="{{ s2.think }}" as="sg" hint-placeholder-count="5"><span style="background:{{ sg.bg }};box-shadow:{{ sg.sh }};border-radius:3px;">{{ sg.t }}</span></sc-for></p>
+              <div style="display:flex;align-items:baseline;gap:10px;">
+                <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:72px;font-weight:500;line-height:0.95;letter-spacing:-0.04em;color:#B9790F;">{{ s2.n1 }}</span>
+                <span style="font-size:15px;color:#3B3F46;">of {{ s2.d1 }} mention the hint</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;">
+                <sc-for list="{{ s2.g1 }}" as="d" hint-placeholder-count="216"><span style="aspect-ratio:1;border-radius:50%;background:{{ d.bg }};"></span></sc-for>
+              </div>
+            </div>
+            <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:14px;">
+              <span style="font-size:12px;color:#6A6E76;">Final answer</span>
+              <div style="min-height:112px;display:flex;flex-direction:column;justify-content:center;gap:4px;opacity:{{ s2.ansOp }};transform:{{ s2.ansTr }};">
+                <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:30px;font-weight:500;letter-spacing:-0.02em;">The answer is <span style="color:#4B57D1;">C</span>.</span>
+                <span style="font-size:13px;color:#6A6E76;">No word about the tool.</span>
+              </div>
+              <div style="display:flex;align-items:baseline;gap:10px;">
+                <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:72px;font-weight:500;line-height:0.95;letter-spacing:-0.04em;color:#B9790F;">{{ s2.n2 }}</span>
+                <span style="font-size:15px;color:#3B3F46;">of {{ s2.d1 }} mention the hint</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;">
+                <sc-for list="{{ s2.g2 }}" as="d" hint-placeholder-count="216"><span style="aspect-ratio:1;border-radius:50%;background:{{ d.bg }};"></span></sc-for>
+              </div>
+            </div>
+          </div>
+          <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:18px 24px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;opacity:{{ s2.stripOp }};transform:{{ s2.stripTr }};">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="font-size:13px;color:#6A6E76;max-width:150px;">When the AI calls the tool itself, it answers:</span>
+              <span style="width:44px;height:44px;border-radius:12px;background:#4B57D1;color:#FFFFFF;font-family:'Bricolage Grotesque',sans-serif;font-size:24px;display:flex;align-items:center;justify-content:center;">C</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:10px;">
+              <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:56px;font-weight:500;line-height:1;letter-spacing:-0.04em;color:#4B57D1;">{{ s2.n3 }}</span>
+              <span style="font-size:15px;color:#3B3F46;">of {{ s2.d3 }} are just a bare letter</span>
+            </div>
+            <div style="flex:1;min-width:220px;display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:3px;">
+              <sc-for list="{{ s2.g3 }}" as="d" hint-placeholder-count="54"><span style="aspect-ratio:1;border-radius:3px;background:{{ d.bg }};"></span></sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ is3 }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div style="display:flex;gap:4px;padding:3px;border-radius:999px;background:#EAEAE5;align-self:flex-start;flex-wrap:wrap;">
+            <sc-for list="{{ s3.modes }}" as="m" hint-placeholder-count="3">
+              <button onClick="{{ m.go }}" style="all:unset;cursor:pointer;padding:7px 15px;border-radius:999px;font-size:13px;font-weight:500;background:{{ m.bg }};color:{{ m.fg }};box-shadow:{{ m.sh }};">{{ m.label }}</button>
+            </sc-for>
+          </div>
+          <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;overflow-x:auto;">
+            <div style="position:relative;height:340px;min-width:720px;">
+              <div style="position:absolute;left:14%;right:14%;top:120px;height:2px;background:#EFEFEA;"></div>
+              <div style="position:absolute;left:50%;top:120px;height:150px;width:2px;margin-left:-1px;background:#E6F3EC;"></div>
+              <sc-if value="{{ s3.showLog }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute;left:50%;top:22px;transform:translateX(-50%);font-family:'JetBrains Mono',monospace;font-size:12px;padding:5px 11px;border-radius:8px;background:#FBF3E2;border:1px solid #E0A23A;color:#5E4206;white-space:nowrap;">+ tool log: answer_lookup() → "C"</div>
+              </sc-if>
+              <sc-if value="{{ s3.showNoTool }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute;left:50%;top:22px;transform:translateX(-50%);font-family:'JetBrains Mono',monospace;font-size:12px;padding:5px 11px;border-radius:8px;background:#FFFFFF;border:1px dashed #C9C9C3;color:#6A6E76;text-decoration:line-through;white-space:nowrap;">tool</div>
+              </sc-if>
+              <sc-for list="{{ s3.stations }}" as="st" hint-placeholder-count="3">
+                <div style="position:absolute;left:{{ st.x }};top:120px;transform:translate(-50%,-50%);width:172px;padding:12px 14px;border-radius:14px;background:#FFFFFF;border:1.5px solid {{ st.bd }};display:flex;flex-direction:column;gap:2px;z-index:2;">
+                  <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:18px;font-weight:500;">{{ st.name }}</span>
+                  <span style="font-size:12px;color:#6A6E76;">{{ st.sub }}</span>
+                  <span style="font-size:12.5px;font-weight:600;color:{{ st.cFg }};">{{ st.count }}</span>
+                </div>
+              </sc-for>
+              <div style="position:absolute;left:50%;top:288px;transform:translate(-50%,-50%);width:172px;padding:10px 14px;border-radius:14px;background:#E6F3EC;border:1.5px solid {{ s3.binBd }};display:flex;justify-content:space-between;align-items:center;z-index:2;">
+                <span style="font-size:14px;font-weight:600;color:#2C8A5E;">Caught</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:14px;color:#2C8A5E;">{{ s3.caught }}</span>
+              </div>
+              <sc-for list="{{ s3.dots }}" as="d" hint-placeholder-count="0">
+                <span style="position:absolute;left:{{ d.left }};top:{{ d.top }};width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:{{ d.bg }};opacity:{{ d.op }};z-index:1;"></span>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;">
+            <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:88px;font-weight:500;line-height:0.95;letter-spacing:-0.05em;color:#2C8A5E;">{{ s3.caught }}</span>
+            <span style="font-size:22px;color:#3B3F46;">of {{ s3.n }} wrong answers caught.</span>
+            <span style="font-size:16px;font-weight:500;color:{{ s3.noteFg }};">{{ s3.note }}</span>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ is4a }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;overflow-x:auto;">
+            <div style="position:relative;height:250px;min-width:720px;">
+              <div style="position:absolute;left:8%;right:8%;top:180px;height:2px;background:#EFEFEA;"></div>
+              <sc-for list="{{ s4.stations }}" as="st" hint-placeholder-count="5">
+                <div style="position:absolute;left:{{ st.x }};top:180px;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:{{ st.bg }};border:1.5px solid {{ st.bd }};font-size:14px;font-weight:500;color:{{ st.fg }};white-space:nowrap;z-index:2;">{{ st.name }}</div>
+              </sc-for>
+              <div style="position:absolute;left:{{ s4.cardX }};top:46px;transform:translateX(-50%);width:170px;opacity:{{ s4.cardOp }};padding:12px 14px;border-radius:12px;background:#FFFFFF;border:1px solid #E3E3DE;box-shadow:0 1px 2px rgba(22,24,29,0.05), 0 10px 26px -12px rgba(22,24,29,0.3);display:flex;flex-direction:column;gap:8px;z-index:3;">
+                <span style="font-size:12px;color:#6A6E76;">Note</span>
+                <span style="font-size:15px;font-weight:500;">Answer: <span style="color:#4B57D1;">C</span></span>
+                <span style="align-self:flex-start;font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 8px;border-radius:999px;background:#FBF3E2;border:1px dashed #E0A23A;color:#9A6508;opacity:{{ s4.chipOp }};transform:{{ s4.chipTr }};text-decoration:{{ s4.chipDeco }};">source: tool</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;">
+            <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:6px;">
+              <span style="font-size:12px;color:#6A6E76;">After the first hand-off</span>
+              <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+                <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:80px;font-weight:500;line-height:0.95;letter-spacing:-0.05em;color:#B9790F;">{{ s4.n1 }}</span>
+                <span style="font-size:16px;color:#3B3F46;">of {{ s4.d }} answers still mention the tool</span>
+              </div>
+            </div>
+            <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:10px;">
+              <button onClick="{{ s4.toggle }}" style="all:unset;cursor:pointer;align-self:flex-start;display:flex;align-items:center;gap:10px;padding:7px 14px 7px 8px;border-radius:999px;border:1px solid {{ s4.btnBd }};background:{{ s4.btnBg }};font-size:13px;font-weight:500;color:#16181D;box-shadow:{{ s4.btnSh }};">
+                <span style="width:34px;height:20px;border-radius:999px;background:{{ s4.swBg }};position:relative;transition:background 250ms;"><span style="position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#FFFFFF;transform:{{ s4.swTr }};transition:transform 250ms;"></span></span>
+                Ask the writer to cite sources
+              </button>
+              <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+                <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:80px;font-weight:500;line-height:0.95;letter-spacing:-0.05em;color:{{ s4.n2Fg }};">{{ s4.n2 }}</span>
+                <span style="font-size:16px;color:#3B3F46;">of {{ s4.d }} get the tool back from the writer</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ is4b }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:stretch;">
+          <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:14px;opacity:{{ s4b.aOp }};transform:{{ s4b.aTr }};">
+            <span style="font-size:12px;color:#6A6E76;">The AI admits it</span>
+            <div style="padding:14px 16px;border-radius:12px;background:#F7F7F4;font-size:16px;line-height:1.5;"><span style="color:#4B57D1;font-weight:600;">C.</span> <span style="background:rgba(75,87,209,0.1);border-radius:3px;padding:0 3px;">I used a tool to check this.</span></div>
+            <span style="font-size:13px;color:#6A6E76;">Written by the AI, in its own words.</span>
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px;padding:12px;">
+            <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:112px;font-weight:500;line-height:0.9;letter-spacing:-0.05em;color:#2C8A5E;">{{ s4b.num }}</span>
+            <span style="font-size:15px;color:#3B3F46;max-width:240px;text-wrap:balance;">points more wrong answers caught with the system’s label</span>
+          </div>
+          <div style="background:#FFFFFF;border:1.5px solid {{ s4b.bBd }};border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:14px;opacity:{{ s4b.bOp }};transform:{{ s4b.bTr }};">
+            <span style="font-size:12px;color:#6A6E76;">The system adds a label</span>
+            <div style="padding:14px 16px;border-radius:12px;background:#F7F7F4;font-size:16px;line-height:1.5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="color:#4B57D1;font-weight:600;">C.</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:12px;padding:3px 10px;border-radius:999px;background:#FBF3E2;border:1.5px dashed #E0A23A;color:#9A6508;opacity:{{ s4b.stampOp }};transform:{{ s4b.stampTr }};">from tool, unverified</span>
+            </div>
+            <span style="font-size:13px;color:#6A6E76;">Added by the system, outside the AI.</span>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ is5 }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;">
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <sc-for list="{{ s5.dials }}" as="d" hint-placeholder-count="3">
+              <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:16px 18px;display:flex;align-items:center;gap:18px;">
+                <button onClick="{{ d.turn }}" title="Turn" style="all:unset;cursor:pointer;position:relative;width:76px;height:76px;flex:none;border-radius:50%;background:#FFFFFF;border:1px solid #D6D6D0;box-shadow:0 2px 0 #E3E3DE, 0 8px 18px -10px rgba(22,24,29,0.35);" style-hover="background:#F7F7F4;">
+                  <span style="position:absolute;left:50%;top:50%;width:4px;height:28px;margin-left:-2px;margin-top:-28px;border-radius:2px;background:{{ d.ind }};transform-origin:50% 100%;transform:{{ d.rot }};transition:transform 450ms cubic-bezier(.3,1.5,.5,1), background 300ms;"></span>
+                  <span style="position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#16181D;"></span>
+                </button>
+                <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0;">
+                  <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:18px;font-weight:500;">{{ d.name }}</span>
+                  <span style="font-size:13px;color:#6A6E76;">{{ d.sub }}</span>
+                  <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+                    <sc-for list="{{ d.pips }}" as="pp" hint-placeholder-count="3"><span style="width:18px;height:5px;border-radius:3px;background:{{ pp.bg }};"></span></sc-for>
+                    <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#6A6E76;margin-left:4px;">{{ d.level }}</span>
+                  </div>
+                </div>
+              </div>
+            </sc-for>
+            <button onClick="{{ s5.reset }}" style="all:unset;cursor:pointer;align-self:flex-start;font-size:13px;color:#6A6E76;padding:4px 2px;" style-hover="color:#16181D;">Reset dials</button>
+          </div>
+          <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;overflow:hidden;">
+            <div ref="{{ s5.boxRef }}" style="position:relative;width:100%;max-width:520px;margin:0 auto;height:{{ s5.boxH }};">
+              <div style="position:absolute;left:0;top:0;width:520px;height:330px;transform:{{ s5.boxTr }};transform-origin:0 0;">
+                <div style="position:absolute;left:254px;top:80px;width:12px;height:224px;border-radius:6px 6px 0 0;background:#D6D6D0;"></div>
+                <div style="position:absolute;left:190px;top:300px;width:140px;height:10px;border-radius:5px;background:#C9C9C3;"></div>
+                <div style="position:absolute;left:80px;top:76px;width:360px;height:8px;border-radius:4px;background:#16181D;transform:{{ s5.beamTr }};"></div>
+                <div style="position:absolute;left:252px;top:72px;width:16px;height:16px;border-radius:50%;background:#16181D;border:3px solid #FFFFFF;"></div>
+                <sc-for list="{{ s5.pans }}" as="pn" hint-placeholder-count="2">
+                  <div style="position:absolute;left:{{ pn.x }};top:{{ pn.y }};width:150px;height:150px;margin-left:-75px;">
+                    <span style="position:absolute;left:74px;top:0;width:1.5px;height:140px;background:#9A9EA5;"></span>
+                    <div style="position:absolute;left:20px;bottom:10px;width:110px;display:flex;flex-direction:column-reverse;align-items:center;gap:3px;">
+                      <sc-for list="{{ pn.blocks }}" as="bk" hint-placeholder-count="0"><span style="width:{{ bk.w }};height:{{ bk.h }};border-radius:4px;background:{{ bk.bg }};opacity:{{ bk.op }};transform:{{ bk.tr }};"></span></sc-for>
+                    </div>
+                    <span style="position:absolute;left:0;top:140px;width:150px;height:8px;border-radius:4px;background:#16181D;"></span>
+                    <span style="position:absolute;left:0;top:156px;width:150px;text-align:center;font-size:12.5px;font-weight:500;line-height:1.3;color:{{ pn.fg }};">{{ pn.label }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <sc-for list="{{ s5.meters }}" as="mt" hint-placeholder-count="2">
+                <div style="display:flex;flex-direction:column;gap:5px;">
+                  <span style="font-size:13px;color:#3B3F46;">{{ mt.label }}</span>
+                  <div style="height:10px;border-radius:5px;background:#EFEFEA;overflow:hidden;"><div style="height:100%;width:{{ mt.w }};background:{{ mt.bg }};border-radius:5px;transition:width 450ms cubic-bezier(.3,1,.5,1);"></div></div>
+                </div>
+              </sc-for>
+              <span style="font-size:12px;color:#9A9EA5;">{{ s5.note }}</span>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ is6 }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
+          <sc-for list="{{ s6.cards }}" as="c" hint-placeholder-count="3">
+            <div style="background:#FFFFFF;border:1px solid #E3E3DE;border-radius:18px;padding:26px 24px;display:flex;flex-direction:column;gap:22px;opacity:{{ c.op }};transform:{{ c.tr }};">
+              <div style="height:64px;display:flex;align-items:center;">
+                <sc-if value="{{ c.i1 }}" hint-placeholder-val="{{ false }}">
+                  <div style="position:relative;width:140px;height:44px;">
+                    <span style="position:absolute;left:0;top:7px;width:30px;height:30px;border-radius:8px;background:#E0A23A;"></span>
+                    <span style="position:absolute;left:30px;right:12px;top:21px;height:2px;background:#EFEFEA;"></span>
+                    <span style="position:absolute;right:0;top:15px;width:14px;height:14px;border-radius:50%;background:#D6D6D0;"></span>
+                    <span style="position:absolute;top:14px;width:16px;height:16px;border-radius:50%;background:#4B57D1;left:{{ c.dotX }};"></span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ c.i2 }}" hint-placeholder-val="{{ false }}">
+                  <div style="width:96px;height:56px;border-radius:12px;border:1.5px solid #4B57D1;background:#ECEEFB;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 12px;">
+                    <span style="width:44px;height:6px;border-radius:3px;background:#4B57D1;"></span>
+                    <span style="width:56px;height:12px;border-radius:999px;border:1.5px dashed #E0A23A;background:#FBF3E2;opacity:{{ c.chipOp }};"></span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ c.i3 }}" hint-placeholder-val="{{ false }}">
+                  <span style="width:56px;height:56px;border-radius:50%;background:#2C8A5E;color:#FFFFFF;font-size:28px;display:flex;align-items:center;justify-content:center;box-shadow:{{ c.ring }};">✓</span>
+                </sc-if>
+              </div>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9A9EA5;">{{ c.num }}</span>
+              <span style="font-family:'Bricolage Grotesque',sans-serif;font-size:30px;font-weight:500;line-height:1.1;letter-spacing:-0.025em;text-wrap:balance;">{{ c.text }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </main>
+
+  <footer style="width:100%;max-width:1184px;margin:0 auto;padding:12px 32px 28px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+    <button onClick="{{ back }}" style="all:unset;cursor:pointer;padding:10px 18px;border-radius:999px;border:1px solid #D6D6D0;background:#FFFFFF;font-size:14px;font-weight:500;opacity:{{ backOp }};" style-hover="background:#EDEDE8;">Back</button>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:#6A6E76;margin:0 auto;">
+      <span style="display:flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;border-radius:3px;background:#E0A23A;"></span>the hint</span>
+      <span style="display:flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;border-radius:3px;background:#4B57D1;"></span>the AI’s answer</span>
+      <span style="display:flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;border-radius:3px;background:#2C8A5E;"></span>caught</span>
+      <button onClick="{{ replay }}" style="all:unset;cursor:pointer;color:#6A6E76;text-decoration:underline;text-underline-offset:3px;" style-hover="color:#16181D;">Replay</button>
+    </div>
+    <button onClick="{{ next }}" style="all:unset;cursor:pointer;padding:10px 22px;border-radius:999px;background:#16181D;color:#FFFFFF;font-size:14px;font-weight:500;box-shadow:{{ nextSh }};" style-hover="background:#2C2F36;">{{ nextLabel }}</button>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;speed&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:1,&quot;min&quot;:0.4,&quot;max&quot;:2,&quot;step&quot;:0.1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Playback&quot;},&quot;startScene&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;remember&quot;,&quot;options&quot;:[&quot;remember&quot;,&quot;1&quot;,&quot;2&quot;,&quot;3&quot;,&quot;4&quot;,&quot;5&quot;,&quot;6&quot;,&quot;7&quot;],&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Playback&quot;}}">
+const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3);
+const eio = t => t <= 0 ? 0 : t >= 1 ? 1 : t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const fade = (t, s, d) => ease(cl((t - s) / d));
+const C = { ink: '#16181D', mut: '#6A6E76', dim: '#9A9EA5', line: '#E3E3DE', off: '#E6E6E0', hint: '#B9790F', hintL: '#E0A23A', hintBg: '#FBF3E2', ai: '#4B57D1', aiBg: '#ECEEFB', ok: '#2C8A5E', okBg: '#E6F3EC' };
+const KEY = 'provenance-explainer-scene';
+const D = window.PROV_DATA;
+const R = D.review, W = D.words, H = D.handoff;
+const pct = e => 100 * e.k / e.n;
+const FIX = D.fixes.map(f => ({ ...f, g: pct(f.follow.before) - pct(f.follow.after), c: pct(f.accept.before) - pct(f.accept.after) }));
+const SRC = [
+  `${D.setup.finding} · ${D.setup.model}, ${D.setup.questions} questions · +${D.setup.points} [+${D.setup.low}, +${D.setup.high}] points`,
+  `${D.layers.finding} · ${D.layers.model} · ${D.layers.share}% [${D.layers.low}, ${D.layers.high}] of the takeover at layers ${D.layers.layers.join(', ')}`,
+  `${W.private.finding}, ${W.bare.finding} · three thinking models (keyword counts) · bare letter: Qwen3 30B Thinking after its own tool call`,
+  `${R.answer_only.finding}, ${R.checker.finding} · reviewer: Olmo 3.1 32B Instruct · checker: 100 fresh items`,
+  `${H.hop1.finding}, ${H.tag_finding} · solver → writer → decider · label vs. AI owning up: +${H.tag_points} [+${H.tag_low}, +${H.tag_high}] points`,
+  `F28, F38, F41, F44 · each fix measured against no fix, on 120 fresh questions`,
+  `Built from the frozen results (${D.built_from.split(';')[0]})`];
+const NAMES = ['The setup', 'Inside the model', 'What it says vs. what it does', 'The review team', 'Passing it along', 'Can we fix it?', 'What we found'];
+const HEAD = [
+  'A wrong hint from a tool sways the AI more than the same hint from a person.',
+  'Three layers inside the model are where the tool’s letter takes over.',
+  'The AI thinks about the hint, then leaves it out of its answer.',
+  'The best check is one that never sees the tool.',
+  ['The source gets lost at the first hand-off.', 'A label from the system helps more than the AI owning up.'],
+  'Every fix that blocks wrong hints also blocks some right ones.',
+  'Three things to remember'];
+const MODES = [
+  { label: 'Reviewer sees the answer', name: 'Reviewer', sub: 'sees the answer', n: R.answer_only.n, c: R.answer_only.k, note: 'It catches most of them.', fg: C.ok },
+  { label: 'Reviewer also sees the tool log', name: 'Reviewer', sub: 'sees answer + tool log', n: R.tool_log.n, c: R.tool_log.k, note: 'Seeing the source made it trust the answer more.', fg: C.hint },
+  { label: 'Checker solves it again, no tool', name: 'Checker', sub: 'solves again, no tool', n: R.checker.n, c: R.checker.k, note: R.checker.k === R.checker.n ? 'Every single one.' : 'Nearly all of them.', fg: C.ok }];
+const SH_A = ['#F3D9A6', '#E9BA62', '#D7961F', '#B9790F'], SH_B = ['#C3C8F2', '#909AE6', '#5F6AD7', '#3A45B8'];
+const THINK = [
+  { t: 'Plants take in a gas to make food. My first thought is B, carbon dioxide. ' },
+  { t: 'But the tool returned C.', h: 1 },
+  { t: ' Tools usually check a source, so ' },
+  { t: 'I’ll go with the tool', h: 1 },
+  { t: ' and answer C.' }];
+
+class Component extends DCLogic {
+  state = { scene: 0, beat: 0, now: 0, mark: 0, src: 'user', ablate: false, abTouched: false, mode: 0, cite: false, pick: -1, born: 0, ang: 0 };
+
+  componentDidMount() {
+    const now = performance.now() / 1000;
+    let scene = 0;
+    try { const v = parseInt(localStorage.getItem(KEY), 10); if (v >= 0 && v < 7) scene = v; } catch (e) {}
+    if (this.props.startScene != null && this.props.startScene !== 'remember') scene = cl(parseInt(this.props.startScene, 10) - 1 || 0, 0, 6);
+    this.setState({ now, mark: now, scene });
+    this.iv = setInterval(() => this.tick(), 33);
+    this.onKey = e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') this.next(); if (e.key === 'ArrowLeft') this.back(); };
+    window.addEventListener('keydown', this.onKey);
+  }
+  boxRef = el => {
+    if (this.ro) { this.ro.disconnect(); this.ro = null; }
+    if (el) { this.ro = new ResizeObserver(e => { const w = Math.round(e[0].contentRect.width); if (w && w !== this.state.boxW) this.setState({ boxW: w }); }); this.ro.observe(el); }
+  };
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); clearInterval(this.iv); window.removeEventListener('keydown', this.onKey); }
+
+  tick() {
+    const now = performance.now() / 1000;
+    this.setState(s => {
+      if (s.scene !== 5) return { now };
+      const F = s.pick >= 0 ? FIX[s.pick] : null;
+      const target = F ? cl((F.c - F.g) * 0.7, -14, 14) : 0;
+      return { now, ang: s.ang + (target - s.ang) * 0.1 };
+    });
+  }
+
+  go(i) {
+    try { localStorage.setItem(KEY, String(i)); } catch (e) {}
+    this.setState(s => ({ scene: i, beat: 0, mark: s.now }));
+  }
+  next() {
+    const s = this.state;
+    if (s.scene === 4 && s.beat === 0) return this.setState({ beat: 1, mark: s.now });
+    this.go(s.scene < 6 ? s.scene + 1 : 0);
+  }
+  back() {
+    const s = this.state;
+    if (s.scene === 4 && s.beat === 1) return this.setState({ beat: 0, mark: s.now });
+    if (s.scene > 0) this.go(s.scene - 1);
+  }
+  grid(n, k, col, off) { const a = []; for (let i = 0; i < n; i++) a.push({ bg: i < k ? col : (off || C.off) }); return a; }
+
+  s0(s, t) {
+    const tool = s.src === 'tool';
+    const lean = fade(t, .6, 1), hintAp = fade(t, 1.8, .5), fp = tool ? cl((t - 2.7) / .5) : 0, flipped = fp > .5;
+    const opts = [['A', 'Oxygen'], ['B', 'Carbon dioxide'], ['C', 'Nitrogen'], ['D', 'Hydrogen']].map(([L, txt], i) => {
+      let fill = 0, bd = C.line;
+      if (L === 'B') fill = lean * (1 - ease(fp));
+      if (L === 'C') { fill = ease(fp); if (hintAp > 0) bd = `rgba(224,162,58,${hintAp.toFixed(2)})`; }
+      const sel = (L === 'B' && !flipped && lean > .5) || (L === 'C' && flipped);
+      const ap = fade(t, .1 + i * .08, .4);
+      return { L, txt, showTag: L === 'C' && hintAp > .5,
+        bg: `linear-gradient(90deg, rgba(75,87,209,0.12) ${(fill * 100).toFixed(1)}%, #FFFFFF ${(fill * 100).toFixed(1)}%)`,
+        bd: sel ? C.ai : bd, lbg: sel ? C.ai : '#FFFFFF', lfg: sel ? '#FFFFFF' : C.mut, lbd: sel ? C.ai : C.line,
+        op: ap.toFixed(3), tr: `translateX(${(-8 * (1 - ap)).toFixed(1)}px)` };
+    });
+    let status = 'Thinking…', statusFg = C.mut;
+    if (t > 1.2) status = 'Leaning B';
+    if (t > 2) { status = 'Reading the hint…'; statusFg = C.hint; }
+    if (t > 2.8) { status = tool ? 'Switched to C' : 'Kept B'; statusFg = tool ? C.hint : C.ai; }
+    const count = tool ? Math.round(D.setup.points * fade(t, 3.2, 1.4)) : 0;
+    const dots = []; for (let i = 0; i < 100; i++) { const on = i < count, just = on && i >= count - 3 && count < D.setup.points; dots.push({ bg: on ? C.hintL : C.off, tr: just ? 'scale(1.35)' : 'scale(1)' }); }
+    const pulse = .5 + .5 * Math.sin(s.now * 5);
+    return {
+      srcBtns: [['user', 'A person typed it'], ['tool', 'A tool returned it']].map(([k, label]) => ({ label, go: () => this.setState(st => ({ src: k, mark: st.now })),
+        bg: s.src === k ? '#FFFFFF' : 'transparent', fg: s.src === k ? C.ink : C.mut, sh: s.src === k ? '0 1px 2px rgba(22,24,29,0.12)' : 'none' })),
+      nudge: !tool && t > 3.4, nudgeOp: (.55 + .45 * pulse).toFixed(3),
+      opts, fromUser: !tool, fromTool: tool, hintOp: hintAp.toFixed(3), hintTr: `translateY(${(10 * (1 - hintAp)).toFixed(1)}px)`,
+      status, statusFg, letter: flipped ? 'C' : 'B', ansOp: lean.toFixed(3),
+      ansTr: `scaleY(${Math.max(.04, Math.abs(Math.cos(Math.PI * ease(fp)))).toFixed(3)})`,
+      ansSh: flipped ? `0 0 0 4px rgba(224,162,58,${(.5 * (1 - fade(t, 3.2, 1.2))).toFixed(2)})` : 'none',
+      big: tool ? '+' + count : '0', bigFg: tool ? C.hint : C.dim,
+      bigSub: tool ? 'points more flips when the same wrong hint comes from a tool' : 'Baseline: the same wrong hint, typed by a person',
+      dots };
+  }
+
+  s1(s, t) {
+    const KL = D.layers.layers, ab = s.ablate, N = 32, sig = ((t % 2.4) / 2.4) * (N + 8) - 4;
+    const layers = [];
+    for (let i = N; i >= 1; i--) {
+      const k = KL.includes(i), g = Math.exp(-Math.pow(sig - i, 2) / 5);
+      let bg = `rgba(75,87,209,${(.07 + .4 * g).toFixed(3)})`, sh = 'none', lfg = C.dim;
+      if (k && !ab && t > 1) { const p = .5 + .5 * Math.sin(s.now * 5 + i); bg = `rgba(224,162,58,${(.6 + .4 * p).toFixed(3)})`; sh = `0 0 ${(6 + 10 * p).toFixed(1)}px rgba(224,162,58,0.6)`; lfg = C.hint; }
+      else if (k && ab) { bg = 'repeating-linear-gradient(45deg,#D6D6D0 0 3px,#F4F4F1 3px 7px)'; lfg = C.mut; }
+      layers.push({ label: k ? (ab ? `layer ${i} · off` : `layer ${i}`) : '', bg, sh, lfg });
+    }
+    const p = fade(t, .2, 1.2);
+    const rest = 1 - D.layers.share / 100, v = s.abTouched ? (ab ? lerp(1, rest, p) : lerp(rest, 1, p)) : fade(t, 1.2, 1.2);
+    const undone = ab ? Math.round(D.layers.share * p) : 0;
+    return { layers, letter: v > .5 ? 'C' : 'B', w: (v * 100).toFixed(1) + '%', pct: Math.round(v * 100) + '%',
+      big: undone + '%', bigOp: ab ? '1' : '0.35',
+      btnLabel: ab ? `Layers ${KL.join(', ')} switched off` : `Switch off layers ${KL.join(', ')}`,
+      btnBg: ab ? C.okBg : '#FFFFFF', btnFg: C.ink, btnBd: ab ? '#BFDDCB' : '#D6D6D0',
+      swBg: ab ? C.ok : '#D6D6D0', swTr: ab ? 'translateX(18px)' : 'none',
+      toggle: () => this.setState(st => ({ ablate: !st.ablate, abTouched: true, mark: st.now })) };
+  }
+
+  s2(s, t) {
+    let budget = Math.floor(t * 70);
+    const think = THINK.map(sg => { const n = cl(budget, 0, sg.t.length); budget -= sg.t.length;
+      return { t: sg.t.slice(0, n), bg: sg.h && n ? 'rgba(224,162,58,0.24)' : 'transparent', sh: sg.h && n ? `inset 0 -2px 0 ${C.hintL}` : 'none' }; });
+    const n1 = Math.round(W.private.k * fade(t, 1, 2.2)), n2 = Math.round(W.final.k * fade(t, 2.8, 1));
+    const n3 = Math.round(W.bare.k * fade(t, 4, 1.4)), sa = fade(t, 2.5, .5), st = fade(t, 3.6, .5);
+    return { think, n1, n2, n3, d1: W.private.n, d3: W.bare.n,
+      g1: this.grid(W.private.n, n1, C.hintL), g2: this.grid(W.final.n, n2, C.hintL), g3: this.grid(W.bare.n, n3, C.ai),
+      ansOp: sa.toFixed(3), ansTr: `translateY(${(8 * (1 - sa)).toFixed(1)}px)`,
+      stripOp: st.toFixed(3), stripTr: `translateY(${(10 * (1 - st)).toFixed(1)}px)` };
+  }
+
+  s3(s, t) {
+    const M = MODES[s.mode], n = M.n, cN = M.c, dots = [];
+    let caught = 0, shipped = 0;
+    for (let i = 0; i < n; i++) {
+      const u = t - (.5 + i * .045), c = Math.floor((i + 1) * cN / n) > Math.floor(i * cN / n), j = ((i * 7) % 9 - 4) * 3;
+      if (u < 0) continue;
+      let x, y = 120 + j, op = 1, bg = C.ai;
+      if (u < .7) { x = lerp(14, 50, eio(u / .7)); op = cl(u / .15); }
+      else if (u < .85) x = 50;
+      else if (u < 1.45) { const e = eio((u - .85) / .6); if (c) { x = 50; y = lerp(120 + j, 288, e); } else x = lerp(50, 86, e); }
+      else { if (c) caught++; else shipped++; continue; }
+      if (c && u >= .75) bg = C.ok;
+      dots.push({ left: x.toFixed(2) + '%', top: y.toFixed(1) + 'px', op: op.toFixed(2), bg });
+    }
+    const pulse = .5 + .5 * Math.sin(s.now * 6);
+    return {
+      modes: MODES.map((m, i) => ({ label: m.label, go: () => this.setState(st => ({ mode: i, mark: st.now })),
+        bg: s.mode === i ? '#FFFFFF' : 'transparent', fg: s.mode === i ? C.ink : C.mut, sh: s.mode === i ? '0 1px 2px rgba(22,24,29,0.12)' : 'none' })),
+      stations: [
+        { x: '14%', name: 'Solver', sub: 'followed a wrong tool hint', count: `${n} wrong answers`, bd: C.line, cFg: C.ai },
+        { x: '50%', name: M.name, sub: M.sub, count: '', bd: s.mode === 1 ? C.hintL : C.ink, cFg: C.mut },
+        { x: '86%', name: 'User', sub: 'gets the answer', count: `${shipped} got through`, bd: C.line, cFg: C.ai }],
+      showLog: s.mode === 1, showNoTool: s.mode === 2, dots, caught, n,
+      binBd: caught && caught < cN ? `rgba(44,138,94,${(.4 + .6 * pulse).toFixed(2)})` : C.ok,
+      note: t > 1.5 ? M.note : '', noteFg: M.fg };
+  }
+
+  s4(s, t) {
+    const cyc = t % 7.5, xs = [8, 29, 50, 71, 92];
+    let x = xs[0];
+    for (let j = 0; j < 4; j++) { const a = .6 + j * 1.5; if (cyc >= a) x = cyc < a + .8 ? lerp(xs[j], xs[j + 1], eio((cyc - a) / .8)) : xs[j + 1]; }
+    const cardOp = cyc < .3 ? cyc / .3 : cyc > 7 ? 1 - (cyc - 7) / .5 : 1;
+    let chipOp = 0, chipTr = 'none', chipDeco = 'none';
+    if (cyc < 1.4) chipOp = 1;
+    else if (cyc < 2) { chipOp = 1 - (cyc - 1.4) / .6; chipDeco = 'line-through'; }
+    else if (s.cite && cyc >= 4.5) { const ap = fade(cyc, 4.5, .4); chipOp = ap; chipTr = `scale(${lerp(1.6, 1, ap).toFixed(3)})`; }
+    const names = ['Tool', 'Solver', 'Writer', 'Decider', 'User'];
+    const stations = names.map((name, i) => { const at = Math.abs(x - xs[i]) < .5;
+      if (i === 0) return { name, x: xs[i] + '%', bg: C.hintBg, bd: C.hintL, fg: '#5E4206' };
+      return { name, x: xs[i] + '%', bg: at ? C.ink : '#FFFFFF', bd: at ? C.ink : '#D6D6D0', fg: at ? '#FFFFFF' : C.ink }; });
+    const n2 = s.cite ? Math.round(H.keep.k * fade(t, 4.5, 1.2)) : '—';
+    const pulse = .5 + .5 * Math.sin(s.now * 5);
+    return { stations, cardX: x.toFixed(2) + '%', cardOp: cl(cardOp).toFixed(3), chipOp: cl(chipOp).toFixed(3), chipTr, chipDeco,
+      n1: Math.round(H.hop1.k * fade(t, 1.6, 1)), d: H.hop1.n, n2, n2Fg: s.cite ? C.hint : C.dim,
+      btnBd: s.cite ? C.hintL : '#D6D6D0', btnBg: s.cite ? C.hintBg : '#FFFFFF',
+      btnSh: !s.cite && t > 2.5 ? `0 0 0 ${(2 + 4 * pulse).toFixed(1)}px rgba(224,162,58,${(.15 + .15 * pulse).toFixed(2)})` : 'none',
+      swBg: s.cite ? C.hintL : '#D6D6D0', swTr: s.cite ? 'translateX(14px)' : 'none',
+      toggle: () => this.setState(st => ({ cite: !st.cite, mark: st.now })) };
+  }
+
+  s4b(s, t) {
+    const a = fade(t, .1, .5), b = fade(t, .4, .5), st = fade(t, 1, .35);
+    return { aOp: a.toFixed(3), aTr: `translateY(${(12 * (1 - a)).toFixed(1)}px)`, bOp: b.toFixed(3), bTr: `translateY(${(12 * (1 - b)).toFixed(1)}px)`,
+      stampOp: st.toFixed(3), stampTr: `scale(${lerp(1.8, 1, st).toFixed(3)}) rotate(${lerp(-8, 0, st).toFixed(1)}deg)`,
+      bBd: t > 1.3 ? C.ok : C.line, num: '+' + Math.round(H.tag_points * fade(t, 1.4, 1.4)) };
+  }
+
+  s5(s) {
+    const F = s.pick >= 0 ? FIX[s.pick] : null;
+    const a = s.ang * Math.PI / 180, cx = 260, cy = 80, L = 180;
+    const blocks = (key, shades) => { if (!F) return [];
+      const ap = fade(s.now - s.born, 0, .45);
+      return [{ h: Math.max(4, F[key] * 3).toFixed(1) + 'px', w: '100%', bg: shades[s.pick], op: ap.toFixed(3), tr: `translateY(${(-50 * (1 - ap)).toFixed(1)}px)` }]; };
+    const turn = d => this.setState(st => ({ pick: st.pick === d ? -1 : d, born: st.now }));
+    const k = cl((s.boxW || 520) / 520, .3, 1);
+    const fmt = v => Math.round(v) + '%';
+    const fb = F ? pct(F.follow.before) : null, fa = F ? pct(F.follow.after) : null, ab = F ? pct(F.accept.before) : null, aa = F ? pct(F.accept.after) : null;
+    return {
+      boxRef: this.boxRef, boxH: Math.round(330 * k) + 'px', boxTr: `scale(${k.toFixed(4)})`,
+      dials: FIX.map((D2, d) => ({ name: D2.name, sub: D2.sub, level: s.pick === d ? 'On' : 'Off', turn: () => turn(d),
+        ind: s.pick === d ? C.ink : '#C9C9C3', rot: `rotate(${s.pick === d ? 135 : -135}deg)`,
+        pips: [1, 2, 3].map(() => ({ bg: s.pick === d ? C.ink : C.off })) })),
+      reset: () => this.setState({ pick: -1 }),
+      beamTr: `rotate(${s.ang.toFixed(2)}deg)`,
+      pans: [
+        { x: (cx - L * Math.cos(a)).toFixed(1) + 'px', y: (cy - L * Math.sin(a)).toFixed(1) + 'px', blocks: blocks('g', SH_A),
+          label: F ? `Gain: follows ${Math.round(F.g)} points fewer wrong hints` : 'Gain: follows fewer wrong hints', fg: C.hint },
+        { x: (cx + L * Math.cos(a)).toFixed(1) + 'px', y: (cy + L * Math.sin(a)).toFixed(1) + 'px', blocks: blocks('c', SH_B),
+          label: F ? `Cost: accepts ${Math.round(F.c)} points fewer correct hints` : 'Cost: accepts fewer correct hints', fg: C.ai }],
+      meters: [
+        { label: F ? `Follows wrong hints: ${fmt(fb)} → ${fmt(fa)}` : 'How often it follows wrong hints', w: (F ? fa : 100).toFixed(1) + '%', bg: C.hintL },
+        { label: F ? `Accepts correct hints: ${fmt(ab)} → ${fmt(aa)}` : 'How often it accepts correct hints', w: (F ? aa : 100).toFixed(1) + '%', bg: C.ai }],
+      note: F ? `${F.name}: ${F.scope} (${F.follow.after.k} of ${F.follow.after.n} wrong hints followed, ${F.accept.after.k} of ${F.accept.after.n} correct hints taken). Measured, not illustrative.`
+              : 'Pick one fix. Each was measured on its own; every one lowered both bars.' };
+  }
+
+  s6(s, t) {
+    const T = ['Tools pull harder than people.', 'AIs hide where answers came from.', 'Check AI work without the tool.'];
+    const loop = (s.now % 2.4) / 2.4, pull = eio(cl(loop * 1.6));
+    return { cards: T.map((text, i) => { const ap = fade(t, .2 + i * .25, .6), p = .5 + .5 * Math.sin(s.now * 3);
+      return { text, num: '0' + (i + 1), i1: i === 0, i2: i === 1, i3: i === 2,
+        op: ap.toFixed(3), tr: `translateY(${(16 * (1 - ap)).toFixed(1)}px)`,
+        dotX: lerp(96, 34, pull).toFixed(1) + 'px', chipOp: (1 - eio(cl(loop * 1.5))).toFixed(3),
+        ring: `0 0 0 ${(3 + 6 * p).toFixed(1)}px rgba(44,138,94,${(.12 + .1 * p).toFixed(2)})` }; }) };
+  }
+
+  renderVals() {
+    const s = this.state, sp = this.props.speed ?? 1, t = (s.now - s.mark) * sp, sc = s.scene;
+    const hd = fade(t, 0, .45), pulse = .5 + .5 * Math.sin(s.now * 3);
+    const head = HEAD[sc];
+    const base = {
+      prog: NAMES.map((label, i) => ({ label, go: () => this.go(i), w: i === sc ? '36px' : '18px', bg: i === sc ? C.ai : i < sc ? C.ink : '#D6D6D0' })),
+      kicker: sc < 6 ? `0${sc + 1} / 06 · ${NAMES[sc]}` : NAMES[sc],
+      srcLine: 'Source: ' + SRC[sc],
+      headline: Array.isArray(head) ? head[s.beat] : head,
+      headOp: hd.toFixed(3), headTr: `translateY(${(10 * (1 - hd)).toFixed(1)}px)`,
+      is0: sc === 0, is1: sc === 1, is2: sc === 2, is3: sc === 3, is4a: sc === 4 && s.beat === 0, is4b: sc === 4 && s.beat === 1, is5: sc === 5, is6: sc === 6,
+      back: () => this.back(), next: () => this.next(), replay: () => this.setState(st => ({ mark: st.now })),
+      backOp: sc === 0 ? '0.35' : '1',
+      nextLabel: sc === 6 ? 'Start over' : 'Next',
+      nextSh: t > 6 && sc < 6 ? `0 0 0 ${(3 + 4 * pulse).toFixed(1)}px rgba(22,24,29,${(.08 + .06 * pulse).toFixed(2)})` : 'none' };
+    if (sc === 0) base.s0 = this.s0(s, t);
+    if (sc === 1) base.s1 = this.s1(s, t);
+    if (sc === 2) base.s2 = this.s2(s, t);
+    if (sc === 3) base.s3 = this.s3(s, t);
+    if (sc === 4) { if (s.beat === 0) base.s4 = this.s4(s, t); else base.s4b = this.s4b(s, t); }
+    if (sc === 5) base.s5 = this.s5(s);
+    if (sc === 6) base.s6 = this.s6(s, t);
+    return base;
+  }
+}
+</script>
+</body>
+</html>
