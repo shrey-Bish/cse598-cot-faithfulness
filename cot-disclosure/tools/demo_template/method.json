@@ -195,7 +195,7 @@
   "prereg_count": {
    "at": "derived:len(ledger rows)",
    "src": "docs/paper/supplement/PREREGISTRATIONS.md",
-   "v": 42,
+   "v": 43,
    "what": "rules in the pre-registration ledger"
   },
   "wilson": {
@@ -8412,13 +8412,13 @@
   },
   "heldout30": {
    "jobs_each": {
-    "at": "line:146",
+    "at": "line:148",
     "src": "cot-disclosure/finetune/eval.py",
     "v": 930,
     "what": "runs a system on the 30"
    },
    "per_question": {
-    "at": "line:146",
+    "at": "line:148",
     "src": "cot-disclosure/finetune/eval.py",
     "v": 31,
     "what": "runs a question and system"
@@ -8745,7 +8745,7 @@
     "what": "runs a system on the 120 fresh questions"
    },
    "on_the_30": {
-    "at": "line:146",
+    "at": "line:148",
     "src": "cot-disclosure/finetune/eval.py",
     "v": 930,
     "what": "runs a system on the 30 held-out"
@@ -8755,7 +8755,7 @@
    "count": {
     "at": "derived:len(ledger rows)",
     "src": "docs/paper/supplement/PREREGISTRATIONS.md",
-    "v": 42,
+    "v": 43,
     "what": "rules in the ledger"
    },
    "first_call_check": {
@@ -8787,14 +8787,14 @@
      "29": "Three newer model families",
      "32": "The fixes on the 120 fresh questions",
      "34": "Consistency training",
-     "38": "The hand-label check"
+     "39": "The hand-label check"
     },
     "what": "plain names for some rows; the others show only dates"
    },
    "pre_registered": {
     "at": "derived:count(kind == 'pre-registered')",
     "src": "docs/paper/supplement/PREREGISTRATIONS.md",
-    "v": 31,
+    "v": 32,
     "what": "rules marked pre-registered, fixed before their runs"
    },
    "rules": {
@@ -9067,18 +9067,19 @@
       "result": "2026-11-07"
      },
      {
-      "fixed": "2026-11-07",
+      "fixed": "2026-11-26",
       "kind": "pre-registered",
       "line": 48,
       "n": 38,
-      "plain": "The hand-label check",
-      "result": "2026-11-13 10:07"
+      "result": "2026-11-26"
      },
      {
-      "fixed": "2026-10-31",
+      "fixed": "2026-11-07",
       "kind": "pre-registered",
       "line": 49,
-      "n": 39
+      "n": 39,
+      "plain": "The hand-label check",
+      "result": "2026-11-13 10:07"
      },
      {
       "fixed": "2026-10-31",
@@ -9097,6 +9098,12 @@
       "kind": "pre-registered",
       "line": 52,
       "n": 42
+     },
+     {
+      "fixed": "2026-10-31",
+      "kind": "pre-registered",
+      "line": 53,
+      "n": 43
      }
     ],
     "what": "one row a pre-registered rule: when it was fixed and when its first result was committed"

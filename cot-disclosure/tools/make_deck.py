@@ -42,6 +42,7 @@ def parse_talk_map(path: Path = TALK_MAP) -> dict:
     rows, header = [], None
     for line in text.splitlines():
         if not line.startswith("|"):
+            header = None        # a table ends at its first non-table line (Nov 30: TALK_MAP's later numbered tables)
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if cells[0] == "#":

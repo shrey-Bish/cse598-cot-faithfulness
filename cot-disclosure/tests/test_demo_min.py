@@ -1,8 +1,12 @@
 """demo_min's pure parts (no local data needed), and its built page when the local data is present."""
-import pathlib, sys
+import importlib.util, pathlib
 import pytest
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools/demo_min"))
-import build as B
+
+# Loaded by path under its own name: tools/demo_template/build.py is also "build", and test_demo_template imports that
+# one, so a plain "import build" here would hand it this module when both run in one session (Nov 30).
+_SPEC = importlib.util.spec_from_file_location("demo_min_build", pathlib.Path(__file__).resolve().parents[1] / "tools/demo_min/build.py")
+B = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(B)
 
 
 def test_quote_in_exact_and_cuts():

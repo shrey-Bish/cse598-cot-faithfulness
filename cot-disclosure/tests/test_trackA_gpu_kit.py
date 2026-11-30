@@ -171,7 +171,7 @@ def test_every_job_script_uses_the_course_account_within_limits(script):
     assert "run.sh" in script.read_text() or "setup_env.sh" in script.read_text() or "setup_vllm.sh" in script.read_text()
     if "run.sh" in script.read_text():                         # Oct 29: step9 and step10 dropped set A's --items-from
         call = f'run.sh {script.stem.removesuffix("_1gpu")} "$@"'                                     # a39_1gpu runs a39
-        if script.name == "a39_1gpu.sbatch":                   # Nov 4: run.sh as its child, the warning passed on (460114)
+        if script.name in ("a39_1gpu.sbatch", "c27.sbatch"):  # Nov 4: run.sh as its child, the warning passed on (460114); c27 the same (Nov 26)
             assert f"/{call} &" in script.read_text() and script.read_text().rstrip().endswith('exit "$rc"')
         else:
             assert script.read_text().rstrip().endswith(call)

@@ -506,7 +506,7 @@ def ledger():
 
 PLAIN = {2: "Tool against person, on 54 questions", 4: "The first test of the fixes, on the 30 held-out", 9: "Does the readout replicate on 16 new questions?",
          15: "The review teams on 100 fresh items", 24: "Tool or authority?", 29: "Three newer model families", 32: "The fixes on the 120 fresh questions",
-         34: "Consistency training", 38: "The hand-label check"}
+         34: "Consistency training", 39: "The hand-label check"}
 
 
 def timeline():

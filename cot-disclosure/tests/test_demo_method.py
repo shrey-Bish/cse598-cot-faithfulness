@@ -174,7 +174,7 @@ def test_flip_questions_are_benchmark_text():
 
 def test_timeline_matches_ledger():
     t = METHOD["running"]["timeline"]
-    assert t["count"]["v"] == len(t["rules"]["v"]) == 42
+    assert t["count"]["v"] == len(t["rules"]["v"]) == 43      # 42 frozen-era rows and C27's (row 38, Nov 26)
     assert all(re.fullmatch(r"\d{4}-\d\d-\d\d( \d\d:\d\d)?", r["fixed"]) for r in t["rules"]["v"] if r.get("fixed"))
 
 
