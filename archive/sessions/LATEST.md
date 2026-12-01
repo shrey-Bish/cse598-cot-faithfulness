@@ -89,4 +89,4 @@ an alternative presentation of the same runs, offered for the slides.
   exactly before matching.
 - Committed: this log, the daily, INDEX and LATEST.
 - **Correction:** `24aa870`'s message says 22:34. It was committed at 22:29 (`date`); the time was written before checking
-  the clock.
+  the clock. The correction's own commit, `8954a8e`, says 22:30; git records 22:29:22.
