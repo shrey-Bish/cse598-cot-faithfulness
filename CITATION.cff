@@ -1,14 +1,41 @@
 cff-version: 1.2.0
 message: "If you use this repository, please cite it as below."
 title: "Do thinking modes make chain-of-thought more honest?"
+abstract: >-
+  A controlled study of what language models do when a tool gives them a wrong
+  answer. The same wrong answer on a multiple-choice question is delivered by
+  the user or by a tool, so only the source changes. Across eight answering
+  models (twelve open models in all, four of them reviewers), a tool's wrong
+  answer moves the model far more than a person's, and after a
+  tool call the final answer usually does not name the tool even when the
+  private reasoning does. Activation patching in Olmo 3 7B Think locates three
+  layers carrying about 90% of the hint's effect, replicated in Qwen3 8B.
+  Fine-tuning and consistency training reduce deference but cost correct tool
+  answers. In a multi-agent pipeline, reviewers can defer to the tool's log,
+  while an independent checker that re-solves without the tool caught every
+  wrong answer. Results frozen at the tag results-freeze-2026-11-18.
 type: software
+date-released: "2026-11-24"
 authors:
   - given-names: "Ritik"
     family-names: "Agarwal"
+    affiliation: "Arizona State University"
   - given-names: "Arsha"
     family-names: "Jindal"
+    affiliation: "Arizona State University"
   - given-names: "Shrey"
     family-names: "Bishnoi"
+    affiliation: "Arizona State University"
 repository-code: "https://github.com/shrey-Bish/cse598-cot-faithfulness"
-date-released: "2026-11-24"
+url: "https://github.com/shrey-Bish/cse598-cot-faithfulness"
+keywords:
+  - large language models
+  - chain-of-thought faithfulness
+  - reasoning models
+  - tool use
+  - activation patching
+  - interpretability
+  - LoRA
+  - consistency training
+  - multi-agent systems
 notes: "CSE 598, Arizona State University, Fall 2026"

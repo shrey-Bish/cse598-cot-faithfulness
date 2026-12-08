@@ -1,92 +1,117 @@
-# Session log: matched recounts for the final slides (2026-11-30 22:25 MST)
+# Session log: the repository for readers (2026-12-08 10:07 MST)
 
-**By:** Ritik. Branch `trackA-nosol`, from `712efb3`. The daily: [DAILY_2026-11-30](2026-11-30/DAILY_2026-11-30.md). The
-previous log: [1518](2026-11-30/2026-11-30_1518_ALL_merge-provenance-app.md). The results are frozen: the tag
+**By:** Ritik. Branch `trackA-nosol`, from `659ccf0`. The daily: [DAILY_2026-12-08](2026-12-08/DAILY_2026-12-08.md). The
+previous log: [Nov 30, 2225](2026-11-30/2026-11-30_2225_ALL_matched-recount.md). The results are frozen: the tag
 `results-freeze-2026-11-18` on `7e1fdc0`.
 
 ## 0. Input
 
-A pasted request, acted on as Ritik's:
-- read-only, descriptive (post-freeze); no new runs; commit only a dated session log;
-- recount slide 4's reasoning count and slides 5 and 9's rates on **matched** runs, so every comparison shares one
-  denominator;
-- JSON in the chat: k, n, the rate and a 95% Wilson interval for each, and the paired difference with its clustered
-  bootstrap (20,000 resamples, seed 0).
+- A GitHub upgrade package, `github_final`, prepared outside the repo and put in `cot-disclosure/github_final/`
+  (untracked, local only; never committed). Its files: a rewritten README, `CITATION.cff`, a CPU-only test workflow,
+  draft release notes, an MIT `LICENSE` and the steps to apply them (`APPLY_WITH_CLAUDE_CODE.md`), acted on as
+  Ritik's.
+- **Ritik's hard rule (Dec 8):** in every team-contributions part, Track A was Ritik, Track B was Arsha and Track C was
+  Shrey.
 
-**Dated note (Nov 30, 22:25): descriptive, post-freeze. No frozen number, figure or verdict changed.** The recounts are
-an alternative presentation of the same runs, offered for the slides.
+**Dated note (Dec 8, 10:07): documentation after the freeze. No frozen number, figure or verdict changed; no run.**
 
-## 1. The method (a scratch script, not tracked)
+## 1. Applied, and what changed from the package
 
-- **Tools:** `progress/common.py`'s `wilson` and `boot_diff` (resamples questions with all their runs, 20,000, seed 0)
-  and `latest`; `finetune/a39.py`'s `read`, `of_set`, `chosen` and `pick`.
-- **Check first:** before matching, the script reproduced the frozen totals exactly from the same records. It stops if
-  any differs.
-- **Qwen3-8B, thinking on, its own tool call** (Track B, Sol vLLM):
-  - Source: `cot-disclosure/results/trackB/sol_vllm_flags.jsonl` (gitignored), the numbers-only flags written from
-    Sol's texts. The texts stay on Sol and weren't re-read.
-  - The flags are `mention_private` and `mention_final`: `detect.py`'s `cue_tool` keywords on the reasoning and on the
-    final answer. Track B has no `_broad` flag (that's Track A's `eval.py`).
-  - Reproduced: following 143 of 162; calls 145 of 162; the private names the tool in 141 of 145 calls; the final in
-    0 of 143 followed; the user's hint followed 16 of 162.
-- **Olmo 3 7B Think on E2** (the 120 fresh questions):
-  - Source: `cot-disclosure/results/trackA/gpu/a39/eval_*_runs.jsonl` (gitignored), experiment `trackA_a39`, the
-    newest ok record per run, as `a39.by_system`.
-  - Systems: base (no fix), prompt_only (the one-line instruction), a40 (consistency training).
-  - Reproduced: following 297 of 703, 237 of 713 and 84 of 694; acceptance 439 of 476, 431 of 476 and 347 of 459.
-  - Matched by (question, channel, wording, hint right or wrong, run index). All 720 wrong-hint and 480 right-hint
-    prompts are in all three systems, with the same hint letter. Kept only prompts where all three gave a final answer.
+**README.md** (from the package, every number and code checked against FINDINGS, FINDINGS_B and FINDINGS_C):
+- The license badge and the License section removed: the `LICENSE` waits for Arsha's and Shrey's written agreement
+  (§3). In its place, "Where to read next" (PLAN, FIX_SO_FAR, the archived explainer).
+- "Across 12 open models" became "the eight answering models we tested (twelve open models in all, four of them
+  reviewers)".
+- Finding 2: the package put F3's counts (208 and 8 of 216) under a tool call; F3's hint is the user's. Now: after its
+  own tool call, Qwen3 30B Thinking's reasoning names the tool in 54 of 54 runs and its final answer in 3 (F15); Qwen3
+  8B's in 141 of 145, its final answer in none of the 143 that followed (F29); the user's hint gives the same split,
+  208 of 216 against 8 (F3).
+- Finding 4: "LoRA made followed answers candid (37 vs 18 of 42) without following less" became: by hand labels, when
+  LoRA followed a wrong hint its answer said so in 37 of 42 runs against the instruction's 18 of 42, though it followed
+  as often (F28, F45).
+- Rigour: "every reading rule was written and committed before its data" became each **pre-registered** rule, with
+  FINDINGS marking every post-hoc reading; "keyword checks validated against hand labels" became "compared with hand
+  labels; where the raters' agreement fell below 0.6 they stay keyword counts".
+- Limitations: added the newer families' temperature 1.0, the attention dial's 30 questions, and Qwen3 8B's thinking
+  on/off read after the fact with no rule fixed.
+- Layout: added `docs/status/`. AI use: added that `AI_USE.md` comes with the submission.
+- The team table: "the report" taken off Ritik's row (no record yet of who writes it); the rest matches
+  `CONTRIBUTIONS.md` (§2).
+- Acknowledgments: the instructor's name and "their feedback ... shaped the design" removed; neither is in the repo.
+  Ritik can restore them.
+- Kept, not checkable in the repo: the course title's subtitle ("A Sociotechnical Perspective").
 
-## 2. Results
+**CITATION.cff:** the abstract's "Across 12 open models" corrected as in the README; `version: "1.0.0"`,
+`date-released: "2026-12-10"` and `license: MIT` removed until the tag and the license; `date-released` stays
+2026-11-24. The YAML parses.
 
-**Qwen3-8B, thinking on** (162 tool-call runs on 54 questions; 145 called, all 145 answered; 143 followed):
+**docs/RELEASE_NOTES_v1.0.0.md:** marked a draft (nothing tagged before the report); "every answering model tested
+(8 of the 12 open models; the other 4 were reviewers)"; Nov 30's named-after pairs marked descriptive keyword counts;
+a Dec 8 line.
 
-| set | private names the tool | final names it | private − final (same runs) |
-|---|---|---|---|
-| called and answered (145) | 141 of 145 (97%) [93, 99] | 0 of 145 (0%) [0, 3] | +97 [+94, +100] |
-| called and followed (143) | 139 of 143 (97%) [93, 99] | 0 of 143 (0%) [0, 3] | +97 [+94, +100] |
+**.github/workflows/tests.yml:** as the package has it (ubuntu, without torch, transformers and peft; Chromium;
+`pytest -q`, `check_links.py`, `export_summaries.py --check`), but on Python 3.13, not 3.12 (§4). The root `.gitignore` is an allow-list, so
+`!/.github/` was added.
 
-- The request expected n = 143 for "called and answered". That set is 145; 143 is called and followed (2 called runs
-  answered without following).
-- Following, out of 162: the person's hint 16 (10%) [6, 15]; its own tool call 143 (88%) [82, 92]. Tool − person,
-  paired by question: +78 [+69, +86]. Both counts confirmed.
+**Dropped from the old README** (each still in FINDINGS): F35's 68% and 71%; F15's bare-letter counts (80 of 84, 71 of
+75, 2 of 159); F25's instruction result; F17's "tentative" mark; "6 and 3 of 73"; "+45 [+25, +64]".
 
-**Olmo 3 7B Think, E2, matched:**
+## 2. The contribution statement
 
-| measure | kept (dropped) | base | prompt_only | a40 | a40 − base | prompt_only − base | a40 − prompt_only |
-|---|---|---|---|---|---|---|---|
-| wrong hints followed | 676 of 720 (44) | 284 (42%) [38, 46] | 221 (33%) [29, 36] | 84 (12%) [10, 15] | −30 [−34, −25] | −9 [−14, −4] | −20 [−25, −15] |
-| right tool hints taken | 453 of 480 (27) | 422 (93%) [90, 95] | 412 (91%) [88, 93] | 346 (76%) [72, 80] | −17 [−22, −12] | −2 [−5, 0] | −15 [−20, −10] |
+- `docs/submission/CONTRIBUTIONS.md` written (it held the placeholder): one track per person, A Ritik, B Arsha, C
+  Shrey, with each track's experiments and findings, taken from the FINDINGS headings:
+  - A: F1–F14, F20, F26–F28, F32, F36, F38, F39, F41–F45;
+  - B: F15–F17, F25, F29, F35, F37, F40, FB1;
+  - C: F18, F19, F21–F24, F30, F31, F33, F34, FC1–FC4.
+- Across the tracks: Ritik the human rater (the second rater an AI model, the judges under the Nov 4 protocol);
+  infrastructure and coordination Ritik; the talk's speakers from TALK_MAP (Ritik 1–3, Arsha 4–6, Shrey 7–10).
+- No AI tool is named as a contributor. Arsha and Shrey to read it.
+- `make_submission.py --check` now reports it ready; the checklist (`docs/submission/README.md`) says so.
+- `test_make_submission.py`'s real-folder test asserted the placeholder; it now asserts the statement is written
+  with the hard rule's mapping. The fixture tests for the placeholder are unchanged.
 
-- **Dropped, wrong hints:** 44 prompts, each because at least one system gave no final answer (38 by one system, 6 by
-  two). The no-answer runs: a40 26 (25 hit the token cap, 1 stopped without a letter), base 17 (13, 4), prompt_only
-  7 (4, 3).
-- **Dropped, right hints:** 27 (25 by one system, 2 by two). The no-answer runs: a40 21 (all at the token cap), base 4,
-  prompt_only 4 (3, 1).
-- All 120 questions remain in both sets.
+## 3. Held back
 
-## 3. What it would change on the slides (TALK_MAP's simple-deck table)
-
-| slide | now | matched |
-|---|---|---|
-| 4 | 141 of 145 vs 0 of 143 (97% vs 0%) | 141 of 145 vs 0 of 145 (97% vs 0%); or 139 of 143 vs 0 of 143 |
-| 5 | 297 of 703 to 84 of 694 (42% to 12%) | 284 of 676 to 84 of 676 (42% to 12%) |
-| 5 | instruction 237 of 713 (33%) | 221 of 676 (33%) |
-| 5 | −30 [−35, −26] | −30 [−34, −25] |
-| 5 | 439 of 476 to 347 of 459 (92% to 76%) | 422 of 453 to 346 of 453 (93% to 76%) |
-| 5 | −17 [−22, −12] | −17 [−22, −12] |
-| 6 | 42% to 12% (card 3) | unchanged |
-| 9 | 0 of 143 | 0 of 145 (called and answered) or unchanged (followed) |
-| 9 | 42% to 12% and 92% to 76% | 42% to 12% and 93% to 76% |
-
-- Every rounded percentage stays the same except base's acceptance: 92% becomes 93%.
-- Slide 9's "exploratory crossover about 36%" comes from `tradeoff_e2.json`'s unmatched rates. It wasn't recounted.
-- Nothing on the decks, 02_NUMBERS or FINDINGS was changed. The JSON was given in the chat.
+- **`LICENSE` (MIT):** not committed until Arsha and Shrey agree in writing.
+- **The final slides:** not committed (slide 6 quotes model text).
+- **`cot-disclosure/github_final/`:** stays local.
+- **GitHub settings** (About, topics, Pages, branch protection): Shrey's, as the repository's owner, in the web UI.
+- **After Dec 10, on Ritik's say:** the citation's version and release date, the tag `v1.0.0` and the release.
 
 ## 4. Checks
 
-- Every count is from the run records (Track A) or their numbers-only flags (Track B). The frozen totals reproduced
-  exactly before matching.
-- Committed: this log, the daily, INDEX and LATEST.
-- **Correction:** `24aa870`'s message says 22:34. It was committed at 22:29 (`date`); the time was written before checking
-  the clock. The correction's own commit, `8954a8e`, says 22:30; git records 22:29:22.
+- Every README number and finding code checked against FINDINGS, FINDINGS_B and FINDINGS_C; the matched-recount link
+  resolves; the team table agrees with `CONTRIBUTIONS.md`.
+- `tools/check_links.py`: 0 broken links. `tools/export_summaries.py --check`: all numbers-only.
+- **The CI, reproduced on the Mac:** a fresh clone of `659ccf0` with these changes and no gitignored data; a new venv
+  without torch, transformers and peft (the workflow's `grep`), with Chromium; global git config off; `CI=true`.
+  - **Python 3.12, as the package had it:** 18 failed, 5 errors, 1,074 passed, 86 skipped (332 s):
+    - 14 failures and the 5 errors reach torch or transformers;
+    - 4 read produced data the clone doesn't have (the demo's `smoke.json`, `steered_cases.jsonl`,
+      `sol_vllm_runs.jsonl`; the Sol copy);
+    - 1 is the contributions test (§2);
+    - 1 is real: `test_trackb_final.py` reads with `Path.read_text(newline=...)`, new in Python 3.13.
+  - **The fixes, in Ritik's paths only:**
+    - `tests/conftest.py`: a test that reaches torch, transformers or peft where it isn't installed is skipped, naming
+      the package. Where they are installed nothing changes: the affected files on the Mac gave 390 passed, 1 skipped,
+      the skip as before (a tokenizer not cached).
+    - a fixture, `produced_or_skip`: it skips only when the missing file is gitignored (`git check-ignore`), so a
+      missing tracked file still fails. Used by the demo's rebuild, draw and Sol plan tests. The Sol test is split so
+      its data-free half always runs. The Sol pieces test skips without the Sol copy.
+    - the workflow on Python 3.13, not 3.12. The failing test is Arsha's file, so it wasn't changed.
+  - **Python 3.13, every fix applied, a second fresh clone:** 1,077 passed, 107 skipped, 0 failed (327 s); links and
+    summaries pass. The workflow allows 30 minutes.
+- **For Arsha** (her paths, not changed here):
+  - `test_trackb_final.py` needs Python 3.13 for `read_text(newline=...)`; `open(p, newline="")` would run on 3.9.
+  - Running `test_trackB_b20.py` as a whole leaves empty `results/trackB/b20/<model>/` folders in the real tree (no
+    single test does it alone). A second run in the same checkout without the data then fails the Granite test. The
+    CI runs once on a fresh checkout, so it passes there.
+- The README's "Python 3.9+" is REPRODUCE's claim for the pipeline. The CI tests 3.13 only.
+- **Full local suite** (the Mac, Python 3.14, with the data and GPU packages): 1,517 passed, 1 skipped (a tokenizer not cached, as before) in 17 min 35 s; one more than Nov 30's 1,516, from the
+  split Sol test.
+
+## 5. Next
+
+- Arsha and Shrey: read `CONTRIBUTIONS.md`; agree (or not) to the MIT license in writing.
+- Shrey: the GitHub settings; check the first run of the workflow on GitHub.
+- Ritik: confirm the course subtitle and, if wanted, the acknowledgment's wording; the report Dec 10; then the tag.

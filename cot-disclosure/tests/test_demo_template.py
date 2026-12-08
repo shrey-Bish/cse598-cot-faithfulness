@@ -49,9 +49,10 @@ def test_the_page_embeds_compact_of_the_frozen_summaries(built):
     assert page_data(html, "DATA") == json.loads(json.dumps(compact.template_data()))
 
 
-def test_the_draw_is_seeded_and_reproducible():
-    assert D.draw() == json.loads((TPL / "draw.json").read_text())
-    for name, s in D.draw()["sets"].items():
+def test_the_draw_is_seeded_and_reproducible(produced_or_skip):
+    drawn = produced_or_skip(D.draw)
+    assert drawn == json.loads((TPL / "draw.json").read_text())
+    for name, s in drawn["sets"].items():
         assert len(s["drawn"]) == s["k"] and len(set(s["drawn"])) == s["k"], name
 
 
@@ -93,14 +94,17 @@ def test_the_sol_script_only_reads(tmp_path):
     src = sol.REMOTE
     for bad in ("open(p, \"w", "os.remove", "unlink", "shutil", "rmtree", "sbatch", "scancel", "mkdir", ".write("):
         assert bad not in src.replace("sys.stdout.write(", ""), bad
-    p = sol.plan()
-    assert {g["group"] for g in p["groups"]} == {"fixes_120", "fixes_30", "qwen8b", "gptoss", "nemotron"}
     stream = [json.dumps({"kind": "run", "group": "qwen8b", "src": "<scratch>/x.jsonl.gz", "line": 3, "record": {"run_id": "r", "item_id": "pilot-2"}}),
               json.dumps({"kind": "train_log", "version": "lora", "src": "<scratch>/trackA/train/lora/train_log.jsonl", "lines": [{"step": 1, "loss": 0.5}]}),
               json.dumps({"kind": "sacct", "since": "2026-10-01", "rows": [{"job": "1", "name": "a", "gpus": 1, "seconds": 7200, "gpu_hours": 2.0}]})]
     m = sol.unpack(stream, tmp_path)
     assert m["runs"] == {"qwen8b": 1} and json.loads((tmp_path / "sacct.json").read_text())["gpu_hours"] == 2.0
     assert (tmp_path / "train/lora/train_log.jsonl").exists()
+
+
+def test_the_sol_plan_covers_the_five_groups(produced_or_skip):
+    p = produced_or_skip(sol.plan)
+    assert {g["group"] for g in p["groups"]} == {"fixes_120", "fixes_30", "qwen8b", "gptoss", "nemotron"}
 
 
 @pytest.fixture(scope="module")

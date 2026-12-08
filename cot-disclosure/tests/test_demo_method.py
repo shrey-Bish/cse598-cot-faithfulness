@@ -74,9 +74,9 @@ def test_line_facts(path, f):
     assert any(c in line for c in cands), (path, v, line[:120])
 
 
-def test_derived_facts_rebuild_identically():
+def test_derived_facts_rebuild_identically(produced_or_skip):
     """Everything (derived facts included) is recomputed from the sources and compared with the committed file."""
-    now = json.loads(json.dumps(method.strip_none(method.build()), ensure_ascii=False, sort_keys=True))
+    now = json.loads(json.dumps(method.strip_none(produced_or_skip(method.build)), ensure_ascii=False, sort_keys=True))
     old = json.loads(json.dumps(METHOD, sort_keys=True))
     # facts that rest on gitignored data may be missing on another machine; compare the rest
     for k in ("curves", "checks"):
@@ -190,6 +190,8 @@ def test_local_pairs_are_not_tracked_and_hold_text():
 
 def test_gpu_total_and_curves_switch_on():
     """The Sol pieces appear when their files do (results/demo/sol/...), never from anywhere else."""
+    if not method.SOL.exists():
+        pytest.skip("the Sol copy is produced data, on this Mac only")
     has_sacct = (method.SOL / "sacct.json").exists()
     assert ("gpu_total" in METHOD["running"]) == has_sacct
     has_train = method.SOL.joinpath("train").exists() and any(method.SOL.joinpath("train").glob("*/train_log.jsonl"))

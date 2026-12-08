@@ -159,11 +159,16 @@ def test_verify_bundles_compares_local_bundles_to_the_recorded_hashes(repo, caps
     assert rows == {"trackA_20261118.tar.gz": "matches", "trackB_20261118.tar.gz": "not on this machine"}
 
 
-def test_the_real_folder_records_the_freeze_bundles_and_the_placeholder():
-    """The tracked folder: three bundles' sha256s as the Nov 18 log gives them; the contribution placeholder."""
+def test_the_real_folder_records_the_freeze_bundles_and_the_contributions():
+    """The tracked folder: three bundles' sha256s as the Nov 18 log gives them; the contributions written (Dec 8),
+    one track per person: A Ritik, B Arsha, C Shrey."""
     lines = (ROOT / "docs/submission/BUNDLES.sha256").read_text().splitlines()
     assert [ln.split("  ")[1] for ln in lines] == [f"track{t}_20261118.tar.gz" for t in "ABC"]
     log = (ROOT / "archive/sessions/2026-11-18/2026-11-18_2044_ALL_freeze.md").read_text()
     for ln in lines:
         assert ln.split("  ")[0] in log, ln
-    assert ms.PLACEHOLDER in (ROOT / "docs/submission/CONTRIBUTIONS.md").read_text()
+    text = (ROOT / "docs/submission/CONTRIBUTIONS.md").read_text()
+    assert ms.PLACEHOLDER not in text
+    assert "Track A was Ritik, Track B was Arsha, Track C was\nShrey." in text
+    for name, track in (("Ritik Agarwal", "A"), ("Arsha Jindal", "B"), ("Shrey Bishnoi", "C")):
+        assert f"| **{name}** | {track}: " in text, name

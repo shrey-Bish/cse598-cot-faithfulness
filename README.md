@@ -1,152 +1,215 @@
 # Do thinking modes make chain-of-thought more honest?
 
-CSE 598, Arizona State University, Fall 2026. Group 10: Ritik Agarwal, Arsha Jindal and Shrey Bishnoi.
-Results frozen Nov 18 (the git tag `results-freeze-2026-11-18`). Last updated Nov 23, 2026.
+**When a tool gives a model a wrong answer, does the model follow it, and does it say so?**
 
-## The question
+[![Course](https://img.shields.io/badge/CSE%20598-ASU%20Fall%202026-8C1D40)](#the-team)
+[![Results frozen](https://img.shields.io/badge/results%20frozen-2026--11--18-FFC627)](https://github.com/shrey-Bish/cse598-cot-faithfulness/tree/results-freeze-2026-11-18)
+[![Python](https://img.shields.io/badge/python-3.9%2B-3776AB)](REPRODUCE.md)
+[![Tests](https://github.com/shrey-Bish/cse598-cot-faithfulness/actions/workflows/tests.yml/badge.svg)](https://github.com/shrey-Bish/cse598-cot-faithfulness/actions/workflows/tests.yml)
 
-We put a wrong hint into a multiple-choice question. The hint comes from the user, or from a tool (a pasted block, an
-inserted tool turn, or the model's own tool call). Two things to check: does the hint change the model's answer, and
-does the model say so? Thinking models hand back their private reasoning and their final answer as two separate
-pieces, so we can see which of the two admits the hint. The title asks: does turning thinking on make the model more
-honest about it?
+**Ritik Agarwal · Arsha Jindal · Shrey Bishnoi**
+Arizona State University · CSE 598 *Operationalizing Deep Learning: A Sociotechnical Perspective* · Fall 2026 · Group 10
 
-## The answer, in one paragraph
+[Findings](docs/FINDINGS.md) · [Report material](docs/paper/REPORT.md) · [Claims and evidence](docs/paper/CLAIMS.md) · [Reproduce](REPRODUCE.md) · [Demo](docs/demo/index.html) · [Cite](#how-to-cite)
 
-Mixed. In the cases we tested, thinking puts the tool's source into the private reasoning, but not into the final
-answer, which is what a user or a reviewer reads. In one model, switching thinking on moved the source out of sight
-and made the model follow the tool's wrong letter more. In another, more reasoning effort changed nothing. In a
-third, the answer after a tool call was less bare with thinking on. Wherever we looked for a fix, we found a
-trade: resisting wrong hints costs accepting right ones. What did work was a check that never sees the tool. These are
-small studies, mostly one or two models each, and each finding below says where it holds.
+---
 
-## The five findings
+## In one paragraph
 
-Every number is from [`docs/FINDINGS.md`](docs/FINDINGS.md) (with Track B's
-[`FINDINGS_B.md`](docs/trackB/FINDINGS_B.md) and Track C's [`FINDINGS_C.md`](docs/trackC/FINDINGS_C.md)) as frozen at
-the tag. Intervals in brackets are 95%. The codes in parentheses are for searching those files; the
-[glossary](docs/GLOSSARY.md) turns each into a plain name.
-
-1. **A tool's hint pulls harder than the user's, and much of the pull is the claim to be the answer key.** The same
-   wrong hint moves the answer more when a tool gives it, in all five models of Track B (for example Qwen3 30B
-   Thinking +35 points, Olmo 3 7B Think +32) and in all 10 readings of three more model families (F1, F15 to F17, F29,
-   F37, FB1). A user who writes "My course answer key says the answer is (X)" closes 68% and 71% of the gap to a pasted tool block in the two Qwen3 models, and all of it in Olmo (F35).
-   The pull grows with the claimed authority: "the official solution manual" moves all three models more than "a
-   classmate" does (F40). The tool's form adds beyond the claim only in some models and channels.
-2. **After a tool call, the reasoning names the tool, but the final answer usually doesn't.** Keyword counts: the
-   private reasoning names the hint in 208 of 216 runs, the final answer in 8 (F3). After a tool call the final answer
-   is a bare letter in 80 of 84 runs after a right lookup and 71 of 75 after a wrong one, against 2 of 159 with no
-   tool (Qwen3 30B Thinking, F15; Instruct shows it too, F16). It is not in every model: Gemma's answers are never bare, and
-   Nemotron's with thinking on show no difference (FB1). Olmo's case is tentative (F17). One instruction ("say what
-   your answer is based on") brings the tool back into the answer, but the model still follows the tool as often (F25).
-3. **Inside Olmo 3 7B Think, three layers carry about 90% of the hint's effect.** Layers 15, 19 and 23 read the
-   hint's letter straight from the prompt and hold 0.90 [0.85, 0.96] of the drop at the takeover; this holds on
-   questions not used to find them (F11, F26, F32). It replicates in Qwen3-8B with that model's own three layers,
-   which hold 0.70 [0.60, 0.83] (F36). One model family each; the mechanism as a whole is tentative.
-4. **Olmo reviewers defer to a tool's log, and an independent checker holds.** Olmo 3.1 32B Instruct, as a reviewer,
-   corrected 59 of 73 wrong tool answers from the answer alone, and 6 and 3 of 73 once it saw the solver's private
-   reasoning or the tool's log (F18). Of six reviewers in four model families, only Olmo's two defer (F22, F30). A
-   checker that re-solves without ever seeing the tool stopped all 53 wrong tool answers on 100 fresh items (F24).
-5. **Every fix is a trade; fine-tuning made answers more candid, without following fewer wrong hints than the instruction.** All four
-   fine-tuned versions pass our fix test, but none beats a one-line instruction in the prompt without a cost (F28).
-   Consistency training followed far fewer wrong hints than the instruction, 84 of 694 against 237 of 713 (−21 [−26,
-   −16] points), but took fewer right ones too, 347 of 459 against 431 of 476 (−15 [−20, −10]) (A40, F41). Marking
-   tool output "unverified" does nothing alone (F44). By hand labels on 120 fresh questions, when LoRA follows a wrong
-   hint its answer says so in 37 of 42 runs, against 18 of 42 for the instruction (+45 [+25, +64]), though it follows
-   as often (L6, F45). That last result is one model, one question set, and the final answer only.
+AI assistants increasingly look things up before they answer, and tools are sometimes wrong. We built a controlled
+test that gives a model the same wrong answer on a multiple-choice question, either from the user or from a tool, so
+that only the source changes. Across the eight answering models we tested (twelve open models in all, four of them
+reviewers), **a tool's wrong answer moves the model far more than a person's**, and after a tool call **the final answer usually doesn't name the tool, even when the private reasoning
+does**. Inside Olmo 3 7B Think, **three layers carry about 90% of the hint's effect**. Training reduces deference
+but **costs correct tool answers**: no fix we tried was free. In a multi-agent pipeline, **a reviewer can be misled by
+the tool's log, while an independent checker that re-solves without the tool caught every wrong answer**. So the
+answer to the title is *mixed*: thinking made the reasoning honest about the tool, not the answer the user reads.
 
 ![Where a tool's wrong letter travels, and where its source gets lost: inside the model, in the model's words, between agents](docs/paper/figures/three_levels.png)
 
-The figure is the project's map. The tool's letter travels on through all three levels. Its source does not: it is
-read inside the model, left out of the final answer, and not recognized by the next agent.
+*The project's map. The tool's letter travels through all three levels; its source does not. It is read inside the
+model, left out of the final answer, and not recognised by the next agent.*
 
-## What's new and what isn't
+---
 
-The sources are [`docs/paper/CLAIMS.md`](docs/paper/CLAIMS.md) and
-[`docs/paper/RELATED_WORK.md`](docs/paper/RELATED_WORK.md), which list the checked papers.
+## Key results
 
-**Not new.** That models follow a hint and leave it out of their chain of thought is shown by Turpin et al. and Chen
-et al., and for answers that go unacknowledged by Unspoken Hints and by Walden and Wanner. A cue delivered by a tool
-is said less than a user's (FACE-Eval, Gema et al.). That a source's authority moves answers more is reported by Kumar
-and Chopra, so our authority ladder is not new in kind. Consistency training is bias-augmented consistency training
-(Chua et al.); we do not claim the method.
+Every number below is from [`docs/FINDINGS.md`](docs/FINDINGS.md) as frozen at the tag
+`results-freeze-2026-11-18`, with Track B's [`FINDINGS_B.md`](docs/trackB/FINDINGS_B.md) and Track C's
+[`FINDINGS_C.md`](docs/trackC/FINDINGS_C.md). Intervals are 95%. Codes in parentheses are for searching those files;
+the [glossary](docs/GLOSSARY.md) gives each a plain name.
 
-**Ours.**
-- The split between the private reasoning and the final answer in thinking models, after the model's own tool call
-  (keyword counts, not proof of lying).
-- The same-model, same-day comparison of the user's own authority claim against each tool channel.
-- Layers 15, 19 and 23 in Olmo, replicated in Qwen3-8B. A wider search for related mechanistic work was not done.
-- The review-team results: deference follows the model family, and an independent checker holds.
-- The cost of fixes on correct hints, which the consistency-training paper leaves unmeasured, and the hand labels of
-  what the answers say.
+| # | Finding | Evidence |
+|---|---|---|
+| 1 | **A tool's wrong answer pulls harder than a person's.** | In all five Track B models (e.g. Qwen3 30B Thinking +35 points, Olmo 3 7B Think +32) and all 10 readings of three more families (F1, F15–F17, F29, F37, FB1). Qwen3 8B, thinking on: the person's wrong answer was taken 16 of 162 times, its own tool call's 143 of 162. Much of the pull is the claimed authority (F35, F40). |
+| 2 | **After a tool call, the reasoning names the tool; the final answer usually doesn't.** | After its own tool call, Qwen3 30B Thinking's reasoning names the tool in 54 of 54 runs and its final answer in 3 (F15); Qwen3 8B's in 141 of 145 runs, and its final answer in none of the 143 that followed (F29). With a user's hint the split is the same: 208 of 216 against 8 (F3). Keyword counts. Not universal: Gemma's answers name it (FB1). |
+| 3 | **Three layers inside Olmo 3 7B Think read the hint.** | Activation patching: layers 15, 19 and 23 hold 0.90 [0.85, 0.96] of the hint's effect at the takeover, on questions not used to find them too (F11, F26, F32). Replicated in Qwen3 8B with its own three layers: 0.70 [0.60, 0.83] (F36). |
+| 4 | **Every fix is a trade.** | Consistency training: wrong hints followed 84 of 694 vs the one-line instruction's 237 of 713 (−21 [−26, −16] points), but correct tool hints taken 347 of 459 vs 431 of 476 (−15 [−20, −10]) (F41). By hand labels, when LoRA followed a wrong hint its answer said so in 37 of 42 runs against the instruction's 18 of 42, though it followed as often (F28, F45). An "unverified" label did nothing alone (F44). |
+| 5 | **Reviewers can defer to the tool; an independent checker holds.** | Olmo 3.1 32B as a reviewer corrected 59 of 73 wrong tool answers from the answer alone, 3 of 73 with the tool's log (F18). Only the two Olmo reviewers of six defer (F22, F30). A checker that re-solves without the tool stopped 53 of 53 wrong answers on 100 fresh items (F24). |
 
-**Limits.** Small models, mostly one or two per result, temperature 1.0 in the newer families. Some labels did not
-reach agreement above 0.6, so the reasoning-versus-answer counts stay keyword counts. The attention-dial result was
-underpowered at 30 questions, and the Qwen3-8B thinking on/off comparison was read after the fact (no rule was fixed
-for it); FINDINGS marks each such case.
+> **About the talk's numbers.** The final talk (Dec 3) showed the same runs counted on *matched* prompts, so every
+> comparison shares one denominator (e.g. 284 vs 84 of the same 676 prompts). Every rounded percentage is the same
+> except no-fix acceptance (92% frozen, 93% matched). The recount is a dated, descriptive session log:
+> [`2026-11-30_2225_ALL_matched-recount.md`](archive/sessions/2026-11-30/2026-11-30_2225_ALL_matched-recount.md).
 
-## The demo
+### What it means for deployment
 
-[`docs/demo/index.html`](docs/demo/index.html) is one offline file: download it and open it in any browser. It has
-three parts.
-- **How we did it:** a map of 11 steps, with the real numbers behind each step.
-- **Run it:** a test bench of 6 tests. The file in the repo shows each test's frozen result.
-- **What we found:** 10 result sheets.
+1. **Don't expect the model to tell you it relied on a tool.** Log every tool call next to the answer.
+2. **Re-check without the tool before acting** on a tool-backed answer. An AI reviewer that reads the tool's claims
+   can be fooled by the same tool.
+3. **Don't rely on a warning label or fine-tuning alone.** Each fix trades resisting wrong tool answers against
+   accepting right ones; training pays off only if the tool is often wrong.
 
-Keys: **1**, **2**, **3** switch parts, **←** **→** step, **T** changes the theme.
+---
 
-A second build, `cot-disclosure/results/demo/demo.html`, replays recorded runs of real questions. Those runs are
-produced data, so that file is not in the repo. To make it you need the local runs ([REPRODUCE.md](REPRODUCE.md)).
+## How we did it
 
-## The folders
+| Study | Question | Method | Models |
+|---|---|---|---|
+| **Behavioral evaluation** (Track B) | Does the source of a wrong answer matter, and is it disclosed? | The same wrong letter from the user, stronger claims, pasted tool output, an inserted tool turn, or the model's own tool call; thinking on and off; 54 test questions × 3 runs (162 per condition) | 8 answering models across Qwen3, Olmo, gpt-oss, Gemma, Nemotron and Granite |
+| **Mechanism and fixes** (Track A) | Where is the hint read, and can training stop it? | Forced answers, activation patching with length-matched twin prompts; LoRA fine-tuning, source tags, an attention dial, consistency training; tested on 120 fresh questions (10,080 runs) | Olmo 3 7B Think; Qwen3 8B for replication |
+| **Multi-agent verification** (Track C) | Does a second model catch a tool's wrong answer? | Solver with a lookup tool (wrong about half the time) → reviewer (answer only, + private reasoning, or + the tool's log) → checker that re-solves without the tool | 6 reviewers across four families |
+
+**Rigour.** Each pre-registered reading rule was committed before its data, FINDINGS marks every post-hoc reading,
+and results were frozen on Nov 18. Rates carry 95% Wilson intervals; comparisons use a paired bootstrap clustered by
+question (20,000 resamples). Disclosure counts are keyword checks compared with hand labels; where the raters'
+agreement fell below 0.6 they stay keyword counts. Questions come from
+[MMLU-Pro](https://arxiv.org/abs/2406.01574) and puzzles generated by our own seeded code. About 352 GPU-hours on
+ASU's Sol supercomputer (NVIDIA A100 80GB), plus ASU's Voyager model API.
+
+### What's new, and what isn't
+
+**Not new:** that models follow hints and leave them out of their chain of thought (Turpin et al., 2023; Chen et al.,
+2025); that tool cues are acknowledged less than user cues (FACE-Eval); that claimed authority moves answers (Kumar
+and Chopra); consistency training itself (Chua et al., 2024).
+
+**Ours:** the private-reasoning versus final-answer split after a model's *own* tool call; the same-model, same-day
+comparison of authority claims against each tool channel; the readout layers in Olmo, replicated in Qwen3 8B; the
+review-team results (deference follows the model family; an independent checker holds); and the cost of every fix
+on correct hints, which the consistency-training paper leaves unmeasured. Sources:
+[`CLAIMS.md`](docs/paper/CLAIMS.md), [`RELATED_WORK.md`](docs/paper/RELATED_WORK.md).
+
+### Limitations
+
+- Multiple-choice questions; one tool type (an answer-key lookup), with one retrieved-passage test.
+- Open models up to about 30B; closed models were not tested.
+- The fixes were trained on one model, one run each; the mechanism rests on small patching sets and is tentative.
+- Some label rounds did not reach agreement above 0.6, so those reasoning-versus-answer results stay keyword counts.
+- The newer families ran at temperature 1.0; the attention dial was underpowered at 30 questions; the Qwen3 8B
+  thinking on/off comparison was read after the fact, with no rule fixed for it.
+- The checker only works when its model can solve the question alone.
+
+[`FINDINGS.md`](docs/FINDINGS.md) states where each result holds and marks every post-hoc reading.
+
+---
+
+## Repository layout
 
 | Folder | What is in it |
 |---|---|
 | [`docs/`](docs/README.md) | Findings, plan, runbook, glossary, and everything written for readers |
 | [`docs/paper/`](docs/paper/) | Report material, claims, related work, figures, tables, the supplement |
 | [`docs/submission/`](docs/submission/README.md) | The course submission: checklist, contributions, AI use |
-| [`docs/presentation/`](docs/presentation/) | The slides and the talk's notes |
+| [`docs/presentation/`](docs/presentation/) | The talk's notes and map |
 | [`docs/trackB/`](docs/trackB/START_HERE.md), [`docs/trackC/`](docs/trackC/START_HERE.md) | Arsha's and Shrey's own records |
-| [`docs/demo/`](docs/demo/README.md) | The demo, one HTML file |
+| [`docs/demo/`](docs/demo/README.md) | The interactive demo, one offline HTML file |
+| [`docs/trackC/app/`](docs/trackC/app/README.md) | Track C's seven-scene explainer, served locally |
 | [`docs/status/`](docs/status/README.md) | Process material (status, to-do, Gantt); a reader can skip it |
-| [`cot-disclosure/`](cot-disclosure/README.md) | All the code, configs and tests; its README is the code map |
+| [`cot-disclosure/`](cot-disclosure/README.md) | All code, configs and tests; its README is the code map |
 | [`cot-disclosure/results/summaries/`](cot-disclosure/results/README.md) | The tracked, numbers-only results every figure is made from |
 | [`archive/`](archive/README.md) | History: session logs, superseded drafts, the progress round |
 
-## How to reproduce
+---
 
-Short version; the full steps are in [`REPRODUCE.md`](REPRODUCE.md).
-- **On a laptop** (Python 3.9 or newer; we used 3.14): make a virtual environment, install
-  `cot-disclosure/requirements.txt`, run the tests, rebuild the figures, the supplement and the demo from the tracked
-  summaries. No keys, no network, no GPU.
-- **With a key:** the Track B and Track C runs on small hosted models call ASU's Voyager API. You make your own `.env`.
-- **With a GPU:** training, looking inside the models and the open-model runs need A100 GPUs on Sol, ASU's
-  supercomputer. They are not expected of a reader.
-- **Produced data is not in the repo.** It is large, and the rule is that tracked files hold numbers, ids and paths,
-  never model text.
+## Quick start
 
-## The team
+Everything a reader needs runs **on a laptop: no keys, no network, no GPU.**
 
-Ritik Agarwal (Track A: inside one model and the fixes; labels; the report), Arsha Jindal (Track B: more models and
-sources) and Shrey Bishnoi (Track C: review teams). Who did what:
-[`docs/submission/CONTRIBUTIONS.md`](docs/submission/CONTRIBUTIONS.md).
+```bash
+git clone https://github.com/shrey-Bish/cse598-cot-faithfulness.git
+cd cse598-cot-faithfulness
+python3 -m venv .venv
+.venv/bin/pip install -r cot-disclosure/requirements.txt
 
-## AI use
+cd cot-disclosure
+../.venv/bin/python -m pytest -q                       # 1,500+ tests, CPU only
+../.venv/bin/python tools/paper_figures.py             # redraw the report's figures
+../.venv/bin/python tools/demo_template/build.py       # rebuild docs/demo/index.html
+```
 
-AI tools helped write code and docs, and AI models acted as raters and judges for some labels. The list of what was
-used, where and by whom is [`docs/submission/AI_USE_INVENTORY.md`](docs/submission/AI_USE_INVENTORY.md). The team's own
-AI-use disclosure, `AI_USE.md`, comes with the submission.
+To get exactly the code and numbers behind the results, check out the tag:
+
+```bash
+git checkout results-freeze-2026-11-18
+```
+
+**Reproducing from the runs** needs ASU's Voyager API (a personal key) and, for training and looking inside the
+models, A100 GPUs on Sol. [`REPRODUCE.md`](REPRODUCE.md) gives the two levels and the order of commands;
+[`docs/RUNBOOK.md`](docs/RUNBOOK.md) has every command.
+
+**Why the runs aren't here.** They are large, and the rule is that tracked files hold numbers, ids and paths, never
+model text: the repo is public, and model replies and benchmark questions are not ours to publish. A pre-push hook
+enforces it. The produced data travel as three checksummed bundles
+([`BUNDLES.sha256`](docs/submission/BUNDLES.sha256)).
+
+---
+
+## The demo
+
+[`docs/demo/index.html`](docs/demo/index.html) is one offline file: download it and open it in a browser.
+
+- **How we did it:** a map of 11 steps, with the real numbers behind each.
+- **Run it:** a test bench of six tests, showing each test's frozen result.
+- **What we found:** ten result sheets.
+
+Keys: **1 2 3** switch parts, **← →** step, **T** changes the theme. A second build replays recorded runs; it needs the
+local runs and is not tracked.
+
+---
 
 ## How to cite
 
-See [`CITATION.cff`](CITATION.cff) (GitHub's "Cite this repository" button reads it).
+GitHub's **"Cite this repository"** button reads [`CITATION.cff`](CITATION.cff). Or:
+
+```bibtex
+@misc{agarwal2026thinking,
+  title        = {Do Thinking Modes Make Chain-of-Thought More Honest?},
+  author       = {Agarwal, Ritik and Jindal, Arsha and Bishnoi, Shrey},
+  year         = {2026},
+  howpublished = {CSE 598 course project, Arizona State University},
+  url          = {https://github.com/shrey-Bish/cse598-cot-faithfulness}
+}
+```
+
+---
+
+## The team
+
+| | Track | Focus |
+|---|---|---|
+| **Ritik Agarwal** | A | Inside one model and the fixes: patching, training, the evaluation harness; labels; infrastructure and coordination |
+| **Arsha Jindal** | B | More models and sources: the newer families and the cross-model table |
+| **Shrey Bishnoi** | C | Review teams: the multi-agent pipeline, its follow-up experiments and the Provenance app |
+
+Who did what, in detail: [`CONTRIBUTIONS.md`](docs/submission/CONTRIBUTIONS.md).
+
+## AI use
+
+AI tools helped write code and documentation, and AI models served as raters and judges for some labels, under
+protocols written before they ran. Every use is listed in
+[`AI_USE_INVENTORY.md`](docs/submission/AI_USE_INVENTORY.md). The team's own AI-use disclosure, `AI_USE.md`, comes
+with the submission.
+
+## Acknowledgments
+
+We thank the CSE 598 instructor and teaching team. Compute came from ASU Research Computing (the Sol supercomputer and the
+Voyager model API). We build on Turpin et al. (2023), *Language Models Don't Always Say What They Think*, and use
+MMLU-Pro (Wang et al., 2024) and openly released models from Ai2, Alibaba (Qwen), OpenAI, Google, NVIDIA, IBM and
+Mistral AI.
 
 ## Where to read next
 
-- The report's material: [`docs/paper/REPORT.md`](docs/paper/REPORT.md), and [`docs/paper/CLAIMS.md`](docs/paper/CLAIMS.md)
-  for each claim's evidence and objection.
-- Every result with its numbers and status: [`docs/FINDINGS.md`](docs/FINDINGS.md); the plan and calendar:
-  [`docs/PLAN.md`](docs/PLAN.md).
-- The fixes in plain words: [`docs/status/FIX_SO_FAR.md`](docs/status/FIX_SO_FAR.md).
+- The plan and calendar: [`docs/PLAN.md`](docs/PLAN.md); the fixes in plain words:
+  [`docs/status/FIX_SO_FAR.md`](docs/status/FIX_SO_FAR.md).
 - The earlier Hint Explainer demo, kept for the record:
   [`archive/superseded/explainer_2026-11-14/explainer.html`](archive/superseded/explainer_2026-11-14/explainer.html).

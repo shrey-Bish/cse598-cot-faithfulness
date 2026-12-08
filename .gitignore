@@ -7,6 +7,8 @@
 !/cot-disclosure/
 !/archive/
 !/docs/
+# GitHub Actions (Dec 8): the CPU-only test workflow
+!/.github/
 # Claude Code (Nov 5): the team's instructions and shared settings (no AI attribution); personal settings
 # (.claude/settings.local.json) and worktrees stay local
 !/CLAUDE.md
