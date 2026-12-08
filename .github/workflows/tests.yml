@@ -34,6 +34,10 @@ jobs:
           python -m pip install -r /tmp/requirements-ci.txt
           python -m playwright install --with-deps chromium
 
+      # The report's numbers: recomputed from the summaries and checked against the report (exits 1 on a mismatch)
+      - name: make reproduce
+        run: make reproduce PYTHON=python
+
       - name: Test suite
         working-directory: cot-disclosure
         run: python -m pytest -q

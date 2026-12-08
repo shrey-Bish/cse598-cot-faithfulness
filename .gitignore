@@ -9,6 +9,9 @@
 !/docs/
 # GitHub Actions (Dec 8): the CPU-only test workflow
 !/.github/
+# The report's commands (Dec 8): make setup, make reproduce; the CI's exact package versions
+!/Makefile
+!/requirements-lock.txt
 # Claude Code (Nov 5): the team's instructions and shared settings (no AI attribution); personal settings
 # (.claude/settings.local.json) and worktrees stay local
 !/CLAUDE.md
@@ -20,6 +23,15 @@
 .env
 
 # generated or heavy
+# the report's LaTeX build (Dec 8): its PDF is committed only if the team agrees
+docs/paper/final_report/*.pdf
+docs/paper/final_report/*.aux
+docs/paper/final_report/*.log
+docs/paper/final_report/*.bbl
+docs/paper/final_report/*.blg
+docs/paper/final_report/*.out
+docs/paper/final_report/figures/method.pdf
+docs/paper/final_report/figures/fig1.png
 node_modules/
 .venv/
 __pycache__/

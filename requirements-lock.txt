@@ -1,0 +1,46 @@
+# The exact versions the CI installed (GitHub Actions run 48121760073, Dec 8, 2026): Python 3.13.18 and pip 26.3 on
+# the ubuntu-26.04 runner image (20261129.15.1); `pip install -r` of cot-disclosure/requirements.txt without torch,
+# transformers and peft, the GPU-only packages (Sol's are pinned in cot-disclosure/finetune/gpu/requirements-sol.txt).
+# For the CPU tests and the figures; `make reproduce` itself needs only the standard library.
+#   .venv/bin/pip install -r requirements-lock.txt && .venv/bin/python -m playwright install chromium
+# Written from the run's install log; nothing here is a result.
+anyio==4.16.0
+click==8.5.1
+contourpy==1.4.0
+cycler==0.12.1
+datasets==5.2.0
+dill==0.4.1
+filelock==4.3.3
+fonttools==4.69.1
+fsspec==2026.9.0
+greenlet==3.5.6
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+huggingface-hub==2.6.0
+idna==3.21
+iniconfig==2.3.1
+kiwisolver==1.5.1
+lxml==6.2.1
+matplotlib==3.11.2
+multiprocess==0.70.19
+numpy==2.5.5
+packaging==26.4
+pandas==3.1.2
+pillow==13.0.0
+playwright==1.65.3
+pluggy==1.7.0
+pyarrow==26.0.1
+pygments==2.21.0
+pyparsing==3.3.3
+pytest==9.2.0
+python-dateutil==4.0.0
+python-pptx==1.0.2
+PyYAML==6.0.4
+tqdm==4.70.1
+truststore==0.10.5
+typing-extensions==4.16.0
+tzdata==2026.6
+XlsxWriter==3.3.5
+xxhash==4.1.0

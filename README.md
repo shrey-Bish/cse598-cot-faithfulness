@@ -62,6 +62,27 @@ the [glossary](docs/GLOSSARY.md) gives each a plain name.
 
 ---
 
+## Reproduce the main result
+
+On a laptop, with no key, no network calls and no GPU:
+
+```bash
+git clone https://github.com/shrey-Bish/cse598-cot-faithfulness.git
+cd cse598-cot-faithfulness
+make setup        # once: a .venv with the CPU packages and the test browser
+make reproduce    # recomputes and checks every number in the report
+```
+
+`make reproduce` recomputes the report's 48 result numbers and 12 appendix settings from the tracked, numbers-only
+summaries (each Wilson interval from k and n; the readout's bootstrap from its per-question values) and checks each
+against the report. It ends `All 60 rows match the report.`, or exits 1 naming the row that doesn't. On a fresh
+clone it took 0.2 seconds, after a 37-second `make setup`; it needs only Python's standard library, so it also runs without `make setup`. The
+table is [`docs/paper/KEY_RESULTS.md`](docs/paper/KEY_RESULTS.md). For each finding, [`REPRODUCE.md`](REPRODUCE.md)
+gives the commands that rebuild its summary from the saved runs and rerun its models; `make rerun FINDING=F41`
+prints them.
+
+---
+
 ## How we did it
 
 | Study | Question | Method | Models |
@@ -110,6 +131,7 @@ on correct hints, which the consistency-training paper leaves unmeasured. Source
 |---|---|
 | [`docs/`](docs/README.md) | Findings, plan, runbook, glossary, and everything written for readers |
 | [`docs/paper/`](docs/paper/) | Report material, claims, related work, figures, tables, the supplement |
+| [`docs/paper/final_report/`](docs/paper/final_report/README.md) | The final report's LaTeX source and figures (`make report` builds it) |
 | [`docs/submission/`](docs/submission/README.md) | The course submission: checklist, contributions, AI use |
 | [`docs/presentation/`](docs/presentation/) | The talk's notes and map |
 | [`docs/trackB/`](docs/trackB/START_HERE.md), [`docs/trackC/`](docs/trackC/START_HERE.md) | Arsha's and Shrey's own records |
