@@ -24,7 +24,8 @@
 * { box-sizing: border-box; }
 html { font-size: var(--fs); scroll-behavior: smooth; }
 body { margin: 0; background: var(--surface); color: var(--ink); line-height: 1.4;
-  font-family: ui-sans-serif, -apple-system, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif; }
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Liberation Sans", system-ui, sans-serif; }
 .defs { position: absolute; }
 h1, h2, h3, p { margin: 0; }
 button, select { font: inherit; color: inherit; }
@@ -355,12 +356,16 @@ body[data-tour="1"] #article, body[data-tour="1"] .foot { opacity: .35; }
    between scenes (Olmo's two settings wrap the bar to two rows; the others fit one) */
 /* Nov 18 (c6): one compact row on a wide screen (model, its setting, the hint source, the fix, the review team, Run,
    Run 20 times); narrower, the groups wrap but stay small. This replaces the Nov 14 rule that held a 13rem bar. */
+/* Dec 8: on Linux (the CI) system-ui is DejaVu Sans, much wider, and the hint-source buttons ran under the Fix menu,
+   so clicks failed; gpt-oss overlapped it by 16 px on a Mac too. Now Arial's metrics (Liberation Sans on Linux) come
+   before system-ui (BlinkMacSystemFont keeps Chrome's Mac font), the row is a little tighter (every model fits with 33 px or more to spare), and if it still
+   doesn't fit it wraps instead of overlapping. */
 @media (min-width: 1500px) {
-  .controls { flex-wrap: nowrap; gap: .4rem .9rem; padding: .5rem .8rem; align-items: flex-end; }
+  .controls { flex-wrap: wrap; gap: .4rem .6rem; padding: .5rem .8rem; align-items: flex-end; }
   .ctl.grow { flex: 0 1 auto; }
   .row, .seg { flex-wrap: nowrap; }
-  .seg button { padding: .22rem .55rem; font-size: .86rem; white-space: nowrap; gap: .25rem; }
-  .seg { gap: .22rem; }
+  .seg button { padding: .22rem .42rem; font-size: .86rem; white-space: nowrap; gap: .25rem; }
+  .seg { gap: .15rem; }
   select { min-width: 0; padding: .3rem .4rem; font-size: .86rem; }
   #model { width: 11rem; } #fix { width: 11.5rem; }
   .link { white-space: nowrap; font-size: .8rem; }
