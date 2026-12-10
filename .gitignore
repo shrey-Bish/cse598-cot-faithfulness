@@ -3,6 +3,8 @@
 !/.gitignore
 !/README.md
 !/CITATION.cff
+# the MIT license (Dec 10: Arsha and Shrey agreed in writing)
+!/LICENSE
 !/REPRODUCE.md
 !/cot-disclosure/
 !/archive/

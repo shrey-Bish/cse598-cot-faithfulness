@@ -6,6 +6,7 @@
 [![Results frozen](https://img.shields.io/badge/results%20frozen-2026--11--18-FFC627)](https://github.com/shrey-Bish/cse598-cot-faithfulness/tree/results-freeze-2026-11-18)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776AB)](REPRODUCE.md)
 [![Tests](https://github.com/shrey-Bish/cse598-cot-faithfulness/actions/workflows/tests.yml/badge.svg)](https://github.com/shrey-Bish/cse598-cot-faithfulness/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Ritik Agarwal · Arsha Jindal · Shrey Bishnoi**
 Arizona State University · CSE 598 *Operationalizing Deep Learning: A Sociotechnical Perspective* · Fall 2026 · Group 10
@@ -258,6 +259,18 @@ We thank the CSE 598 instructor and teaching team. Compute came from ASU Researc
 Voyager model API). We build on Turpin et al. (2023), *Language Models Don't Always Say What They Think*, and use
 MMLU-Pro (Wang et al., 2024) and openly released models from Ai2, Alibaba (Qwen), OpenAI, Google, NVIDIA, IBM and
 Mistral AI.
+
+## License
+
+The code and documentation are released under the [MIT License](LICENSE); the three of us agreed to it in writing
+(Dec 10, 2026). Files that come from others keep their own licenses:
+- the MMLU-Pro questions in [`cot-disclosure/data/progress/`](cot-disclosure/data/progress/README.md): MMLU-Pro's MIT
+  license, with its attribution in that folder's README;
+- the React and Babel builds in `docs/trackC/app/vendor/`: their MIT licenses, named in each file's header;
+- the fonts in [`cot-disclosure/tools/demo_template/fonts/`](cot-disclosure/tools/demo_template/fonts/README.md): the
+  SIL Open Font License 1.1.
+
+Model outputs are not redistributed here; each model remains under its own license.
 
 ## Where to read next
 

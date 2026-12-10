@@ -16,6 +16,7 @@ abstract: >-
   wrong answer. Results frozen at the tag results-freeze-2026-11-18.
 type: software
 version: "1.0.0"
+license: MIT
 date-released: "2026-12-10"
 authors:
   - given-names: "Ritik"
