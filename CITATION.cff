@@ -15,7 +15,8 @@ abstract: >-
   while an independent checker that re-solves without the tool caught every
   wrong answer. Results frozen at the tag results-freeze-2026-11-18.
 type: software
-date-released: "2026-11-24"
+version: "1.0.0"
+date-released: "2026-12-10"
 authors:
   - given-names: "Ritik"
     family-names: "Agarwal"
@@ -38,4 +39,22 @@ keywords:
   - LoRA
   - consistency training
   - multi-agent systems
-notes: "CSE 598, Arizona State University, Fall 2026"
+preferred-citation:
+  type: report
+  title: "Do Thinking Modes Make Chain-of-Thought More Honest?"
+  authors:
+    - given-names: "Ritik"
+      family-names: "Agarwal"
+      affiliation: "Arizona State University"
+    - given-names: "Arsha"
+      family-names: "Jindal"
+      affiliation: "Arizona State University"
+    - given-names: "Shrey"
+      family-names: "Bishnoi"
+      affiliation: "Arizona State University"
+  year: 2026
+  month: 12
+  institution:
+    name: "Arizona State University"
+  notes: "CSE 598 course project report, Fall 2026, Group 10"
+  url: "https://github.com/shrey-Bish/cse598-cot-faithfulness/blob/main/docs/paper/final_report/Group10_final_report.pdf"

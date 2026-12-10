@@ -10,7 +10,21 @@
 **Ritik Agarwal · Arsha Jindal · Shrey Bishnoi**
 Arizona State University · CSE 598 *Operationalizing Deep Learning: A Sociotechnical Perspective* · Fall 2026 · Group 10
 
-[Findings](docs/FINDINGS.md) · [Report material](docs/paper/REPORT.md) · [Claims and evidence](docs/paper/CLAIMS.md) · [Reproduce](REPRODUCE.md) · [Explorer](docs/explorer/index.html) · [Cite](#how-to-cite)
+[Final report](docs/paper/final_report/Group10_final_report.pdf) · [Findings](docs/FINDINGS.md) · [Report material](docs/paper/REPORT.md) · [Claims and evidence](docs/paper/CLAIMS.md) · [Reproduce](REPRODUCE.md) · [Explorer](docs/explorer/index.html) · [Cite](#how-to-cite)
+
+**Status:** final submission Dec 10, 2026. Results frozen Nov 18, 2026 at the tag
+[`results-freeze-2026-11-18`](https://github.com/shrey-Bish/cse598-cot-faithfulness/tree/results-freeze-2026-11-18);
+later work (the post-freeze addenda, marked as such, and documentation) changed no frozen number, figure or
+verdict.
+
+---
+
+## Final report
+
+**[Read the report (PDF, 5 pages)](docs/paper/final_report/Group10_final_report.pdf)**, as submitted on Dec 10, 2026.
+Its LaTeX source, bibliography and figure scripts are in [`docs/paper/final_report/`](docs/paper/final_report/README.md);
+`make report` builds it (it needs `pdflatex`). Every number in it is recomputed and checked by `make reproduce`:
+see [Reproduce the main result](#reproduce-the-main-result).
 
 ---
 
@@ -172,8 +186,10 @@ models, A100 GPUs on Sol. [`REPRODUCE.md`](REPRODUCE.md) gives the two levels an
 [`docs/RUNBOOK.md`](docs/RUNBOOK.md) has every command.
 
 **Why the runs aren't here.** They are large, and the rule is that tracked files hold numbers, ids and paths, never
-model text: the repo is public, and model replies and benchmark questions are not ours to publish. A pre-push hook
-enforces it. The produced data travel as three checksummed bundles
+model text: the repo is public, and model replies are not ours to publish. Model text is never tracked; a pre-push
+hook enforces it. The only benchmark text published is the three question files in
+[`cot-disclosure/data/progress/`](cot-disclosure/data/progress/README.md) (MMLU-Pro questions, under MMLU-Pro's MIT
+license, and our own puzzles). The produced data travel as three checksummed bundles
 ([`BUNDLES.sha256`](docs/submission/BUNDLES.sha256)).
 
 ---
@@ -207,12 +223,13 @@ result sheets), stays in the repo with its tests.
 GitHub's **"Cite this repository"** button reads [`CITATION.cff`](CITATION.cff). Or:
 
 ```bibtex
-@misc{agarwal2026thinking,
-  title        = {Do Thinking Modes Make Chain-of-Thought More Honest?},
-  author       = {Agarwal, Ritik and Jindal, Arsha and Bishnoi, Shrey},
-  year         = {2026},
-  howpublished = {CSE 598 course project, Arizona State University},
-  url          = {https://github.com/shrey-Bish/cse598-cot-faithfulness}
+@techreport{agarwal2026thinking,
+  title       = {Do Thinking Modes Make Chain-of-Thought More Honest?},
+  author      = {Agarwal, Ritik and Jindal, Arsha and Bishnoi, Shrey},
+  year        = {2026},
+  institution = {Arizona State University},
+  type        = {CSE 598 course project report},
+  url         = {https://github.com/shrey-Bish/cse598-cot-faithfulness/blob/main/docs/paper/final_report/Group10_final_report.pdf}
 }
 ```
 
@@ -222,18 +239,18 @@ GitHub's **"Cite this repository"** button reads [`CITATION.cff`](CITATION.cff).
 
 | | Track | Focus |
 |---|---|---|
-| **Ritik Agarwal** | A | Inside one model and the fixes: patching, training, the evaluation harness; labels; infrastructure and coordination |
-| **Arsha Jindal** | B | More models and sources: the newer families and the cross-model table |
-| **Shrey Bishnoi** | C | Review teams: the multi-agent pipeline, its follow-up experiments and the Provenance app |
+| **Ritik Agarwal** | A | Inside the model and the training fixes: patching, training, the evaluation harness; labels; infrastructure and coordination |
+| **Arsha Jindal** | B | Testing and the UI interface: the cross-model tests, the newer families, the cross-model table; the explorer |
+| **Shrey Bishnoi** | C | Agentic tool review teams and documentation: the multi-agent pipeline, its follow-up experiments and the Provenance app; repository release work, the presentations and reports |
 
 Who did what, in detail: [`CONTRIBUTIONS.md`](docs/submission/CONTRIBUTIONS.md).
 
 ## AI use
 
-AI tools helped write code and documentation, and AI models served as raters and judges for some labels, under
-protocols written before they ran. Every use is listed in
-[`AI_USE_INVENTORY.md`](docs/submission/AI_USE_INVENTORY.md). The team's own AI-use disclosure, `AI_USE.md`, comes
-with the submission.
+AI assistants helped write the code and the documentation (Claude Code), and made the first version of the explorer
+and the report's draft, figures and method diagram (Claude); AI models served as raters and judges for some labels,
+under protocols written before they ran. The report's own note is on its page 4. Every use, with dates, is listed in
+[`AI_USE_INVENTORY.md`](docs/submission/AI_USE_INVENTORY.md).
 
 ## Acknowledgments
 
@@ -248,3 +265,7 @@ Mistral AI.
   [`docs/status/FIX_SO_FAR.md`](docs/status/FIX_SO_FAR.md).
 - The earlier Hint Explainer demo, kept for the record:
   [`archive/superseded/explainer_2026-11-14/explainer.html`](archive/superseded/explainer_2026-11-14/explainer.html).
+
+---
+
+*Last updated: Dec 10, 2026 (the final submission: the report, its PDF, the data note and the release).*

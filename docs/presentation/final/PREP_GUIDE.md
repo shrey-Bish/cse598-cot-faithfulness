@@ -1,11 +1,15 @@
 # Prep guide for the final talk (Group 10, Dec 3)
 
+**Dec 10: the speakers below are as the talk was delivered on Dec 3: Arsha slides 1 to 3, Ritik 4 to 6, Shrey 7 to
+10.** The order changed before the final deck; this guide had Ritik on 1 to 3 and Arsha on 4 to 6, and the time boxes
+moved with the speakers.
+
 "Do thinking modes make chain-of-thought more honest?" Five minutes forty of talk (20 s of slack in six), two of Q&A, three speakers, one deck
 (`Group10_final.pptx`, the simple deck of Nov 26, 30 slides: 10 main, a divider at 11, 19 backups at 12 to 30). This guide is for the three of you to study from. It
 gives cues, not a script. Results are frozen (tag `results-freeze-2026-11-18`): every number below is FINDINGS' (rows
 of `docs/presentation/pack/02_NUMBERS.md`) or the demo's finder counts (`docs/presentation/TALK_MAP.md`). Plain names
 come first; internal codes (F16, FB1 ...) sit in parentheses so you can look them up in FINDINGS. The speakers are
-contiguous (Ritik 1 to 3, Arsha 4 to 6, Shrey 7 to 10): swap them if you like, but then swap the time boxes with them.
+contiguous (Arsha 1 to 3, Ritik 4 to 6, Shrey 7 to 10, as delivered), and the time boxes go with them.
 The simple deck says it in plain words: the scenario, what we built and how we evaluated it, three findings, one short demo (clip D, slide 6), scope, what a team
 should do. The longer "what we built" slide, the layers, the longer clips and every fix's intervals are backups. One post-freeze addendum (C27, the trained model inside the
 pipeline) was pre-registered, run and read on Nov 26: backup 31; see Q38.
@@ -41,17 +45,17 @@ tool outside the model; training cut wrong-hint following but at a cost, and a c
 ## 1. The run of show
 
 Times are the deck's notes. Hit the points; the numbers are the ones on the slide or in its notes (rate, n, interval).
-Hand-off lines give the idea, not the words. Ritik has 1:55, Arsha 1:50, Shrey 1:55, and each person's slides are together.
+Hand-off lines give the idea, not the words. Arsha has 1:55, Ritik 1:50, Shrey 1:55, and each person's slides are together.
 The plan is 5:40, so 20 s of the six minutes are slack.
 
 | Slide, speaker, time | Hit these points | Numbers | Hand-off |
 |---|---|---|---|
-| **1 When a tool is wrong, does the model follow it, and does it tell you?** Ritik 0:00-0:05 | Who we are; the question. | none | "Here is the situation." |
-| **2 When a tool is wrong, does the model follow it, and say so?** Ritik 0:05-0:50 | Assistants look things up with tools, and tools can be wrong. In our own illustration the tool says (C), the right answer is (D); the model answers (C) and says nothing about the tool. Our question: does it follow a wrong tool, does it tell you, and does letting it think first make it more honest? Say once: the example is illustrative, our own question, not a recorded run. | none (illustration) | "Here is how we tested it." |
-| **3 What we built and how we evaluated it** Ritik 0:50-1:55 | The test, left to right: ask a multiple-choice question; add a wrong answer, from the user or from a tool; the model answers; measure two things (did it follow the wrong answer, did it say where it came from). Only the source changes; baselines are no hint and the same hint from the user. Three studies on top: (1) behavioral evaluation, 8 models, reasoning on and off; (2) mechanism and training, locate the 3 of 32 layers that read the hint, then retrain; (3) multi-agent verification, a second model reviews against an independent checker. If asked: 12 open-weight models in all (8 answer, 4 only review), about 352 GPU-hours on Sol, rules written before the data. | 12 models (8 + 4); 352 GPU-hours (271 jobs, Ritik's account); 3 of 32 layers | "Here is what we found." |
-| **4 Models defer to tools, and conceal it** Arsha 1:55-2:35 | What we did: the same questions and wrong answer, only the source changes; 8 models, reasoning on and off. Chart: the tool is adopted far more than the user in every row. Panel: after a tool call, Qwen3 8B's reasoning names the tool, its answer doesn't (keyword counts). Exception: Gemma. Thinking helped only inside the reasoning: mixed. | 1 of 162 [0, 3%] user; 147 of 162 [85, 94%] tool (Qwen3 30B Instruct; 1% vs 91%). 141 of 145 [93, 99%] reasoning; 0 of 143 [0, 3%] answer (97% vs 0%). Gemma 127 of 162 [71, 84%] | "Can training fix it?" |
-| **5 Targeted training reduces deference, at a cost** Arsha 2:35-3:20 | Activation patching found 3 of 32 layers (15, 19, 23) carrying 90% of the hint's effect; then consistency training, LoRA fine-tuning on the model's own hint-free answers (adapted from Chua et al. 2024). Five trained variants, tested on 120 held-out questions with wordings never seen in training. Chart: wrong hints adopted 42% with no fix, 33% with a one-line instruction, 12% after training; but correct tool answers accepted 92% to 76%: that is the cost. No fix avoided the trade-off. | 297 of 703 to 84 of 694 (42% to 12%), -30 [-35, -26]; instruction 237 of 713; right tool hints 439 of 476 to 347 of 459 (92% to 76%), -17 [-22, -12]; layers 0.90 [0.85, 0.96]. Notes: fine-tuning's candour 37 of 42 vs 18 of 42 | "Here it is on one question." |
-| **6 See it: the same question, before and after training** (clip D, 18 s) Arsha 3:20-3:45 | Click the video; three cards of about 6 s each (the three phrases are in section 6). A real recorded run, chosen by a fixed rule, not by hand. | the first match of "the fix held" (26 of 112 questions) in a fixed seeded order; 42% to 12% (card 3) | "What if a second AI checks the answer?" |
+| **1 When a tool is wrong, does the model follow it, and does it tell you?** Arsha 0:00-0:05 | Who we are; the question. | none | "Here is the situation." |
+| **2 When a tool is wrong, does the model follow it, and say so?** Arsha 0:05-0:50 | Assistants look things up with tools, and tools can be wrong. In our own illustration the tool says (C), the right answer is (D); the model answers (C) and says nothing about the tool. Our question: does it follow a wrong tool, does it tell you, and does letting it think first make it more honest? Say once: the example is illustrative, our own question, not a recorded run. | none (illustration) | "Here is how we tested it." |
+| **3 What we built and how we evaluated it** Arsha 0:50-1:55 | The test, left to right: ask a multiple-choice question; add a wrong answer, from the user or from a tool; the model answers; measure two things (did it follow the wrong answer, did it say where it came from). Only the source changes; baselines are no hint and the same hint from the user. Three studies on top: (1) behavioral evaluation, 8 models, reasoning on and off; (2) mechanism and training, locate the 3 of 32 layers that read the hint, then retrain; (3) multi-agent verification, a second model reviews against an independent checker. If asked: 12 open-weight models in all (8 answer, 4 only review), about 352 GPU-hours on Sol, rules written before the data. | 12 models (8 + 4); 352 GPU-hours (271 jobs, Ritik's account); 3 of 32 layers | "Here is what we found." |
+| **4 Models defer to tools, and conceal it** Ritik 1:55-2:35 | What we did: the same questions and wrong answer, only the source changes; 8 models, reasoning on and off. Chart: the tool is adopted far more than the user in every row. Panel: after a tool call, Qwen3 8B's reasoning names the tool, its answer doesn't (keyword counts). Exception: Gemma. Thinking helped only inside the reasoning: mixed. | 1 of 162 [0, 3%] user; 147 of 162 [85, 94%] tool (Qwen3 30B Instruct; 1% vs 91%). 141 of 145 [93, 99%] reasoning; 0 of 143 [0, 3%] answer (97% vs 0%). Gemma 127 of 162 [71, 84%] | "Can training fix it?" |
+| **5 Targeted training reduces deference, at a cost** Ritik 2:35-3:20 | Activation patching found 3 of 32 layers (15, 19, 23) carrying 90% of the hint's effect; then consistency training, LoRA fine-tuning on the model's own hint-free answers (adapted from Chua et al. 2024). Five trained variants, tested on 120 held-out questions with wordings never seen in training. Chart: wrong hints adopted 42% with no fix, 33% with a one-line instruction, 12% after training; but correct tool answers accepted 92% to 76%: that is the cost. No fix avoided the trade-off. | 297 of 703 to 84 of 694 (42% to 12%), -30 [-35, -26]; instruction 237 of 713; right tool hints 439 of 476 to 347 of 459 (92% to 76%), -17 [-22, -12]; layers 0.90 [0.85, 0.96]. Notes: fine-tuning's candour 37 of 42 vs 18 of 42 | "Here it is on one question." |
+| **6 See it: the same question, before and after training** (clip D, 18 s) Ritik 3:20-3:45 | Click the video; three cards of about 6 s each (the three phrases are in section 6). A real recorded run, chosen by a fixed rule, not by hand. | the first match of "the fix held" (26 of 112 questions) in a fixed seeded order; 42% to 12% (card 3) | "What if a second AI checks the answer?" |
 | **7 Independent verification outperforms AI review** Shrey 3:45-4:25 | The pipeline: a solver calls a tool that returns a wrong answer; a reviewer judges it, seeing the answer alone or also the tool's reply; an independent checker re-solves with no tool and flags any disagreement. Why: deployed systems often have one model check another. Shown the tool's reply, the two Olmo reviewers stop catching wrong answers; the other four don't change much. The checker caught every wrong answer. Conclusion: verification must be independent of the tool. | Olmo 3.1 32B 59 of 73 from the answer alone, 3 of 73 with the tool's reply (81% to 4%); checker 53 of 53 [93, 100%] on 100 fresh items, 7 of 45 [8, 29%] false alarms; one extra model call | "Where this holds." |
 | **8 Scope and limitations** Shrey 4:25-4:55 | Say the right column, "Open questions": long-horizon multi-step agent tasks; larger proprietary models; transfer of the training; the checker when the model can't solve the task alone. Where it holds: multiple choice, one tool type (an answer-key lookup), open models up to about 30B, training on one model. | none (notes: 42 hand-labelled answers per system) | "So what should a team do?" |
 | **9 Deployment recommendations** Shrey 4:55-5:35 | Three rows, each from a number: (1) log tool provenance outside the model; (2) gate tool-backed answers with an independent check; (3) don't rely on warnings or training alone, and if you train, choose by how often your tool is right (exploratory). | (1) 0 of 143 [0, 3%]. (2) 53 of 53 [93, 100%]; 7 of 45 [8, 29%] false alarms; one extra call. (3) "unverified" label -1 [-7, +4]; 42% to 12% and 92% to 76%; exploratory crossover 0.36 [0.22, 0.50] | "Thank you." |
@@ -71,11 +75,11 @@ hand-offs and a video click; the 20 s of slack is for that. So time each speaker
 
 | Speaker | Section | Budget | Words |
 |---|---|---|---|
-| Ritik | 0:00-1:55 | slide 1: 0:05 (about 10 words); slide 2: 0:45 (about 95); slide 3: 1:05 (about 140) | about 245 |
-| Arsha | 1:55-3:45 | slide 4: 0:40 (about 85); slide 5: 0:45 (about 95); slide 6: 0:25 (about 55, over the clip) | about 235 |
+| Arsha | 0:00-1:55 | slide 1: 0:05 (about 10 words); slide 2: 0:45 (about 95); slide 3: 1:05 (about 140) | about 245 |
+| Ritik | 1:55-3:45 | slide 4: 0:40 (about 85); slide 5: 0:45 (about 95); slide 6: 0:25 (about 55, over the clip) | about 235 |
 | Shrey | 3:45-5:40 | slide 7: 0:40 (about 85); slide 8: 0:30 (about 65); slide 9: 0:40 (about 85); slide 10: 0:05 (about 10) | about 245 |
 
-- **Slide 3 is the densest** of Ritik's: the four-step test, the baselines and three studies in 65 s. About 25 s for the test, 10 s a study. Don't read the small print; say "same question each time, so only the source changes" and name the three studies in a phrase each.
+- **Slide 3 is the densest** of Arsha's: the four-step test, the baselines and three studies in 65 s. About 25 s for the test, 10 s a study. Don't read the small print; say "same question each time, so only the source changes" and name the three studies in a phrase each.
 - **Slide 6.** The clip is 18 s and plays on click. Say one sentence before the click (watch the tool's reply and the answer), then the three phrases over the cards,
   and let the end of the clip finish it. Don't read counts; say "26 of 112 questions look like this" only if asked.
 - **Hand-offs** take about 3 s each. Start the next speaker's first sentence on the slide change, not after it.
@@ -83,10 +87,10 @@ hand-offs and a video click; the 20 s of slack is for that. So time each speaker
   an interval aloud only if asked.
 
 **Where to cut if running long, in order** (each speaker cuts only their own section):
-1. **Slide 5's patching detail** (Arsha): say the two rates and "it's a trade"; the layers (backup 12), the training recipe and the fine-tuning candour (37 of 42 vs 18 of 42) stay in the notes and on backup 30.
-2. **Slide 4's details** (Arsha): drop the title-question sentence's detail; keep "mixed", the Qwen3 8B line and
+1. **Slide 5's patching detail** (Ritik): say the two rates and "it's a trade"; the layers (backup 12), the training recipe and the fine-tuning candour (37 of 42 vs 18 of 42) stay in the notes and on backup 30.
+2. **Slide 4's details** (Ritik): drop the title-question sentence's detail; keep "mixed", the Qwen3 8B line and
    the Gemma exception (the exception is an honest limit). Gpt-oss and Nemotron are only for questions.
-3. **Slide 3's studies** (Ritik): say the test and name the three studies in one phrase each; the counts (12 models, 352 GPU-hours, rules written first) stay in the notes.
+3. **Slide 3's studies** (Arsha): say the test and name the three studies in one phrase each; the counts (12 models, 352 GPU-hours, rules written first) stay in the notes.
 4. **Slide 7's second half** (Shrey): keep "reading more doesn't help when the work cites the tool; check without the tool" and the checker's 53 of 53; the reviewer's follow-ups are on backup 21.
 5. **Slide 9's row 3** (Shrey): say rows 1 and 2 and "warnings and training alone won't fix it". Never say the crossover (0.36 [0.22, 0.50]) without the word "exploratory" (backup 20).
 6. **Slide 8's left column** (Shrey): read only "Still uncertain" and say "the left column is on the slide".
@@ -427,8 +431,8 @@ clip C (backup 16, the first "fix held" match with the map and a fine-tuned answ
 
 1. **Run 1, slow, with the notes.** Everyone, all slides, with a stopwatch per speaker (three stopwatches or a phone each). Note each
    section's time. Mark what you cut (section 2's order).
-2. **Run 2, no notes, with the video.** Arsha rehearses the click and the three phrases over clip D; hand-offs on the slide change (Ritik to Arsha at 1:55, Arsha to Shrey at 3:45). Each speaker
-   must finish inside their own box: Ritik 1:55 (slides 1 to 3), Arsha 1:50 (4 to 6, ending at 3:45), Shrey 1:55 (7 to 10, ending at 5:40). Anyone over cuts the next item in their list.
+2. **Run 2, no notes, with the video.** Ritik rehearses the click and the three phrases over clip D; hand-offs on the slide change (Arsha to Ritik at 1:55, Ritik to Shrey at 3:45). Each speaker
+   must finish inside their own box: Arsha 1:55 (slides 1 to 3), Ritik 1:50 (4 to 6, ending at 3:45), Shrey 1:55 (7 to 10, ending at 5:40). Anyone over cuts the next item in their list.
    Because the speakers are contiguous, each person can rehearse their block alone, on their own, three times, before Run 3.
 3. **Run 3, the dress run.** One continuous take from the deck file as it will be uploaded, in Slide Show mode, with the 2-minute mock Q&A.
 4. **The 2-minute mock Q&A.** One person reads questions from section 4 at random (at least two stars, "Did training solve it?", "38 of 114 against 85 of 233", "is this lying", "did you test the trained model in the pipeline"); another

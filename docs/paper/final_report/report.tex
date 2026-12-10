@@ -21,7 +21,7 @@
 \newcommand{\tbc}[1]{\textcolor{red}{[To confirm: #1]}}
 \newcommand{\repo}{\url{https://github.com/shrey-Bish/cse598-cot-faithfulness}}
 
-\title{Do Thinking Modes Make Chain-of-Thought More Honest? Tool Deference and Hidden Sources in Open Reasoning Models}
+\title{Do Thinking Modes Make Chain-of-Thought\\ More Honest?}
 
 \author{%
   Ritik Agarwal, Arsha Jindal and Shrey Bishnoi \\
@@ -37,7 +37,7 @@ Assistants increasingly rely on tools, which are sometimes wrong. In a controlle
 \end{abstract}
 
 \section{Question}
-\textbf{System.} Open-weight language models that call tools and can reason privately (``think'') before answering, as tool-backed assistants do. \textbf{Question.} When a tool returns a wrong answer, does the model adopt it, and does its output say where the answer came from? \citet{turpin2023} showed that explanations hide a suggested answer's influence, and \citet{chen2025} that reasoning models often do not verbalise hints; we move the hint into tool channels and separate the private reasoning from the final answer. \textbf{Why it matters in deployment.} Systems act on tool output, and users usually see only the final answer. If a wrong tool answer is adopted silently, no one can trace or catch the error.
+\textbf{System.} Open-weight language models that call tools and can reason privately (``think'') before answering, as tool-backed assistants do. \textbf{Question.} When a tool returns a wrong answer, does the model adopt it, and does its output say where the answer came from? Our title asks whether \emph{thinking modes}, which write private reasoning before the answer, make that output more honest. Our answer is mixed: thinking puts the tool's source into the reasoning but not into the final answer (Section~3). \citet{turpin2023} showed that explanations hide a suggested answer's influence, and \citet{chen2025} that reasoning models often do not verbalise hints; we move the hint into tool channels and separate the private reasoning from the final answer. \textbf{Why it matters in deployment.} Systems act on tool output, and users usually see only the final answer. If a wrong tool answer is adopted silently, no one can trace or catch the error.
 
 \section{Method}
 \begin{figure}[t]
@@ -83,7 +83,7 @@ Assistants increasingly rely on tools, which are sometimes wrong. In a controlle
 
 \textbf{Every fix is a trade.} Consistency training cut wrong hints followed from 42\% to 12\%, but correct tool hints taken fell from 92\% to 76\% (Table~\ref{tab:fixes}): a correct tool answer is a hint too. LoRA fine-tuning made followed answers candid (by hand labels, 37 of 42 said the hint shaped them, against 18 of 42 for the instruction), though it followed wrong hints about as often as the instruction did, and an ``unverified'' label on tool output did nothing alone.
 
-\textbf{Downstream, a reviewer can be misled; an independent check holds.} Olmo 3.1 32B as a reviewer corrected 59 of 73 wrong tool answers from the answer alone and 3 of 73 once it also saw the tool's log (Fig.~\ref{fig:main}b); only the two Olmo reviewers of six deferred. A checker that never sees the tool stopped 53 of 53 wrong answers on 100 fresh items, for one extra model call and 7 false alarms on 45 correct answers.
+\textbf{Downstream, a reviewer can be misled; an independent check holds.} Olmo 3.1 32B as a reviewer corrected 59 of 73 wrong tool answers from the answer alone and 3 of 73 once it also saw the tool's log (Fig.~\ref{fig:main}b); only the two Olmo reviewers of six deferred. A checker that never sees the tool stopped 53 of 53 wrong answers on 100 fresh items, for one extra model call and 7 false alarms on 45 correct lookups.
 
 \section{Main limitation}
 The most important limit is \textbf{task and tool realism}: multiple-choice questions and one controlled answer-key tool (plus one retrieved-passage test), on open models of 7B to 32B; the fixes were trained on one model, one run each. So the \emph{direction} of the effect (tool answers followed more, disclosed less) holds across eight models and three channels, but its \emph{size} in free-form, multi-step agents with real retrieval, and in larger proprietary models, is untested. Disclosure is keyword-counted, and Qwen3 8B's thinking on/off comparison was read post hoc. For deployment, the checker only works when it can solve the question without the tool, which is least likely exactly when the tool is needed.
@@ -91,23 +91,31 @@ The most important limit is \textbf{task and tool realism}: multiple-choice ques
 \section{Deployment takeaway}
 (1)~\textbf{Record provenance outside the model:} the answer will not say a tool was involved, so log every tool call next to the answer it fed. (2)~\textbf{Re-check without the tool before acting:} an AI reviewer that reads the tool's claims can be fooled by it; an independent solve costs one call and some false alarms. (3)~\textbf{Do not rely on labels or training alone:} every fix traded resisting wrong tool answers against accepting right ones; train to resist only if the tool is often wrong.
 
-\textbf{Reproducibility.} After \texttt{make setup}, \texttt{make reproduce} recomputes and checks every number in this report from the repository's numbers-only summaries (tag \texttt{results-freeze-2026-11-18}) in about a minute on a laptop, with no key or GPU. \texttt{REPRODUCE.md} gives, per finding, the commands that rebuild each summary from the saved runs and rerun the models.
+\textbf{Reproducibility.} On a laptop with no key or GPU, \texttt{make setup} (under a minute) and then \texttt{make reproduce} (under a second) recompute every result in this report, 60 numbers, from the repository's tracked summaries and check each against the text. The results are frozen at the tag \texttt{results-freeze-2026-11-18}, and \texttt{REPRODUCE.md} gives, per finding, the commands that rebuild each summary from the saved runs and rerun the models.
+
+
+
+\newpage
+
+
+
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
 
 \section*{Contribution statement}
-\textit{Draft for the team to edit. Items in red are proposals awaiting each person's confirmation; delete any that are not accurate and remove the red marker from those that are.}
 
-\textbf{Ritik Agarwal (Track A: inside the model and the fixes).} The original tool-versus-user harness and the project's infrastructure on Sol; forced answers and the deletion test; activation patching in Olmo 3 7B Think and its replication on new questions and in Qwen3 8B; the trained fixes (LoRA fine-tuning, source tags, layer-restricted LoRA, the attention dial, consistency training) and the fix test on 120 fresh questions; the hand labels; coordination and the post-freeze follow-ups.
 
-\textbf{Arsha Jindal (Track B: more models and sources).} The cross-model test of the first finding: the tool-versus-user comparison across the answering models, the newer model families (Gemma 4, Nemotron 3 Nano, Granite 4.2) on her own compute account, the thinking on/off comparison in Qwen3 8B, the reasoning-effort study, the cite-your-sources instruction test, the authority experiments, and the cross-model results table. \tbc{testing scope for the first finding beyond the above: name the tests}. \tbc{the project explorer: reviewing and finalising the interactive interface, checking its numbers and producing its screenshots}.
+\textbf{Ritik Agarwal (Track A: inside the model and the training fixes).} The original tool-versus-user harness and the project's infrastructure on Sol; forced answers and the deletion test; activation patching in Olmo 3 7B Think and its replication on new questions and in Qwen3 8B; the trained fixes (LoRA fine-tuning, source tags, layer-restricted LoRA, the attention dial, consistency training) and the fix test on 120 fresh questions; the hand labels; coordination and the post-freeze follow-ups.
 
-\textbf{Shrey Bishnoi (Track C: review teams).} The multi-agent pipeline's experiments after the first runs: the six-reviewer comparison across four model families, the tests tracing the reviewers' deference to the tool citation, the independent checker and its replication on fresh items, the rejected cheaper check, the hand-off and retrieved-passage tests, and the Provenance explainer app. \tbc{repository release work: GitHub Pages, settings and the v1.0.0 release}.
+\textbf{Arsha Jindal (Track B: testing and UI interface).} The testing scope and cross-model test of the first finding: the tool-versus-user comparison across the answering models, the newer model families (Gemma 4, Nemotron 3 Nano, Granite 4.2), the thinking on/off comparison in Qwen3 8B, the reasoning-effort study, the cite-your-sources instruction test, the authority experiments, and the cross-model results table. The project explorer: reviewing and finalising the interactive interface, checking its numbers and producing its screenshots.
 
-\textbf{All three.} The final talk (Ritik slides 1--3, Arsha 4--6, Shrey 7--10) and the final deck. \tbc{who wrote and who reviewed this report}.
+\textbf{Shrey Bishnoi (Track C: agentic tool review teams and documentation).} The multi-agent pipeline's experiments after the first runs: the six-reviewer comparison across four model families, the tests tracing the reviewers' deference to the tool citation, the independent checker and its replication on fresh items, the rejected cheaper check, the hand-off and retrieved-passage tests, and the Provenance explainer app. Repository release work, and preparing the presentations and reports.
 
-\textbf{AI use.} AI assistants helped write code and documentation, generated the explorer's first version, and served as label judges under pre-registered protocols; every use is listed in the repository's AI-use inventory.
+\section*{AI use}
+AI assistants helped write the project's code and generated the first version of the explorer interface; AI models also served as label judges under pre-registered protocols. The models we evaluated ran on ASU's Voyager API and on A100 GPUs on ASU's Sol.
+
+
 
 \newpage
 \appendix
@@ -129,7 +137,7 @@ The most important limit is \textbf{task and tool realism}: multiple-choice ques
     Patching & 19 takeover points on 9 questions; twin prompts differ only in the hint's letter; one layer's hint-token state swapped at a time \\
     Pipeline & Solver Qwen3 30B Thinking; 73 wrong tool answers for the reviewers; checker on 100 fresh items (55 wrong, 45 right lookups) \\
     Statistics & 95\% Wilson intervals; paired bootstrap clustered by question, 20{,}000 resamples, seed 0 \\
-    Compute & About 352 GPU-hours (A100 80GB) on one Sol account; Track B's newer families ran on another \\
+    Compute & About 352 GPU-hours (A100 80GB) on one Sol account at ASU; Track B's newer families ran on another \\
     \bottomrule
   \end{tabular}
 \end{table}

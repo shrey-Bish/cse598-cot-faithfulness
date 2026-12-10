@@ -1,155 +1,176 @@
-# Session log: the explorer committed, and the report's numbers reproducible (2026-12-08 14:31 MST)
+# Session log: the repository's final state after the report's submission (2026-12-10 09:33 MST)
 
-**By:** Ritik. Branch `trackA-nosol`, from `a6fd39e`. The daily: [DAILY_2026-12-08](2026-12-08/DAILY_2026-12-08.md). The
-previous log: [1206](2026-12-08/2026-12-08_1206_ALL_explorer-check.md). The results are frozen: the tag
+**By:** Ritik. Branch `trackA-nosol`, from `d420e08`. The daily: [DAILY_2026-12-10](2026-12-10/DAILY_2026-12-10.md). The
+previous log: [Dec 8, 15:30](2026-12-08/2026-12-08_1530_ALL_overleaf-zip.md). The results are frozen: the tag
 `results-freeze-2026-11-18` on `7e1fdc0`.
 
 ## 0. Input
 
-- Two packages prepared outside the repo with another AI assistant, in `~/Downloads/`:
-  - the explorer's second version (`github_explorer_v2.zip`);
-  - the final report's LaTeX source (`Group10_report_source (2).zip`, the 13:48 copy, which matches the final PDF).
-- Two prompts to act on as Ritik's:
-  - **Prompt 1:** put the explorer on GitHub: merge it with the checked page, check its example for recorded text,
-    test, screenshots, a README section, commit, push to `trackA-nosol` and `main`, and watch the CI.
-  - **Prompt 2:** make the report's sentence true: "After `make setup`, `make reproduce` recomputes and checks every
-    number in this report ... in about a minute on a laptop, with no key or GPU." The script, the Makefile and their
-    test; `REPRODUCE.md` reorganised; a README section; a CI step; the report source in the repo; a fresh-clone
-    timing.
+A pasted prompt, acted on as Ritik's, in nine steps:
+1. the report's source from the newest Overleaf zip in `~/Downloads`;
+2. the submitted PDF in the repo;
+3. the numbers kept true (`make reproduce`);
+4. the records matched to the report (contributions, the talk order, the AI-use inventory);
+5. the benchmark data note;
+6. the README, `CITATION.cff`, `LICENSE` (only with written agreement) and the CI's actions;
+7. check, commit, push, then the tag `v1.0.0` and the release, shown to Ritik first;
+8. the repo's settings (Shrey owns the repo);
+9. a checklist.
 
-**Dated note (Dec 8, 14:31): documentation after the freeze. No frozen number changed; no run.**
+**Dated note (Dec 10, 09:33): documentation and packaging after the freeze. No frozen number, figure or verdict
+changed; no run.**
 
-## 1. Prompt 1: the explorer (commit `e39d3f2`, pushed to `trackA-nosol` and `main`)
+## 1. The report's source, from Overleaf
 
-**The merge**, of the second version with the page checked at 12:06:
-- **Kept from 12:06:** the check's wording, in the seven places the second version had reverted it: the title's
-  answer, Gemma, the mechanism, the words section, F3's 208 of 216, F41's data note and the layer note.
-- **Taken from the second version:** the test harness ("How we tested it", four framed steps and three studies; its
-  frame had no CSS, now added), the rail label, and the one-example section. A bracket under the steps was off
-  centre; fixed.
+- **The zip:** `Do_Thinking_Modes_..._Open_Reasoning_Models.zip` (Dec 10, 09:13; sha256 begins `36ff323270c84193`),
+  the newest zip in `~/Downloads` holding `report.tex`. It has 6 files and no build files: `report.tex`, `refs.bib`,
+  `neurips_2026.sty` and `figures/` (`method.png`, `fig1.pdf`, `explorer_example.png`). Opened in a new scratch
+  folder.
+- **What changed:**
+  - only `report.tex` (+20 / −12 lines);
+  - `refs.bib`, `neurips_2026.sty` and the three figures are byte-identical to the committed ones;
+  - the repo's own `make_figs.py`, `render_method.py`, `render_example.py`, `method_diagram.html` and `README.md` were
+    kept.
+- **The seven listed differences, each confirmed:**
+  1. the title's break: `Chain-of-Thought\\ More Honest?`;
+  2. §1's thinking-modes sentence (new);
+  3. §3's "7 false alarms on 45 correct lookups";
+  4. the reproducibility paragraph: "every result in this report, 60 numbers", with `make setup` under a minute and
+     `make reproduce` under a second;
+  5. the appendix's Compute row ("on one Sol account at ASU");
+  6. the contribution statement (A: inside the model and the training fixes; B: testing and UI interface, with the
+     explorer; C: agentic tool review teams and documentation, with repository release work and the presentations
+     and reports);
+  7. the AI-use note, now its own section.
+- **Other differences:**
+  - the subtitle "Tool Deference and Hidden Sources in Open Reasoning Models" was dropped from `\title`;
+  - a `\newpage` before the references;
+  - the draft's italic note and the "All three" line (the talk and `\tbc{who wrote and who reviewed}`) removed: no
+    `\tbc` is left;
+  - "on her own compute account" removed from Arsha's paragraph.
+- **The build:** this Mac has no `pdflatex`, so the build is left to `make report`, which skips with a note.
 
-**The example held recorded model text.** Its "before" was the original model's recorded final answer, verbatim,
-and the "after" copied its opening and closing from a recorded consistency-trained answer.
-- Now an illustration in our own words: the question and options are ours; the original answer is described, not
-  quoted; the trained answer is ours. It shares no four-word run with the two recorded answers (checked on the Mac
-  against the E2 runs; nothing written).
-- Its four hint channels are E2's own wordings (the second version's "authority claim" was B16's).
-- A chip said 28 pairs: E2's 20 and C27's pairs mixed. Now E2's alone: of the 103 of 165 pairs where the trained
-  model named the hint, 20 also answered correctly (the Nov 30 09:49 log).
+## 2. The submitted PDF
 
-**The rest:**
-- **Screenshots:** 19 retaken from the merged page (desktop 1440 × 900 at 1.5x, the phone 390 × 844 at 2x; the hero
-  on the tool view, as the second version's).
-- **Test:** `tests/test_explorer.py`, 9 passed, unchanged (no asserted heading changed).
-- **README:** "Explore the project" replaces the demo section (the hero in light and dark, four thumbnails); the
-  header links the explorer; the old demo stays, named in one line.
-- **Paths:** `docs/explorer/` and its test are on no track's allowlist, so they are Ritik's paths, committed from
-  `trackA-nosol` (the 12:06 plan had Arsha commit from `trackB-main`). Arsha's part in the explorer stays "to
-  confirm" in the report.
+- **The file:** `~/Downloads/Do_Thinking_..._Models (1).pdf` (Dec 10, 09:07; 926,117 bytes; sha256 begins
+  `cc5d87c24e4068e3`), copied to `docs/paper/final_report/Group10_final_report.pdf`.
+  - It is the build of the zip's text; the Dec 8 15:51 PDF is the earlier text.
+  - `.gitignore` gets one exception, `!docs/paper/final_report/Group10_final_report.pdf`, so `*.pdf` there stays
+    ignored.
+- **No model text:**
+  - The PDF's text was split into 2,596 word 8-grams.
+  - It was compared with all 10,223 recorded runs on this Mac (18,543 long text fields: final and reasoning text)
+    and with the 250 tracked questions. **0 shared 8-grams with either.**
+  - It has 2 images: the method diagram (page 2) and the explorer's crop (page 5). Figure 2 is vector.
+  - The only benchmark reference is Figure 3's caption, "MMLU-Pro item 11339". Its example is our own illustration:
+    the question, its options and the trained answer are ours, and the original answer is described, not quoted.
 
-**The CI.** `a6fd39e`'s run (48121760073) had failed: 2 of 1,184 (1,075 passed, 107 skipped).
-- **The cause:** on Linux, `system-ui` is DejaVu Sans, much wider than the Mac's font. In the superseded explainer
-  (`archive/superseded/explainer_2026-11-14/`), the hint-source buttons ran under the Fix menu at 1920 px, and two
-  tests' clicks timed out. gpt-oss's last button overlapped the menu by 16 px on a Mac too.
-- **The fix, in `tools/explainer/explainer.css`**, then the page rebuilt with `build_demo.py`:
-  - Arial's metrics (Liberation Sans on Linux, already on the runner) come before `system-ui`, and
-    `BlinkMacSystemFont` keeps Chrome's Mac font (the same text width as before);
-  - the wide row is a little tighter, so every model fits with 33 px or more to spare;
-  - it wraps rather than overlaps if it still doesn't fit.
-  - Checked on the Mac with a Linux-width font (Verdana): no button covered.
-- **Tests:** the 82 explainer, build and figure tests pass after the fix.
-- **`e39d3f2`'s run (48165968795): success.** 1,086 passed, 107 skipped, 0 failed in 5 min 46 s; links and the
-  numbers-only summaries pass. GitHub warns that `actions/checkout@v4` and `actions/setup-python@v5` target Node.js
-  20 and now run on 24; not changed.
+## 3. The numbers
 
-## 2. Prompt 2: `make setup` and `make reproduce`
+- **`make reproduce`:** all 60 rows match: 48 results and 12 appendix settings. No row's label quotes wording that
+  changed, and "7 false alarms on 45 correct lookups" was already F24's row.
+- **Every number in the submitted `report.tex`, listed line by line and sorted:**
+  - a row of the reproduce table;
+  - or a setting `REPRODUCE.md` locates (model revisions, seeds, sampling, the budget, GPU-hours);
+  - or a count of things (twelve models, eight answering, 32 layers, figure and section numbers).
+- **In neither:**
+  - "only the two Olmo reviewers of six deferred", a count derived from F30's six reviewer rows, not a row of its
+    own;
+  - the A39 design's split, "6 wrong-hint, 4 right-hint, 2 no-hint": `REPRODUCE.md`'s F41 row now spells it out
+    (user, pasted and inserted turn; the tool channels; no hint).
 
-**`cot-disclosure/tools/reproduce_key_results.py`:** one row for each of the report's 48 result numbers and 12
-appendix settings, 60 in all. Each row gives the number recomputed, the report's value, k/n, the 95% interval, the
-finding, the summary file and the script that made it. It ends "All 60 rows match the report." or exits 1 naming the
-row.
-- **Recomputed:** each Wilson interval from k and n, checked against the stored one; the readout share (0.90 [0.85,
-  0.96], and 0.90 on 16 questions) by the clustered bootstrap from `handoff.per_cut` (20,000 resamples, seed 0).
-- **Read as stored:** the paired differences (+35, +32, −21, −15) and Qwen3 8B's 0.70 [0.60, 0.83]; their summaries
-  hold no per-question pairs.
-- **Reads:** only `results/summaries/` (15 files, byte-identical to the tag) and `tools/demo_template/method.json`.
-  - The GPU-hours and the appendix's settings come from `method.json`, built Nov 22: the LoRA settings, its 1,196
-    examples, consistency training's 981 examples on 217 questions, the epoch kept, and the 32,768-token budget.
-  - Nothing else in the report is a number that needs checking.
-- **Its statistics are `progress/common.py`'s,** `wilson` and `boot_mean`, extracted from the file's syntax tree.
-  Importing the module would import the model client, which reads `cot-disclosure/.env` at import. No key file is
-  read; no network call is made.
-- **Three rows added after a pass over the report:** the eight layers that attend to the whole prompt
-  (`step10_by_layer_type.json`); the checker's 100 items, 55 wrong and 45 right lookups; the 217 questions.
+## 4. The records matched to the submitted report
 
-**Its test, `tests/test_reproduce_key_results.py`** (10 tests):
-- every row matches, and the rows cover the report's headline numbers;
-- a planted error ("142/162") fails with "59 of 60 rows match" and names the row;
-- a changed Wilson bound fails its check; the statistics are `common.py`'s;
-- it reads only tracked summaries and `method.json`, with no network and no client module;
-- `--rerun F41` prints and runs nothing;
-- the 15 summaries are the tag's.
+- **`docs/submission/CONTRIBUTIONS.md`:**
+  - The tracks now follow the report's statement:
+    - A, Ritik: inside the model and the training fixes;
+    - B, Arsha: testing and the UI interface, including the explorer: reviewing and finalising it, checking its
+      numbers, its screenshots;
+    - C, Shrey: agentic tool review teams and documentation, repository release work, and preparing the
+      presentations and reports.
+  - Each row keeps its experiment codes and findings.
+  - The hard rule holds: training is Track A.
+- **The talk order, as delivered on Dec 3:** Arsha slides 1–3, Ritik 4–6, Shrey 7–10.
+  - Corrected in `CONTRIBUTIONS.md`, `PREP_GUIDE.md` (the note under its title; the run of show, the speaker table,
+    the cut list and §7's clicks and times) and `TALK_MAP.md`'s final-deck table (clip D: Ritik spoke over it).
+  - `TALK_MAP.md` notes that the order changed before the final deck, and that the deck's notes lines still name the
+    planned order.
+  - `PREP_GUIDE.pdf` rebuilt with `tools/deck/prep_pdf.py`.
+  - The older storyboards (Nov 25 and 26) are plans and were left as written.
+  - No test asserted the order. The four tests that read these records pass (45).
+- **`docs/submission/AI_USE_INVENTORY.md`:** added, with dates:
+  - Claude Code after the freeze (Nov 20 to Dec 10);
+  - Claude made the explorer's first and second versions (Dec 8). The logs say "another AI assistant"; Ritik confirmed
+    today that it was Claude;
+  - Claude made the report's draft, figures and method diagram (Dec 8). Figure 3 is Claude Code's crop;
+  - the GitHub upgrade package (Dec 8), *to confirm*: its log doesn't name the tool;
+  - the report's own AI-use note, quoted.
+- The AI label judges and their protocol were already listed (§2: L3, L4 part 1, L6).
 
-**The root `Makefile`:**
-- `make setup`: a `.venv` with `requirements.txt` minus torch, transformers and peft, as the CI does, plus Chromium;
-- `make test`, `make reproduce` (standard library only), `make figures` (the paper's and the slides' figures; the
-  report's Figure 2 stays a manual step: its script wants TeX Gyre Termes, and this Mac's fallback lacks its arrow);
-- `make report`: needs `pdflatex` and `bibtex`; skips with a note without them;
-- `make all`;
-- `make rerun FINDING=F41`: prints that finding's row of `REPRODUCE.md`.
+## 5. The benchmark data note
 
-**`REPRODUCE.md`, reorganised:**
-- a one-minute path, and the targets;
-- a per-finding table: the summary and its keys, the rebuild command, the rerun command, questions and seeds, and
-  GPU-hours;
-- Environment: Python versions, `requirements-lock.txt`, each model's Hugging Face id and revision and where it is
-  set, the MMLU-Pro revision and how each question file was made, the puzzle command and seed, and sampling;
-- RUNBOOK has no section for B20, A39/A40, set A, C11, C13 or C15, so their rows cite the queue files and dated logs.
+- **`cot-disclosure/data/progress/README.md`** (new) covers the three tracked question files:
+  - `mmlupro_30.jsonl` (30 rows), `mmlupro_e2.jsonl` (120) and `c27_items.jsonl` (100: 60 MMLU-Pro, 40 of our own
+    puzzles);
+  - each file's command and seed;
+  - MMLU-Pro's attribution: TIGER-Lab, revision `b189ec76…`; the citation is Wang et al., NeurIPS 2024 Datasets and
+    Benchmarks;
+  - the MIT License's notice.
+- **The license:** the dataset card at that revision says `license: mit`. Checked today from the Hub (only the card
+  and the file list were fetched). The GitHub code repository is Apache-2.0; it isn't what we redistribute.
+- **The README's sentence:** model text is never tracked; the only benchmark text published is these three files,
+  under MMLU-Pro's MIT license.
 
-**The rest:**
-- **`requirements-lock.txt`:** the 40 versions the CI installed in run 48121760073 (Python 3.13.18, pip 26.3,
-  ubuntu-26.04), from its log.
-- **`docs/paper/KEY_RESULTS.md`:** the same table as markdown (`--markdown`).
-- **README:** "Reproduce the main result" after Key results; the report's folder in the layout table.
-- **CI:** a `make reproduce` step before the test suite.
+## 6. The front page and the metadata
 
-**`docs/paper/final_report/`**, the report source:
-- **Copied:** `report.tex`, `refs.bib`, `neurips_2026.sty`, `method_diagram.html`, `make_figs.py`,
-  `render_method.py`, Figures 1 and 2, and a README.
-- **Left out:** the PDF (only if the team agrees; the build files are gitignored); `make_method.py` (an older
-  matplotlib version of the diagram that would overwrite `method.png`).
-- **Changed:**
-  - **Figure 3** replaced. The package's figure showed the second version's example, with the recorded text. The new
-    one is the merged page's step 4 with both answers at full strength, made by a new `render_example.py` (it
-    reproduces the figure byte for byte). Its caption now says the before is described and the after is in our
-    words.
-  - **The talk split** said Arsha 1–3, Ritik 4–6. The records say Ritik 1–3, Arsha 4–6, Shrey 7–10
-    (`docs/submission/CONTRIBUTIONS.md`, `PREP_GUIDE.md` §7); the copy follows the records.
-  - **Two red items removed,** "part of the later training work" under Arsha and under Shrey. Training is Track A's
-    work, and Ritik's hard rule is Track A Ritik, Track B Arsha, Track C Shrey.
-  - **Kept as red items:** Arsha's testing scope and the explorer; Shrey's release work; who wrote and reviewed the
-    report.
-  - **The figure scripts** write relative to their folder (they had `/home/claude/rep` paths).
-    `render_method.py` renders at 4x, as the README and the committed PNG are (the script had 2x); it needs the Inter
-    font, which this Mac lacks.
-- **Not compiled here:** this Mac has no `pdflatex`, so `make report` prints its skip note.
+- **`README.md`:**
+  - a "Final report" link first in the header;
+  - a status line: final submission Dec 10, 2026; results frozen Nov 18 at the tag; no frozen number, figure or
+    verdict changed since;
+  - a "Final report" section: the PDF, the source folder, `make report`, and a link to "Reproduce the main result";
+  - the team table and the AI-use section in the report's terms;
+  - the BibTeX cites the report;
+  - "Last updated: Dec 10, 2026" at the end.
+- **`docs/paper/final_report/README.md`:** the submitted PDF is the one tracked; the layout of the 5 pages.
+- **`CITATION.cff`:**
+  - `version: "1.0.0"`, `date-released: "2026-12-10"`;
+  - `preferred-citation` is a report: the title, the three authors, 2026, ASU, and the PDF's URL on main;
+  - the YAML parses, and `cffconvert --validate` passes (schema 1.2.0);
+  - the validation found the top-level `notes` from Dec 8 not allowed: removed (the course line is in the preferred
+    citation's notes).
+- **`LICENSE`:** not committed. No written agreement from Arsha or Shrey is in the records or on their branches (last
+  commits Nov 15 and Nov 29). Open.
+- **The CI:**
+  - `actions/checkout@v4` became `@v7` (v7.0.1, July 20), and `actions/setup-python@v5` became `@v7` (v7.1.0,
+    Oct 22).
+  - Both actions' `action.yml` say `node24`.
+  - v7's breaking changes don't touch this workflow: setup-python's `pip-install` input is removed and unused here;
+    checkout refuses fork checkouts under `pull_request_target`, which isn't used.
+- **The release notes** (`docs/RELEASE_NOTES_v1.0.0.md`): "Draft" dropped; the Dec 10 lines added; "benchmark
+  questions" no longer listed as excluded (the data note). For the release, after Ritik sees the plan.
 
-**The fresh-clone check:** `e39d3f2` cloned, with this commit's files copied in.
-- `make reproduce` before setup, with the Mac's Python 3.14.7: 0.21 s, "All 60 rows match the report."
-- `make setup` with no pip cache and an empty browser folder: 37.2 s. It downloaded Chromium's headless shell
-  (101 MB) and installed the same 40 versions as `requirements-lock.txt`.
-- `make reproduce` after setup: 0.20 s, all 60 match.
+## 7. Checks
 
-**Full local suite:** 1,536 passed, 1 skipped (the tokenizer, as before) in 18 min 2 s; 0 broken links; the
-summaries numbers-only.
+- **Before the commit:**
+  - `make reproduce`: 60 of 60 match;
+  - `tools/check_links.py`: 0 broken links;
+  - `export_summaries --check`: all numbers-only;
+  - the full local suite: 1,536 passed, 1 skipped (17:58; as on Dec 8).
+- **A fresh clone of the commit** (into a new folder on this Mac, branch `trackA-nosol`):
+  - `make setup`: 23.2 s, no pip cache, 40 packages. 38 are at `requirements-lock.txt`'s versions (the CI's, Dec 8);
+    filelock 4.4.2 and huggingface-hub 2.7.0 are one release newer, since `make setup` installs from
+    `requirements.txt`;
+  - `make reproduce`: 0.21 s, all 60 rows match.
+  - This Mac's own pip configuration adds an extra index, `pypi.ngc.nvidia.com` (written by NVIDIA's PyIndex), and
+    that host didn't resolve today. With that configuration, the first clone's `make setup` took 333 s: pip retried
+    the host 205 times. The 23.2 s run set `PIP_CONFIG_FILE=/dev/null` for that one command. The repo doesn't
+    use that index, and the Mac's configuration wasn't changed.
+  - So the report's "under a minute" and "under a second" hold.
+- **The commit, the push and the CI:** in the daily, with the hashes and run numbers.
 
-## 3. Not done here; for the team
+## 8. Left
 
-- **The report's red items:** each person confirms theirs. The PDF in Downloads still has the draft's talk split
-  and the two training items.
-- **The report PDF** is not committed: only if the team agrees.
-- **GitHub Pages** for the explorer: Shrey, the owner.
-- **MMLU-Pro question text is tracked:** `cot-disclosure/data/progress/mmlupro_30.jsonl`, `mmlupro_e2.jsonl` and
-  `c27_items.jsonl` hold the questions and options, tracked since Oct 4. The README says benchmark questions are not
-  ours to publish. Ritik's decision (MMLU-Pro is MIT-licensed; untracking them would not remove them from history).
-- **The LICENSE** and the tag `v1.0.0`: as at 10:07.
+- **The tag `v1.0.0` and the GitHub release:** shown to Ritik first.
+- **The repo's settings:** Shrey's, unless `gh` has admin rights.
+- **The `LICENSE`:** waits for Arsha's and Shrey's written agreement.
+- **The GitHub upgrade package's tool:** for Ritik to confirm (the AI-use inventory).

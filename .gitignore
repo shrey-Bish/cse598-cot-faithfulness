@@ -23,8 +23,10 @@
 .env
 
 # generated or heavy
-# the report's LaTeX build (Dec 8): its PDF is committed only if the team agrees
+# the report's LaTeX build (Dec 8): build outputs stay local
 docs/paper/final_report/*.pdf
+# the submitted report (Dec 10): the one PDF tracked here
+!docs/paper/final_report/Group10_final_report.pdf
 docs/paper/final_report/*.aux
 docs/paper/final_report/*.log
 docs/paper/final_report/*.bbl
