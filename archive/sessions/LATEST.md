@@ -1,61 +1,82 @@
-# Session log: the MIT license, the tag v1.0.0 and the release (2026-12-10 10:04 MST)
+# Session log: the README's architecture diagram and the patching animation (2026-12-10 10:17 MST)
 
-**By:** Ritik. Branch `trackA-nosol`, from `0015737` (on `main`; CI run #4 passed). The daily:
-[DAILY_2026-12-10](2026-12-10/DAILY_2026-12-10.md). The previous log: [0933](2026-12-10/2026-12-10_0933_ALL_final-state.md). The results are
-frozen: the tag `results-freeze-2026-11-18` on `7e1fdc0`.
+**By:** Ritik. Branch `trackA-nosol`, from `2fc9b15` (the license commit, on `main`). The daily:
+[DAILY_2026-12-10](2026-12-10/DAILY_2026-12-10.md). The previous log: [1004](2026-12-10/2026-12-10_1004_ALL_license-tag-release.md). The
+results are frozen: the tag `results-freeze-2026-11-18` on `7e1fdc0`.
 
 ## 0. Input
 
-Ritik's go-ahead for the 09:33 log's plan, with these changes, acted on as his:
-1. **The AI-use inventory:** the Dec 8 GitHub upgrade package was made with Claude, the same assistant as the
-   explorer and the report. Its "to confirm" is replaced by that, dated Dec 8. The package held the README rewrite,
-   `CITATION.cff`, the draft `LICENSE`, the CI workflow, the release notes and the apply steps.
-2. **The license:** "Add the MIT license also, got permission": Arsha and Shrey agreed to MIT in writing.
-3. **The order:**
-   - commit and push to both branches, and watch the CI;
-   - tag the new CI-green head of `main` as `v1.0.0` (annotated, as Ritik), push the tag, and create the release
-     with `docs/RELEASE_NOTES_v1.0.0.md` and the submitted PDF;
-   - then a records-only commit with the tag, the release URL and the CI run. The tag stays where it is.
+Ritik, while CI run #5 ran on `2fc9b15`:
+- "Put the architecture diagram also in the readme at the initial part, it looks good";
+- "maybe an animation explaining the activation patching we did and found layers 15, etc and then put a lora adapter,
+  adding a gif would make it look good."
 
-**Dated note (Dec 10, 10:04): documentation and packaging after the freeze. No frozen number, figure or verdict
-changed; no run.**
+Acted on as his. The tag `v1.0.0` waits for this commit's CI, so that the release has the new README. That follows
+the 10:04 plan: tag the CI-green head of `main`.
 
-## 1. The agreement
+**Dated note (Dec 10, 10:17): documentation after the freeze. No frozen number, figure or verdict changed; no run.
+The animation draws only numbers already in the tracked summaries.**
 
-- Ritik reported on Dec 10 at 10:04 that Arsha and Shrey agreed in writing to the MIT license. The 09:33 log had
-  the `LICENSE` open; this replaces that.
-- The written agreement is the team's own record and is not in the repo. Ritik gave no date for it.
+## 1. The architecture diagram
 
-## 2. What changed
+- **The image:** the report's Figure 1 (`docs/paper/final_report/figures/method.png`), the diagram in the submitted
+  PDF.
+- **Where it goes:** under the README's one-paragraph summary, before the three-levels map. It has alt text and a
+  one-line caption.
 
-- **`LICENSE`:**
-  - The MIT License, copyright 2026 Ritik Agarwal, Arsha Jindal and Shrey Bishnoi, from the Dec 8 package's draft.
-  - Its terms were checked word for word against the standard MIT text, the same text as the data note's.
-  - The root `.gitignore`, an allow-list, gets `!/LICENSE`.
-- **`README.md`:**
-  - an MIT badge;
-  - a License section: the code and documentation under MIT, agreed in writing by the three of us on Dec 10.
-  - Files from others keep their own licenses:
-    - the MMLU-Pro questions (MIT, attributed in `cot-disclosure/data/progress/README.md`);
-    - the React and Babel builds in `docs/trackC/app/vendor/` (MIT, in their headers);
-    - the demo's fonts (SIL Open Font License 1.1).
-  - Model outputs are not redistributed.
-- **`CITATION.cff`:** `license: MIT`. It still validates against schema 1.2.0 (`cffconvert --validate`).
-- **`docs/RELEASE_NOTES_v1.0.0.md`:** the Dec 10 line now names the license, where it said the license was pending.
-- **`docs/submission/AI_USE_INVENTORY.md`:** the GitHub upgrade package (Dec 8) is Claude's. Ritik confirmed it on
-  Dec 10; the 10:07 log hadn't named the tool.
+## 2. The animation (`docs/figures/patching_lora.gif`)
 
-## 3. The previous push
+- **Its source:**
+  - built by `cot-disclosure/tools/readme_gif/make_patching_gif.py` from `patching.html`, an SVG page drawn from
+    injected DATA;
+  - Playwright takes the frames at 2x, and ffmpeg makes a 128-colour palette;
+  - the result is 960 × 512, 43 planned frames, 26.4 s, 0.27 MB, and it loops.
+- **The five scenes:**
+  1. Twin prompts one token apart (F11's design: the clean prompt has the model's own answer where the hint's
+     letter was).
+  2. The sweep: one layer at a time, the clean run's state at the hint's tokens copied into the hinted run. Each
+     layer's drop is drawn from `step10_handoff.json` (cut (ii), all 32 means).
+  3. The three layers:
+     - 15, 19 and 23 carry 0.90 [0.85, 0.96]; per layer 0.34, 0.17 and 0.39; every other layer is under 0.05
+       (F11: 19 cuts, 9 questions);
+     - 0.90 [0.76, 1.06] on 16 new questions (F26);
+     - Qwen3 8B's own layers 21, 22 and 29 carry 0.70 [0.60, 0.83] (F36).
+  4. A LoRA adapter on just those layers:
+     - the frozen W plus B·A at rank 16;
+     - 1.6 M trainable parameters, 3.9% of LoRA on every layer (40.0 M). Computed from the model's shape as F20
+       gives it: 1,572,864 and 39,976,960.
+  5. The result on the held-out 30 (F28, `eval_report.json`):
+     - wrong hints followed: base 249 of 530, LoRA on 15, 19 and 23 212 of 534, the one-line instruction 179 of
+       532;
+     - the LoRA minus base is −7 points [−13, −2].
+     - The page says: "Fewer wrong hints followed than the base model, but more than with a one-line instruction."
+- **Honest limits:**
+  - the letters J and F are an illustration (the explorer's example);
+  - the README's caption says the patching rests on 19 cuts from 9 questions and is tentative, as the README's
+    limitations do.
+- **Checks:**
+  - the renderer refuses any text outside the canvas or overlapping another. Across three drafts it found the moving
+    layer label colliding with the stack's end labels, and one line too long; each was fixed;
+  - every scene was looked at, at 2x; scenes 2, 3 and 5 again after the fixes, at the GIF's 960 px.
+- **Test:** `tests/test_readme_gif.py` (3 tests):
+  - the numbers equal F11, F26, F36, F28 and F20;
+  - the page reaches nothing outside itself, and no result is typed into its script;
+  - the committed GIF's size, loop, frames and timing. ffmpeg's concat list repeats the last frame, so there is one
+    frame more than the plan.
+  - The test first caught `212` as a typed number: it is the stack's top in pixels, so it was dropped from the list.
+- **In the README:** after the "How we did it" table, with alt text, a caption naming the sources and the illustration,
+  and a link to the script.
 
-- `0015737` (the 09:33 log) was pushed to `trackA-nosol` and `main`.
-- **CI run #4** (`48598011236`) passed in 9 min 17 s:
-  - `make reproduce`: all 60 rows match;
+## 3. Other changes
+
+- `docs/RELEASE_NOTES_v1.0.0.md`: the Dec 10 line names the README's diagram and the animation.
+
+## 4. Checks before the commit
+
+- The 56 tests that read these files pass: hygiene, links, paths, submission, the animation.
+- `check_links`: 0 broken.
+- The full local suite: 1,539 passed, 1 skipped (17:48; the 1,536 before, plus the animation's 3).
+- **CI run #5** (`48600867954`) on `2fc9b15`, the license commit, passed in 11 min 55 s:
+  - `make reproduce`: 60 of 60;
   - the tests: 1,096 passed, 107 skipped;
-  - links and summaries pass;
-  - the actions ran at v7, with no Node 20 warning.
-
-## 4. Checks before this commit
-
-- `tools/check_links.py`: 0 broken links.
-- `CITATION.cff`: valid.
-- The tag, the release and the next CI runs are recorded in the records-only commit that follows.
+  - links and summaries pass.

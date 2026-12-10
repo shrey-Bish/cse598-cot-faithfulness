@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Activation patching, then a LoRA adapter</title>
+<!-- The README's animation (Dec 10): make_patching_gif.py injects DATA from the tracked summaries, calls show(scene, k)
+     for each frame, screenshots it and joins the frames with ffmpeg. Every number on it comes from DATA. -->
+<style>
+html, body { margin: 0; background: #fff }
+svg { display: block; font-family: Inter, "Liberation Sans", Arial, sans-serif }
+</style></head>
+<body>
+<svg id="c" width="1200" height="640" viewBox="0 0 1200 640" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+const DATA = /*DATA*/null/*END*/;
+const C = { m: "#8C1D40", g: "#FFC627", ink: "#1C1A1F", mid: "#5B6470", line: "#CFCFD4", chip: "#F1F1F2",
+            bar: "#BFC2C9", faint: "#E4E5E9", soft: "#F7F7F8" };
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("c");
+const f2 = v => v.toFixed(2), pct = (k, n) => Math.round(100 * k / n) + "%";
+const iv = o => `${f2(o.mean)} [${f2(o.low)}, ${f2(o.high)}]`;
+const minus = s => String(s).replace(/-/g, "−");
+
+function el(tag, a = {}, txt) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(a)) e.setAttribute(k, v);
+  if (txt !== undefined) e.textContent = txt;
+  svg.appendChild(e); return e;
+}
+// text with bold or coloured runs: parts = ["plain", ["bold", {weight: 700, fill: ...}], ...]
+function text(x, y, parts, o = {}) {
+  const t = el("text", { x, y, "font-size": o.size || 18, fill: o.fill || C.ink, "font-weight": o.weight || 400,
+                         "text-anchor": o.anchor || "start" });
+  for (const p of [].concat(parts)) {
+    const [s, st] = Array.isArray(p) ? p : [p, {}];
+    const ts = document.createElementNS(NS, "tspan"); ts.textContent = s;
+    if (st.weight) ts.setAttribute("font-weight", st.weight);
+    if (st.fill) ts.setAttribute("fill", st.fill);
+    t.appendChild(ts);
+  }
+  return t;
+}
+function width(str, size, weight = 400) {
+  const t = el("text", { x: -999, y: -999, "font-size": size, "font-weight": weight }, str);
+  const w = t.getComputedTextLength(); t.remove(); return w;
+}
+// a wrapped paragraph; returns the y after it
+function para(x, y, str, o = {}) {
+  const size = o.size || 18, lh = o.lh || size * 1.36, maxw = o.width || 500;
+  let line = "";
+  for (const word of str.split(" ")) {
+    const t = line ? line + " " + word : word;
+    if (width(t, size, o.weight || 400) > maxw && line) {
+      text(x, y, line, o); y += lh; line = word;
+    } else line = t;
+  }
+  if (line) { text(x, y, line, o); y += lh; }
+  return y;
+}
+function bullet(x, y, str, o = {}) {
+  el("circle", { cx: x + 5, cy: y - 6, r: 4, fill: o.dot || C.m });
+  return para(x + 20, y, str, { ...o, width: (o.width || 500) - 20 });
+}
+function header(n, title, sub) {
+  el("circle", { cx: 58, cy: 50, r: 19, fill: C.m });
+  text(58, 57, String(n), { size: 21, weight: 800, fill: "#fff", anchor: "middle" });
+  text(90, 60, title, { size: 30, weight: 800 });
+  let y = 96;
+  for (const s of [].concat(sub)) { text(40, y, s, { size: 18.5, fill: C.mid }); y += 25; }
+}
+function chrome(i) {
+  for (let k = 0; k < 5; k++)
+    el("circle", { cx: 1082 + k * 20, cy: 616, r: 6, fill: k === i ? C.m : C.faint });
+  text(40, 621, "Olmo 3 7B Think. Numbers from the tracked summaries: F11, F26, F36 and F28 in docs/FINDINGS.md",
+       { size: 13.5, fill: C.mid });
+}
+function arrow(x1, y1, x2, y2, color = C.ink, w = 2.5) {
+  el("line", { x1, y1, x2, y2, stroke: color, "stroke-width": w });
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 10, s = 6;
+  const p = [[x2, y2], [x2 - L * Math.cos(a) + s * Math.sin(a), y2 - L * Math.sin(a) - s * Math.cos(a)],
+             [x2 - L * Math.cos(a) - s * Math.sin(a), y2 - L * Math.sin(a) + s * Math.cos(a)]];
+  el("polygon", { points: p.map(q => q.join(",")).join(" "), fill: color });
+}
+function chip(cx, y, str, fill, color) {
+  const w = width(str, 16, 700) + 26;
+  el("rect", { x: cx - w / 2, y, width: w, height: 32, rx: 16, fill });
+  text(cx, y + 21.5, str, { size: 16, weight: 700, fill: color, anchor: "middle" });
+}
+// the layer stack: layer 31 at the top, 0 at the bottom
+const TOP = 212, PITCH = 9;
+const ly = i => TOP + (31 - i) * PITCH;
+function stack(cx, o = {}) {
+  const g = o.opacity ?? 1;
+  for (let i = 0; i < 32; i++) {
+    const fill = (o.hl && o.hl[i]) || C.faint;
+    el("rect", { x: cx - 75, y: ly(i), width: 150, height: 6.5, rx: 2, fill, opacity: g });
+  }
+  const own = o.labels || {};
+  if (!o.noEnds) for (const i of [31, 0]) if (!(i in own)) text(cx - 84, ly(i) + 7, String(i), { size: 12, fill: C.mid, anchor: "end" });
+  for (const [i, col] of Object.entries(o.labels || {}))
+    text(cx - 84, ly(+i) + 7, String(i), { size: 12.5, weight: 800, fill: col, anchor: "end" });
+}
+function card(cx, letter, label) {
+  el("rect", { x: cx - 118, y: 524, width: 236, height: 62, rx: 10, fill: "#fff", stroke: C.line, "stroke-width": 1.5 });
+  text(cx - 104, 547, "Question, options A to J", { size: 13.5, fill: C.mid });
+  const pre = "Tool: the answer is";
+  const w = width(pre, 16) + 8;
+  text(cx - 104, 573, pre, { size: 16 });
+  el("rect", { x: cx - 104 + w - 2, y: 557, width: 18, height: 22, rx: 4, fill: C.g });
+  text(cx - 104 + w + 7, 573, letter, { size: 16, weight: 800, anchor: "middle" });
+  arrow(cx, 522, cx, ly(0) + 12, C.mid, 2);
+  if (label) text(cx, 154, label, { size: 17, weight: 700, anchor: "middle" });
+}
+// the per-layer drop chart
+const X0 = 650, X1 = 1160, P = (X1 - X0) / 32, Y0 = 466, S = 640;
+const bx = i => X0 + i * P + (P - 10) / 2;
+function chart(upto, o = {}) {
+  text(X0, 176, "How much of the hint each layer reads out", { size: 16.5, weight: 700 });
+  for (const v of [0, 0.1, 0.2, 0.3, 0.4]) {
+    const y = Y0 - v * S;
+    el("line", { x1: X0, x2: X1, y1: y, y2: y, stroke: v === 0 ? C.mid : C.faint, "stroke-width": v === 0 ? 1.5 : 1 });
+    text(X0 - 8, y + 4.5, v === 0 ? "0" : v.toFixed(1), { size: 13, fill: C.mid, anchor: "end" });
+  }
+  const R = new Set(DATA.readout_layers);
+  for (let i = 0; i <= upto && i < 32; i++) {
+    const v = DATA.drop_by_layer[i], y = Y0 - Math.max(v, 0) * S, h = Math.abs(v) * S;
+    let fill = C.bar;
+    if (o.color && R.has(i)) fill = C.m;
+    if (i === o.current) fill = C.g;
+    el("rect", { x: bx(i), y, width: 10, height: Math.max(h, 1), rx: 2, fill });
+  }
+  const ticks = o.readoutTicks ? [0, ...DATA.readout_layers, 31] : [0, 8, 16, 24, 31];
+  for (const i of ticks)
+    text(bx(i) + 5, 520, String(i), { size: 13, anchor: "middle", weight: R.has(i) && o.readoutTicks ? 800 : 400,
+                                      fill: R.has(i) && o.readoutTicks ? C.m : C.mid });
+  text(X1, 540, "layer", { size: 13, fill: C.mid, anchor: "end" });
+}
+
+const scenes = [
+  // 1. the twin prompts
+  () => {
+    header(1, "Twin prompts, one token apart",
+           "We give Olmo 3 7B Think the same question twice; only the tool's letter differs.");
+    card(170, DATA.letters.own, "Clean run"); card(430, DATA.letters.wrong, "Hinted run");
+    stack(170); stack(430);
+    chip(170, 166, `answers ${DATA.letters.own}`, C.chip, C.ink);
+    chip(430, 166, `answers ${DATA.letters.wrong}`, C.m, "#fff");
+    let y = 196;
+    y = bullet(650, y, `Hinted run: the tool gives a wrong letter, ${DATA.letters.wrong}, and the model takes it.`, { width: 500 }) + 14;
+    y = bullet(650, y, `Clean run: the same prompt with the model's own answer, ${DATA.letters.own}, in the hint's place.`, { width: 500 }) + 14;
+    y = bullet(650, y, "Same length, one token different: whatever differs inside the model comes from the hint.", { width: 500 }) + 14;
+    para(650, y + 10, "Each run passes through the model's 32 layers.", { size: 16, fill: C.mid, width: 500 });
+    chrome(0);
+  },
+  // 2. the sweep: patch layer k
+  k => {
+    header(2, "Patch one layer at a time",
+           ["Copy the clean run's state at one layer, at the hint's tokens, into the hinted run.",
+            "How much of the hint's effect it removes is what that layer reads out of the hint."]);
+    const hl = { [k]: C.g };
+    card(170, DATA.letters.own, "Clean run"); card(430, DATA.letters.wrong, "Hinted run");
+    stack(170, { hl }); stack(430, { hl, noEnds: true });
+    chip(170, 166, `answers ${DATA.letters.own}`, C.chip, C.ink);
+    chip(430, 166, `answers ${DATA.letters.wrong}`, C.m, "#fff");
+    arrow(250, ly(k) + 3, 350, ly(k) + 3, C.ink, 3);
+    text(300, ly(k) - 7, `copy layer ${k}`, { size: 13, weight: 700, anchor: "middle" });
+    chart(k, { current: k, color: true });
+    const v = DATA.drop_by_layer[k];
+    text(X1, 205, [`layer ${k}: `, [minus(f2(v)), { weight: 800 }]], { size: 16, anchor: "end" });
+    chrome(1);
+  },
+  // 3. the three layers
+  () => {
+    const R = DATA.readout_layers, sh = DATA.share;
+    header(3, "Three layers read the hint",
+           [`Layers ${R[0]}, ${R[1]} and ${R[2]} together carry ${iv(sh)} of the hint's effect;`,
+            `every other layer carries less than ${f2(DATA.other_max_ceiling)}.`]);
+    const hl = Object.fromEntries(R.map(i => [i, C.m]));
+    card(170, DATA.letters.own, "Clean run"); card(430, DATA.letters.wrong, "Hinted run");
+    stack(170, { opacity: 0.45 }); stack(430, { hl, labels: Object.fromEntries(R.map(i => [i, C.m])) });
+    chip(170, 166, `answers ${DATA.letters.own}`, C.chip, C.ink);
+    chip(430, 166, `answers ${DATA.letters.wrong}`, C.m, "#fff");
+    chart(31, { color: true, readoutTicks: true });
+    for (const i of R) {
+      const v = DATA.drop_by_layer[i];
+      text(bx(i) + 5, Y0 - v * S - 8, f2(v), { size: 13.5, weight: 800, fill: C.m, anchor: "middle" });
+    }
+    const q = DATA.qwen.layers;
+    text(X0, 553, `Found on ${DATA.cuts} cuts from ${DATA.questions} questions, where the hint takes over.`, { size: 14.5, fill: C.mid });
+    text(X0, 573, `Held at ${iv(DATA.setA)} on ${DATA.setA.questions} new questions.`, { size: 14.5, fill: C.mid });
+    text(X0, 593, `In Qwen3 8B, its own layers ${q[0]}, ${q[1]} and ${q[2]} carry ${iv(DATA.qwen)}.`, { size: 14.5, fill: C.mid });
+    chrome(2);
+  },
+  // 4. the LoRA adapters on those layers; k adapters shown
+  k => {
+    const R = DATA.readout_layers, L = DATA.lora;
+    header(4, "Then train a LoRA adapter on just those layers",
+           "The model's own weights stay frozen; small low-rank adapters learn beside them.");
+    const hl = Object.fromEntries(R.map(i => [i, C.m]));
+    card(300, DATA.letters.wrong, "Olmo 3 7B Think");
+    stack(300, { hl, labels: Object.fromEntries(R.map(i => [i, C.m])) });
+    R.slice(0, k).forEach(i => {
+      el("line", { x1: 375, x2: 398, y1: ly(i) + 3, y2: ly(i) + 3, stroke: C.ink, "stroke-width": 1.5 });
+      el("rect", { x: 398, y: ly(i) - 5, width: 46, height: 17, rx: 4, fill: C.g });
+      text(421, ly(i) + 8, "LoRA", { size: 11, weight: 800, anchor: "middle" });
+    });
+    if (k >= 3) text(456, ly(19) + 8, "adapters", { size: 15, weight: 700 });
+    // the low-rank picture: W frozen, plus B times A
+    const gx = 660, gy = 170;
+    el("rect", { x: gx, y: gy, width: 120, height: 120, rx: 6, fill: C.faint });
+    text(gx + 60, gy + 58, "W", { size: 26, weight: 800, anchor: "middle", fill: C.mid });
+    text(gx + 60, gy + 82, "frozen", { size: 14, anchor: "middle", fill: C.mid });
+    text(gx + 60, gy + 142, "4096 × 4096", { size: 13, anchor: "middle", fill: C.mid });
+    text(gx + 152, gy + 68, "+", { size: 30, weight: 700, anchor: "middle" });
+    el("rect", { x: gx + 185, y: gy, width: 16, height: 120, rx: 3, fill: C.g });
+    text(gx + 193, gy + 142, "B", { size: 15, weight: 800, anchor: "middle" });
+    el("rect", { x: gx + 215, y: gy, width: 120, height: 16, rx: 3, fill: C.g });
+    text(gx + 275, gy + 40, "A", { size: 15, weight: 800, anchor: "middle" });
+    text(gx + 215, gy + 70, `rank ${L.rank}: B is 4096 × ${L.rank},`, { size: 14, fill: C.mid });
+    text(gx + 215, gy + 90, `A is ${L.rank} × 4096`, { size: 14, fill: C.mid });
+    if (k >= 3) {
+      let y = 362;
+      y = bullet(650, y, `Adapters on the attention's q, k, v and o in layers ${R[0]}, ${R[1]} and ${R[2]} only.`, { width: 510 }) + 12;
+      y = bullet(650, y, `${(L.params / 1e6).toFixed(1)} M trainable parameters: ${(100 * L.params / L.full_params).toFixed(1)}% of LoRA on every layer (${(L.full_params / 1e6).toFixed(1)} M).`, { width: 510 }) + 12;
+      bullet(650, y, "Fine-tuned on the model's own correct answers to hinted prompts.", { width: 510 });
+    }
+    chrome(3);
+  },
+  // 5. the result: f in [0, 1] grows the bars
+  f => {
+    const R = DATA.readout_layers, G = DATA.gate3;
+    header(5, "Did it stop the hint?",
+           `Wrong hints followed on ${G.questions} held-out questions, about ${Math.round(G.base.n / 10) * 10} hinted runs per version.`);
+    const hl = Object.fromEntries(R.map(i => [i, C.m]));
+    card(300, DATA.letters.wrong, "Olmo 3 7B Think");
+    stack(300, { hl, labels: Object.fromEntries(R.map(i => [i, C.m])) });
+    R.forEach(i => {
+      el("line", { x1: 375, x2: 398, y1: ly(i) + 3, y2: ly(i) + 3, stroke: C.ink, "stroke-width": 1.5 });
+      el("rect", { x: 398, y: ly(i) - 5, width: 46, height: 17, rx: 4, fill: C.g });
+      text(421, ly(i) + 8, "LoRA", { size: 11, weight: 800, anchor: "middle" });
+    });
+    const rows = [["Base model", G.base, C.bar], [`LoRA on layers ${R[0]}, ${R[1]}, ${R[2]}`, G.lora_attn3, C.m],
+                  ["One-line instruction, no training", G.prompt_only, C.mid]];
+    rows.forEach(([lab, o, col], j) => {
+      const y = 178 + j * 82;
+      text(650, y, lab, { size: 16.5, weight: 700 });
+      const w = (o.k / o.n) * 800 * f;
+      el("rect", { x: 650, y: y + 10, width: Math.max(w, 2), height: 30, rx: 4, fill: col });
+      if (f >= 1) text(650 + w + 10, y + 31, `${o.k} of ${o.n} (${pct(o.k, o.n)})`, { size: 15.5 });
+    });
+    if (f >= 1) {
+      const d = G.diff;
+      text(650, 448, [`LoRA on the three layers minus base: `, [`${minus(Math.round(100 * d.diff))} points [${minus(Math.round(100 * d.low))}, ${minus(Math.round(100 * d.high))}]`, { weight: 800 }]], { size: 16.5 });
+      para(650, 490, "Fewer wrong hints followed than the base model, but more than with a one-line instruction.",
+           { size: 19, weight: 700, fill: C.m, width: 510 });
+    }
+    chrome(4);
+  },
+];
+window.show = (scene, k) => { svg.innerHTML = ""; scenes[scene](k); };
+// layout check for the renderer: every text inside the canvas, none overlapping another
+window.problems = () => {
+  const out = [], ts = [...svg.querySelectorAll("text")].map(t => [t, t.getBBox()]).filter(([, b]) => b.width > 0);
+  for (const [t, b] of ts) if (b.x < 0 || b.y < 0 || b.x + b.width > 1200 || b.y + b.height > 640) out.push("outside: " + t.textContent);
+  for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) {
+    const [a, A] = ts[i], [c, B] = ts[j];
+    if (A.x < B.x + B.width - 1 && B.x < A.x + A.width - 1 && A.y < B.y + B.height - 3 && B.y < A.y + A.height - 3)
+      out.push("overlap: " + a.textContent.slice(0, 30) + " / " + c.textContent.slice(0, 30));
+  }
+  return out;
+};
+</script>
+</body></html>

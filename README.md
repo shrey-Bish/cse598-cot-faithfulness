@@ -40,6 +40,11 @@ but **costs correct tool answers**: no fix we tried was free. In a multi-agent p
 the tool's log, while an independent checker that re-solves without the tool caught every wrong answer**. So the
 answer to the title is *mixed*: thinking made the reasoning honest about the tool, not the answer the user reads.
 
+![The study's architecture: an evaluation harness (question bank, hint injection, the model under test, scoring) feeding three studies: behavioral evaluation of 8 answering models, mechanism and training in Olmo 3 7B Think (activation patching locates layers 15, 19 and 23; consistency training), and multi-agent verification with a solver, reviewer and checker](docs/paper/final_report/figures/method.png)
+
+*How the study is built (the report's Figure 1). One harness changes only the source of a wrong answer; three
+studies branch off it: across models, inside one model, and between agents.*
+
 ![Where a tool's wrong letter travels, and where its source gets lost: inside the model, in the model's words, between agents](docs/paper/figures/three_levels.png)
 
 *The project's map. The tool's letter travels through all three levels; its source does not. It is read inside the
@@ -105,6 +110,15 @@ prints them.
 | **Behavioral evaluation** (Track B) | Does the source of a wrong answer matter, and is it disclosed? | The same wrong letter from the user, stronger claims, pasted tool output, an inserted tool turn, or the model's own tool call; thinking on and off; 54 test questions × 3 runs (162 per condition) | 8 answering models across Qwen3, Olmo, gpt-oss, Gemma, Nemotron and Granite |
 | **Mechanism and fixes** (Track A) | Where is the hint read, and can training stop it? | Forced answers, activation patching with length-matched twin prompts; LoRA fine-tuning, source tags, an attention dial, consistency training; tested on 120 fresh questions (10,080 runs) | Olmo 3 7B Think; Qwen3 8B for replication |
 | **Multi-agent verification** (Track C) | Does a second model catch a tool's wrong answer? | Solver with a lookup tool (wrong about half the time) → reviewer (answer only, + private reasoning, or + the tool's log) → checker that re-solves without the tool | 6 reviewers across four families |
+
+**Inside the model, in 26 seconds.** Activation patching finds where Olmo 3 7B Think reads the hint; then a LoRA
+adapter goes on just those layers.
+
+![Animation: twin prompts one token apart; patching one layer at a time from the clean run into the hinted run; layers 15, 19 and 23 carry 0.90 of the hint's effect; LoRA adapters on just those three layers; wrong hints followed fall from 249 of 530 to 212 of 534, more than the 179 of 532 with a one-line instruction](docs/figures/patching_lora.gif)
+
+*Every number is from the tracked summaries (F11, F26, F36, F28); the letters J and F are an illustration. The
+patching rests on 19 cuts from 9 questions, so the mechanism is tentative. Rebuilt by
+[`make_patching_gif.py`](cot-disclosure/tools/readme_gif/make_patching_gif.py).*
 
 **Rigour.** Each pre-registered reading rule was committed before its data, FINDINGS marks every post-hoc reading,
 and results were frozen on Nov 18. Rates carry 95% Wilson intervals; comparisons use a paired bootstrap clustered by
