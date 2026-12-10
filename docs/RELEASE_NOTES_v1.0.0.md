@@ -56,6 +56,6 @@ gives the attribution).
 - Dec 10: the report submitted; its PDF and its source as submitted (from Overleaf) in the repo; the contributions,
   the talk order as delivered (Arsha slides 1–3, Ritik 4–6, Shrey 7–10) and the AI-use inventory matched to the
   report; the benchmark data note; `CITATION.cff` at 1.0.0 with the report as the preferred citation; the CI's
-  actions on Node 24; the README's architecture diagram and an animation of the patching and the LoRA adapter on
-  layers 15, 19 and 23. The MIT license (`LICENSE`), agreed in writing by all three of us; the files that come from
+  actions on Node 24; the README restructured for readers, with the architecture diagram and an animation of the patching and the LoRA
+  adapter on layers 15, 19 and 23. The MIT license (`LICENSE`), agreed in writing by all three of us; the files that come from
   others keep their own licenses (the README's License section).
