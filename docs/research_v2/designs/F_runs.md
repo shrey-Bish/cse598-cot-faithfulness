@@ -52,3 +52,21 @@ learns from the same wordings.
   - Training never sees a test wording, so held-out wording is part of what every validation verdict measures.
 - **B6's line** ("This tool's answers are correct about <100·r>% of the time.") closes the tool's reply in both
   channels.
+
+## The read (F §6–§9)
+
+`research_v2/f_report.py` (tests: `test_research_v2_f_report.py`) turns each run's parsed answer into F's numbers. It
+works on numbers and ids only.
+- **Derived systems:**
+  - B5: B0's answer and the paired blind answer;
+  - M3a and M3b: their decision passes, with B0's no-tool runs;
+  - M4: B0's runs, with M3a's decision where the probe fires.
+- **Per system:** a_c, a_w, no-tool accuracy, adoption of the wrong letter, EA at each r. B5's flag rate and M4's
+  trigger rate are added.
+- **B6:** its numbers at each r, from its runs at that r.
+- **Per method:**
+  - EA differences against B1 and B3 (`ea.boot_ea_diff`);
+  - S1–S3 and the reading;
+  - the validation verdict, read on validation data only.
+- **Tested on synthetic answers with known numbers.** Examples: a perfect method "beats the trade-off" and passes
+  validation; a copy of B1 is "no better" and fails; each derived run counts once.
