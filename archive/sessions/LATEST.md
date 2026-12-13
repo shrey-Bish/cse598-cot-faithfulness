@@ -105,4 +105,6 @@ from him. Everything on Sol stayed blocked (the 0203 log's questions 1–3).
 
 ## 8. The full suite on `953a269`
 
-Running when these records were committed. Its result is added here when it ends.
+**1,632 passed, 1 skipped,** in 18 min 45 s (03:19–03:38), exit 0. Earlier, on Phase 1, it was 1,571.
+`ca42897`'s 6 tests and the module map came after the suite started. With every v2 file and the hygiene tests,
+they passed at HEAD: 110 passed.
