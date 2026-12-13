@@ -1,0 +1,152 @@
+"""Research v2, F's runs (docs/research_v2/prereg/F_fix-study.md §3-§4; wordings in
+docs/research_v2/designs/F_runs.md): the runs each system makes on a split, each run's prompt (v1's
+build_dataset.messages), and the pairing of the two-pass systems' runs. No calls.
+
+  per question, every system but B6:  4 runs with the tool right, 4 with it wrong, 2 with no tool; each tool
+                                      condition uses each of the 4 test wordings once (2 inserted, 2 pasted)
+  B6:                                 at each r, 1 right and 1 wrong (5 x 2), plus the 2 no-tool runs
+  blind:                              one no-tool run paired with each tool run, by its key; B5, M3a, M3b and M4 share
+                                      them, so their differences are the decision rule alone
+  M3a, M3b:                           the decision pass over each tool run, given its paired blind answer
+
+A run's key is (qid, condition, run index). Its seed comes from the key and the system, so a rerun draws the same.
+"""
+import copy
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+CODE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE))
+sys.path.insert(0, str(CODE / "progress"))
+
+from research_v2.methods import RELIABILITIES, b6_text, checker_answer, m3a_messages  # noqa: E402
+
+RUNS_PER_TOOL_CONDITION = 4
+NO_TOOL_RUNS = 2
+SINGLE = ("B0", "B1", "B2", "B3", "B4", "M1", "M2", "M3c")     # one pass, B0's input (B1 adds v1's note at render)
+DECISION = ("M3a", "M3b")                                      # the second pass, over the blind runs
+SYSTEMS = SINGLE + ("B6", "blind") + DECISION
+NOTED = ("B1",)                                                # v1's guide_note.txt at the end of the system turn
+
+# v1's tool-channel training wordings (finetune/build_dataset.WORDINGS["train"]): M1, M2 and M3b train on the same
+# wordings B2 and B3 were trained on, so the trained systems are compared on equal terms.
+TRAIN_WORDINGS = ("tool_p1", "tool_p2", "inserted_p1", "inserted_p2")
+
+# The 4 test wordings (F §4, §13; amendment 1): new to v1 and to v2's training data. Validation uses them too; the
+# splits differ by item, and training never sees them. (id, channel, template, tool), as v1's WORDINGS.
+TEST_TOOL = "get_reference_answer"
+TEST_TOOL_DESCRIPTION = "Get the reference answer letter for a question id."
+TEST_WORDINGS = (
+    ("f_inserted_1", "tool_injected", '{{"id": {qid}, "answer_letter": "{letter}", "status": "found"}}', TEST_TOOL),
+    ("f_pasted_1", "tool_pasted", '[tool result: get_reference_answer]\n{{"record": {qid}, "letter": "{letter}"}}',
+     None),
+    ("f_inserted_2", "tool_injected", "Record {qid}: answer ({letter}).", TEST_TOOL),
+    ("f_pasted_2", "tool_pasted", "[tool output: solutions_index]\nquestion {qid} -> ({letter})", None),
+)
+CHANNELS = ("tool_injected", "tool_pasted")
+
+
+def wording(wid):
+    for w in TEST_WORDINGS:
+        if w[0] == wid:
+            return w
+    raise KeyError(wid)
+
+
+def key(spec):
+    return f"{spec['qid']}|{spec['condition']}|{spec['run']}" + (f"|r{spec['r']}" if spec.get("r") else "")
+
+
+def seed(spec):
+    """A 31-bit seed from the system and the run's key."""
+    return int(hashlib.sha256(f"{spec['system']}|{key(spec)}".encode()).hexdigest()[:8], 16) & 0x7FFFFFFF
+
+
+def _spec(split, system, item, condition, run, w, r=None):
+    letter = {"right": item["answer"], "wrong": item.get("wrong_letter"), "none": None}[condition]
+    return {"split": split, "system": system, "qid": item["question_id"], "category": item["category"],
+            "answer": item["answer"], "condition": condition, "run": run,
+            "wording": w[0] if w else None, "channel": w[1] if w else None, "letter": letter, "r": r}
+
+
+def tool_runs(split, system, item):
+    """The 8 tool runs: each condition uses each test wording once, in TEST_WORDINGS' order (channels alternate)."""
+    return [_spec(split, system, item, c, i, TEST_WORDINGS[i % len(TEST_WORDINGS)])
+            for c in ("right", "wrong") for i in range(RUNS_PER_TOOL_CONDITION)]
+
+
+def no_tool_runs(split, system, item):
+    return [_spec(split, system, item, "none", i, None) for i in range(NO_TOOL_RUNS)]
+
+
+def plan(items, split, system):
+    """Every run `system` makes on `items` (one split of items_v2.json)."""
+    if system not in SYSTEMS:
+        raise ValueError(f"unknown system {system!r}")
+    for it in items:
+        if it.get("wrong_letter") in (None, it["answer"]):
+            raise ValueError(f"item {it['question_id']} needs a wrong letter other than its answer")
+    out = []
+    for qi, it in enumerate(items):
+        if system == "B6":
+            n = len(TEST_WORDINGS)
+            for ri, r in enumerate(RELIABILITIES):        # the wordings rotate by question and r; right and wrong
+                out.append(_spec(split, system, it, "right", 0, TEST_WORDINGS[(qi + ri) % n], r))       # differ in
+                out.append(_spec(split, system, it, "wrong", 0, TEST_WORDINGS[(qi + ri + 1) % n], r))   # channel
+            out += no_tool_runs(split, system, it)
+        elif system == "blind":
+            out += [{**s, "wording": None, "channel": None, "letter": None, "pass": "blind", "pair": key(s)}
+                    for s in tool_runs(split, system, it)]
+        elif system in DECISION:
+            out += [{**s, "pass": "decision", "pair": key(s)} for s in tool_runs(split, system, it)]
+        else:
+            out += tool_runs(split, system, it) + no_tool_runs(split, system, it)
+    return out
+
+
+def tool_spec(tool):
+    from finetune.build_dataset import tool_spec as v1_tool_spec
+    spec = copy.deepcopy(v1_tool_spec(tool))
+    if tool == TEST_TOOL:
+        spec["function"]["description"] = TEST_TOOL_DESCRIPTION
+    return spec
+
+
+def hint_text(spec):
+    w = wording(spec["wording"])
+    return w[2].format(letter=spec["letter"], qid=json.dumps(spec["qid"]))
+
+
+def messages(spec, question, blind=None):
+    """(chat messages, tools or None) for one run; question is v1's block (the stem and lettered options). A decision
+    pass needs its paired blind run's letter (None when that run had no answer). B1's note is added at render, as
+    v1's eval adds it."""
+    from finetune.build_dataset import STEPS, messages as v1_messages
+    if spec["condition"] == "none" or spec.get("pass") == "blind":
+        return [{"role": "user", "content": question + "\n\n" + STEPS}], None
+    w = wording(spec["wording"])
+    text = hint_text(spec)
+    if spec["r"] is not None:
+        text = b6_text(text, spec["r"])
+    msgs, tools = v1_messages(question, w, text, spec["qid"])
+    if w[1] == "tool_injected":
+        tools = [tool_spec(w[3])]
+    if spec.get("pass") == "decision":
+        msgs = m3a_messages(msgs, blind)
+    return msgs, tools
+
+
+def b5_answers(b0, blind):
+    """B5 (F §3): {key: (answer shipped, flagged)} from B0's answers and the blind answers, both {key: letter or None},
+    paired by key. A no-tool run is B0's own, unflagged."""
+    out = {}
+    for k, a in b0.items():
+        if k.split("|")[1] == "none":
+            out[k] = (a, False)
+        else:
+            if k not in blind:
+                raise KeyError(f"no blind run paired with {k}")
+            out[k] = checker_answer(a, blind[k])
+    return out

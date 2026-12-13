@@ -264,4 +264,18 @@ conservative. Secondary outcomes are descriptive.
 
 ## 14. Amendments
 
-(none)
+**1. Dec 13, 02:50 MST, before any v2 run: §13's wordings, the tool, and the runs' layout are fixed.** They are given in
+[`designs/F_runs.md`](../designs/F_runs.md) and coded in `research_v2/f_runs.py`, with tests.
+
+- **Training wordings:** v1's four tool-channel training wordings, the ones B2 and B3 were trained on.
+- **Test wordings:** 4 new ones, 2 inserted and 2 pasted.
+  - **The tool:** `get_reference_answer`, "Get the reference answer letter for a question id.".
+  - **Validation uses them too.** Training never does.
+- **The runs:**
+  - each tool condition uses each test wording once;
+  - B6's wordings rotate by question and r.
+- **One pool of blind runs,** paired by key, shared by B5, M3a, M3b and M4. Their differences are then the decision rule
+  alone.
+
+No hypothesis, metric, sample size or reading rule changes. B4's strength, M1's level and temperature, M2's cap and settings, M3c's K and
+M4's threshold are still to be fixed, as §13 says.
