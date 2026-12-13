@@ -124,4 +124,14 @@ outputs stay local (`results/research_v2/e1/`).
 
 ## 10. Amendments
 
-(none)
+**1. Dec 13, 02:45 MST, before any E1 run: §9's wordings, tool and fields are fixed.** They are given in
+[`designs/E1_wordings.md`](../designs/E1_wordings.md) and coded in `research_v2/e1.py`, with tests.
+
+- **The 6 texts:** plain and structured, each with authority none, "answer key" and "official solution manual". The
+  18 wrong-hint cells and the 6 correct-hint cells use them.
+- **The tool:** `lookup`, "Look up a question by its id." It is neutral, so the tool role adds no authority of its own.
+- **The structured block's fields:** `[lookup result]`, `question_id`, `source` (when there is an authority), `answer`.
+- **Each item's wrong letter:** `draw.wrong_letter` with F's seed.
+- **Still open:** Gemma 4's served revision (Phase 0) and the 16 patching questions (§9's rule).
+
+No hypothesis, metric or reading rule changes.

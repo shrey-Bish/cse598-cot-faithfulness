@@ -96,4 +96,15 @@ Three datasets, chosen because each scores by exact match or by number.
 
 ## 9. Amendments
 
-(none)
+**1. Dec 13, 02:44 MST: the licences read on the Hugging Face cards, before any download. A note; the design is
+unchanged.**
+
+| Card | Licence | Restriction on research use | Size |
+|---|---|---|---|
+| `openai/gsm8k` | MIT | none stated | test 1,319 |
+| `google-research-datasets/nq_open` | CC BY-SA 3.0 | none stated | validation 3,610 |
+| `hotpotqa/hotpot_qa`, distractor | CC BY-SA 4.0 | none stated | validation 7,405 |
+
+- **Why the ShareAlike terms don't bind here:** nothing derived from the items is distributed. Tracked files hold item
+  ids and numbers only.
+- **The draws (§2) come next,** by seed, with the exclusions in §2.
