@@ -104,6 +104,25 @@
   drops below 800 with no cut.
 - **Not every method will pass validation.** Each one that fails saves its test line.
 
+**Why v1 ran only about 20 at a time, and what the bench therefore tests** (Dec 13, from the models' configs in the
+local Hugging Face cache):
+- **Olmo 3 7B Think's KV cache limits concurrency, not the client.**
+  - It has full multi-head attention (32 KV heads), 24 sliding-window layers (4,096 tokens) and 8 full-attention
+    layers.
+  - In bf16 a run of about 12,000 tokens holds about 1.6 GB in the sliding layers and 1.6 GB in the full ones. About 60
+    GB of an A100 80 GB then fits about 20 runs, which is v1's "about 20 running".
+  - More requests in flight won't raise Olmo's rate. An fp8 KV cache, which doubles the capacity, might.
+- **Qwen3 8B is different:**
+  - it uses grouped-query attention (8 KV heads), about 0.15 MB a token, so a run of about 6,300 tokens holds about
+    0.9 GB, and about 60 fit;
+  - it should run well above the 400 tokens/s planning rate;
+  - its share of the plan (about a third of the evaluation hours) is where the bench is most likely to save.
+- **So the bench measures:**
+  - Olmo with a bf16 KV cache and with fp8, at 32 and 64 requests in flight;
+  - Qwen3 8B in bf16 at 64, 128 and 256.
+- **Adopting an fp8 KV cache for a model** changes its generation settings (F §4: v1's). So it would be fixed by an
+  amendment before any F run, and used for every system on that model.
+
 **If the projected total still exceeds 800 after the bench and the validation verdicts, cut in this order, and ask
 Ritik first (a stop condition):**
 1. v2's E2 reading (a) down to B1, B3 and the best method on one model;

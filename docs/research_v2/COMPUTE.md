@@ -18,6 +18,12 @@
 - **GPU-hours per job** come from `sacct -j <id> -X -P -o JobID,Account,ElapsedRaw,AllocTRES`: elapsed seconds × GPUs ÷
   3,600.
 - **Before submitting:** a job that would push a line past its cap is not submitted. Ritik is asked instead.
+- **The gate:** `cot-disclosure/research_v2/sol/gate.py` runs before every sbatch and checks:
+  - the account against `research_v2/sol/accounts.conf`; `grp_hdavulcu` is refused always;
+  - at most 4 live GPU jobs;
+  - the account's wall time, GPU and running-minute limits;
+  - the 800 and 150 caps, counting `research_v2/sol/ledger.tsv`'s finished jobs plus every live job's request.
+- **The job scripts name no account.** Each checks its own account against `accounts.conf` before running.
 
 ## Accounts
 

@@ -37,6 +37,12 @@
   - `probe.py`: M4's L2 probe, folds grouped by question, AUROC, the gate's cutoff (numpy);
   - `methods.py` also has B6's reliability line, M2's reward from v1's keyword flags, and M1's training records
     (the 50/50 mix, each kind's stance);
+  - the Sol kit (`research_v2/sol/`):
+    - `gate.py`, run before every sbatch: it refuses an unlisted account, `grp_hdavulcu`, a fifth GPU job,
+      an account's own limits, and the 800 and 150 caps against `ledger.tsv`;
+    - `accounts.conf`, empty until Ritik notes a permission;
+    - `bench.sbatch` and `research_v2/bench.py`: the smoke check and the throughput bench; the dry run
+      renders all 120 prompts for both models on the Mac.
   - tests: `tests/test_research_v2_*.py`.
   - The designs are in [`designs/`](designs/). Their "tests still to write" lists are what's left of Phase 1b.
 - **Phase 0, not started (blocked on Sol):**
@@ -51,19 +57,35 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 
 ## Next
 
-1. **Phase 1b, which needs no Sol:**
-   - the Sol job kit for v2: sbatch scripts with time limits and checkpoints, and an accounts gate that refuses
-     any account Ritik hasn't noted;
-   - what's left in each design file's "still to write": the builders and the tokenizer-dependent tests, which
-     come with Phase 0 and Phase 2.
-2. **When Sol is reachable and questions 2–3 are answered:**
-   - list the associations and QoS limits into [`COMPUTE.md`](COMPUTE.md);
-   - set up `/scratch/ragarw68/cse598-v2`: the code, an environment (v1's kit plus trl, vllm and peft, pinned and
-     recorded), `HF_HOME` in scratch;
-   - the weights: Olmo 3 7B Think `d97e442`, Qwen3 8B; then Qwen3 30B and Gemma 4 26B-A4B;
-   - a 1-GPU smoke job per model;
-   - **then the throughput bench at 64, 128 and 256 requests in flight.** Its rate replaces PLAN's planning rate of 400
-     tokens/s, which puts the all-pass total at about 951 GPU-hours, over the 800 budget (PLAN §4).
+1. **Phase 1b, which needs no Sol:** what's left in each design file's "still to write": the builders
+   (Phase 2) and the tokenizer-dependent tests.
+2. **When Sol is reachable and questions 2–3 are answered.** Every step is read-only until step (c); nothing is
+   submitted before (d).
+   - **(a) Check the connection:** `ssh -O check login.sol.rc.asu.edu` (or the `sol` alias, if Ritik adds it). If it's
+     down or asks for anything, stop and ask.
+   - **(b) Read the account limits:**
+     - `sacctmgr -P show assoc user=ragarw68 format=account,partition,qos`, and `sacctmgr -P show qos <qos>` for each
+       QoS;
+     - put them in COMPUTE.md;
+     - add a row to `cot-disclosure/research_v2/sol/accounts.conf` only for an account whose permission Ritik has
+       noted;
+     - `grp_hdavulcu` stays refused by `gate.py` and by the job itself.
+   - **(c) Set up the code folder:** `mkdir -p /scratch/ragarw68/cse598-v2/{slurm,out}`, then copy the tracked files
+     there (`git ls-files | rsync --files-from=- ./ <sol>:/scratch/ragarw68/cse598-v2/`, as v1's RUNBOOK §9). v1's
+     folders aren't touched.
+   - **(c, continued) Check v1's kit, read-only:**
+     - `/scratch/ragarw68/envs/olmo-vllm` (vllm 0.31.0) and `/scratch/ragarw68/envs/olmo` (torch 2.14.1,
+       transformers 5.18.0, peft 0.21.2);
+     - the HF cache `/scratch/ragarw68/hf` holds Olmo `d97e442` and Qwen3 8B `b968826` (the Mac's snapshot; if Sol's
+       differs, F §4 is amended before any run);
+     - trl isn't in v1's kit; it goes into a new v2 environment (`/scratch/ragarw68/cse598-v2/envs/train`), cloned
+       from `olmo`, with the version recorded, before M2 and the DPO step.
+   - **(d) Smoke:** `gate.py` first, then
+     `sbatch -A <acc> -p <part> -q <qos> -t 0:30:00 cot-disclosure/research_v2/sol/bench.sbatch olmo --smoke`, and the
+     same for `qwen3-8b`. Each job goes in COMPUTE.md's ledger and `research_v2/sol/ledger.tsv`.
+   - **(e) The bench:** `bench.sbatch olmo` (limit 3:00) and `qwen3-8b` (2:00). Their tokens/s replace PLAN §4's
+     planning rate, and a projected total over 800 is a stop condition.
+   - **(f) Later:** Qwen3 30B (Voyager) and Gemma 4 26B-A4B (Sol, gated: Ritik's Hugging Face login).
 3. **Phase 2:**
    - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8);
    - B3's Qwen3 8B training data;

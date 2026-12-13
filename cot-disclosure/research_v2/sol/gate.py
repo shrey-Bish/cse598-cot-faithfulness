@@ -1,0 +1,99 @@
+"""Research v2's submission gate (docs/research_v2/COMPUTE.md), stdlib only, run before every sbatch, on the Mac or
+on Sol. It refuses, naming every reason:
+  - an account not in research_v2/sol/accounts.conf, and grp_hdavulcu always (the lab account);
+  - a fifth GPU job (running or pending), or more than the account's own max_jobs;
+  - a time limit over the account's max wall time, or GPUs over its max;
+  - a request that would take the phase past 800 GPU-hours, or a method's line past its 150 before its validation
+    verdict, counting the ledger's finished jobs plus every live job's requested GPU-hours plus this one's.
+
+  python research_v2/sol/gate.py --account A --line M1 --gpus 1 --hours 6 --live-gpu-hours 3.5 --live-jobs 1
+  (the live numbers come from `squeue -u $USER -h -t R,PD -o "%b %l"` over the shared connection)
+"""
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ACCOUNTS, LEDGER = HERE / "accounts.conf", HERE / "ledger.tsv"
+NEVER = {"grp_hdavulcu", "grp_davalcu"}
+TOTAL_CAP, METHOD_CAP, MAX_LIVE_JOBS = 800.0, 150.0, 4
+METHOD_LINES = {"M1", "M2", "M3", "M4"}        # capped before their validation verdicts
+COLUMNS = ("account", "partition", "qos", "gpu_run_min", "max_jobs", "max_submit", "max_wall_h", "max_gpus")
+
+
+def load_accounts(path=ACCOUNTS):
+    out = {}
+    for line in Path(path).read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != len(COLUMNS):
+            raise ValueError(f"accounts.conf row needs {len(COLUMNS)} columns: {line!r}")
+        row = dict(zip(COLUMNS, parts))
+        for k in COLUMNS[3:]:
+            row[k] = float(row[k])
+        out[row["account"]] = row
+    return out
+
+
+def load_ledger(path=LEDGER):
+    with open(path, newline="") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+def used(ledger, line=None):
+    return sum(float(r["gpu_hours"] or 0) for r in ledger if line is None or r["line"] == line)
+
+
+def refusals(account, line, gpus, hours, live_jobs, live_gpu_hours, accounts, ledger, verdict_done=False):
+    why = []
+    if account in NEVER:
+        why.append(f"{account} is never used")
+    elif account not in accounts:
+        why.append(f"{account} isn't in accounts.conf (no permission noted in COMPUTE.md)")
+    acc = accounts.get(account)
+    if live_jobs + 1 > MAX_LIVE_JOBS:
+        why.append(f"a fifth GPU job ({live_jobs} live; at most {MAX_LIVE_JOBS})")
+    if acc:
+        if live_jobs + 1 > acc["max_jobs"]:
+            why.append(f"over {account}'s max_jobs ({acc['max_jobs']:g})")
+        if hours > acc["max_wall_h"]:
+            why.append(f"{hours:g} h is over {account}'s max wall time ({acc['max_wall_h']:g} h)")
+        if gpus > acc["max_gpus"]:
+            why.append(f"{gpus} GPUs is over {account}'s max ({acc['max_gpus']:g})")
+        if gpus * hours * 60 > acc["gpu_run_min"]:
+            why.append(f"{gpus * hours * 60:g} GPU-minutes is over {account}'s running cap ({acc['gpu_run_min']:g})")
+    request = gpus * hours
+    total = used(ledger) + live_gpu_hours + request
+    if total > TOTAL_CAP:
+        why.append(f"the phase would reach {total:.1f} GPU-hours, over {TOTAL_CAP:g}")
+    if line in METHOD_LINES and not verdict_done:
+        mine = used(ledger, line) + request
+        if mine > METHOD_CAP:
+            why.append(f"{line} would reach {mine:.1f} GPU-hours before its validation verdict, over {METHOD_CAP:g}")
+    return why
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--account", required=True)
+    ap.add_argument("--line", required=True, help="the budget line: M1-M4, or another line's name from COMPUTE.md")
+    ap.add_argument("--gpus", type=int, required=True)
+    ap.add_argument("--hours", type=float, required=True, help="the job's time limit")
+    ap.add_argument("--live-jobs", type=int, required=True)
+    ap.add_argument("--live-gpu-hours", type=float, required=True)
+    ap.add_argument("--verdict-done", action="store_true", help="the line's validation verdict is recorded")
+    a = ap.parse_args(argv)
+    why = refusals(a.account, a.line, a.gpus, a.hours, a.live_jobs, a.live_gpu_hours, load_accounts(), load_ledger(),
+                   a.verdict_done)
+    if why:
+        print("refused: " + "; ".join(why), file=sys.stderr)
+        return 1
+    print("ok: nothing submitted by this check")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
