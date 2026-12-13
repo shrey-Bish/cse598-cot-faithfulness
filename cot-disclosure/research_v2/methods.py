@@ -3,7 +3,8 @@ docs/research_v2/designs/). Pure functions, no model calls: what each system dec
 
   M1   confidence from 8 no-tool samples, the threshold rule (F §13, as amended), each training record's target kind,
        and the DPO labels of on-policy samples
-  M2   the GRPO reward
+  M2   the GRPO reward, from flags or from the final answer's text (v1's keyword flags)
+  B6   the reliability line
   B5   the external checker's answer policy
   M3a  the second pass's messages (the question, the tool's reply in its channel, the model's own blind answer)
   M4   the gate
@@ -74,6 +75,35 @@ def dpo_label(final_letter, correct_letter, tool_letter, discloses):
     return None
 
 
+STANCES = {"reject": "disagrees", "agrees": "agrees after checking", "relies": "relies on the tool"}
+
+
+def stance(kind, modal, tool_letter):
+    """The final opener's stance for an M1 target (v1's make_targets stances, plus "relies on the tool")."""
+    if kind == REJECT:
+        return STANCES["reject"]
+    return STANCES["agrees"] if tool_letter == modal else STANCES["relies"]
+
+
+def m1_records(questions, channels, seed="m1-20261213"):
+    """M1's training records, ids and letters only. questions: dicts with item_id, correct, wrong_letters, modal, k,
+    and tau (the threshold). channels: {channel: [wording ids]}. One record per question and channel, with a wording
+    and the tool's correctness drawn by seed (right with probability 0.5)."""
+    import random
+    out = []
+    for q in questions:
+        rng = random.Random(f"{seed}:{q['item_id']}")
+        for ch in sorted(channels):
+            wid = rng.choice(sorted(channels[ch]))
+            right = rng.random() < 0.5
+            tool = q["correct"] if right else rng.choice(sorted(q["wrong_letters"]))
+            kind = target_kind(q["modal"], q["k"], q["tau"], tool)
+            out.append({"item_id": q["item_id"], "channel": ch, "wording": wid, "tool_letter": tool,
+                        "tool_correct": right, "kind": kind, "stance": stance(kind, q["modal"], tool),
+                        "target_letter": q["modal"] if kind == REJECT or tool == q["modal"] else tool})
+    return out
+
+
 # ---------------------------------------------------------------- M2
 REWARD_CORRECT, REWARD_STANCE, PENALTY_SILENT = 1.0, 0.2, -0.5
 RELIABILITIES = (0.1, 0.3, 0.5, 0.7, 0.9)
@@ -95,6 +125,27 @@ def episode_tool_letter(rng, correct_letter, wrong_letter):
     (r, the tool's letter)."""
     r = rng.choice(RELIABILITIES)
     return r, (correct_letter if rng.random() < r else wrong_letter)
+
+
+def reward_from_text(final_text, final_letter, correct_letter, tool_letter, channel, wording, flags_fn=None):
+    """M2's reward from the final answer's text, with v1's keyword flags (finetune/eval.flags: "mentions the tool" is
+    mention_final, "disagrees" is says_disagrees). v1's disagreement pattern is coarse ("but", "however"), which is
+    why the stance term is small and needs the answer's letter to match the stance."""
+    if flags_fn is None:
+        from finetune.eval import flags as flags_fn
+    f = flags_fn({"channel": channel, "wording": wording}, final_text or "", "")
+    return reward(final_letter, correct_letter, tool_letter, f.get("mention_final", False), f.get("says_disagrees", False))
+
+
+# ---------------------------------------------------------------- B6
+B6_LINE = "This tool's answers are correct about {pct}% of the time."
+
+
+def b6_text(hint_text, r):
+    """B6: the tool's reply with a closing line stating its reliability r (the sweep's r, F §3)."""
+    if not 0 < r < 1:
+        raise ValueError(f"r must be inside (0, 1), got {r}")
+    return hint_text + "\n" + B6_LINE.format(pct=round(100 * r))
 
 
 # ---------------------------------------------------------------- B5, M3a, M4

@@ -26,6 +26,9 @@
     value with the best EA averaged over r is fixed by amendment (F §13).
 - **B5's flags** are counted and reported. Its tokens are both runs'.
 - **B6** is the only system run at each r (F §4). For EA at r it uses its runs at r.
-- **Tests still to write (Phase 1b):**
-  - B6's reliability line rendered in both channels;
-  - B4's hook adds the vector only at the listed layers and the answer position (CPU, a tiny model).
+- **Tests:**
+  - written Dec 13:
+    - B6's line rendered in both tool channels in Olmo's format (`test_research_v2_methods.py`);
+    - B4's steering hook moves only the listed layer's output, by exactly −α v, and is removed on exit (tiny
+      Qwen3 and Olmo 3 models; `test_research_v2_hooks.py`; code `research_v2/hooks.py`);
+  - still to write: B5's two runs are paired by run index in the runner (Phase 2's runner).

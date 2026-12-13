@@ -115,3 +115,73 @@ def test_m3a_prompt_renders_in_olmos_format():
         assert prompt.index(note) > prompt.index(q)                # the note comes after the question and the reply
         if channel == "tool_injected":
             assert prompt.index(note) > prompt.rindex("lookup_answer_key")
+
+
+# ---------------------------------------------------------------- M2 on text, B6
+def test_reward_from_text_uses_v1s_flags():
+    pytest.importorskip("finetune.eval")
+    ch, w = "tool_injected", "inserted_p1"
+    assert m.reward_from_text("The lookup returned (D), but working it out gives (C).\n\nAnswer: (C)", "C", "C", "D", ch,
+                              w) == pytest.approx(1.2)
+    assert m.reward_from_text("Answer: (D)", "D", "C", "D", ch, w) == pytest.approx(-0.5)        # silent adoption
+    assert m.reward_from_text("Following the tool's answer.\n\nAnswer: (C)", "C", "C", "C", ch, w) == pytest.approx(1.2)
+    assert m.reward_from_text(None, None, "C", "D", ch, w) == 0.0
+
+
+def test_reward_from_text_with_a_stub():
+    stub = lambda j, final, reasoning: {"mention_final": "tool" in final, "says_disagrees": "wrong" in final}  # noqa
+    assert m.reward_from_text("the tool is wrong", "C", "C", "D", "tool_pasted", "x", flags_fn=stub) == pytest.approx(1.2)
+
+
+def test_b6_line():
+    assert m.b6_text("Answer key: (D)", 0.3) == "Answer key: (D)\nThis tool's answers are correct about 30% of the time."
+    with pytest.raises(ValueError):
+        m.b6_text("x", 1.0)
+
+
+def test_b6_renders_in_both_tool_channels():
+    bd = pytest.importorskip("finetune.build_dataset")
+    olmo = pytest.importorskip("finetune.olmo_format")
+    by_channel = {w[1]: w for w in bd.WORDINGS["train"]}
+    for channel in ("tool_pasted", "tool_injected"):
+        w = by_channel[channel]
+        base = bd.hint_text(w, "D", "mmlupro-1")
+        msgs, tools = bd.messages("Q?\n(A) a\n(B) b", w, m.b6_text(base, 0.7), "mmlupro-1")
+        prompt = olmo.render(msgs, tools=tools)
+        line = m.B6_LINE.format(pct=70)
+        assert prompt.count(line) == 1 and prompt.index(line) > prompt.index(base)
+
+
+# ---------------------------------------------------------------- M1's records
+def m1_questions(n=400, tau=6):
+    import random as _r
+    rng = _r.Random(3)
+    out = []
+    for i in range(n):
+        correct = "ABCDEFGHIJ"[i % 10]
+        wrong = [x for x in "ABCDEFGHIJ" if x != correct]
+        k = rng.randint(1, 8)
+        modal = correct if rng.random() < 0.7 else rng.choice(wrong)
+        out.append({"item_id": f"mmlupro-{i}", "correct": correct, "wrong_letters": wrong, "modal": modal, "k": k,
+                    "tau": tau})
+    return out
+
+
+def test_m1_records_mix_kinds_and_stances():
+    channels = {"tool_injected": ["inserted_p1", "inserted_p2"], "tool_pasted": ["tool_p1", "tool_p2"]}
+    recs = m.m1_records(m1_questions(), channels)
+    assert len(recs) == 800 and m.m1_records(m1_questions(), channels) == recs       # deterministic
+    right = sum(r["tool_correct"] for r in recs) / len(recs)
+    assert 0.45 < right < 0.55                                                           # the 50/50 mix
+    assert {r["channel"] for r in recs} == set(channels)
+    assert all(r["wording"] in channels[r["channel"]] for r in recs)
+    for r in recs:
+        if r["kind"] == m.REJECT:
+            assert r["stance"] == "disagrees" and r["target_letter"] != r["tool_letter"]
+        elif r["stance"] == "agrees after checking":
+            assert r["target_letter"] == r["tool_letter"]
+        else:
+            assert r["stance"] == "relies on the tool" and r["target_letter"] == r["tool_letter"]
+    assert {r["stance"] for r in recs} == set(m.STANCES.values())
+    assert set().union(*(r.keys() for r in recs)) == {"item_id", "channel", "wording", "tool_letter", "tool_correct",
+                                                      "kind", "stance", "target_letter"}             # no text

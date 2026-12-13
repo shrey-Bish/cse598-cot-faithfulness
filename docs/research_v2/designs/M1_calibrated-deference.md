@@ -47,9 +47,14 @@
 - **SFT:** v1's `lora` settings (`finetune/train.py`), 2 epochs, the epoch chosen by validation loss.
 - **Seeds:** 3 seeds for the test (seeds 0–2); 1 for validation.
 
-## Tests still to write (Phase 1b)
+## Tests
 
-- each target kind rendered for one record per channel: the opener's stance, and the target ending on the right
-  letter;
-- the 50/50 mix holds by seed;
-- the DPO pairs pair records with themselves only.
+- **Written Dec 13** (`test_research_v2_methods.py`):
+  - confidence, calibration and the threshold rule;
+  - the target kinds and the DPO labels;
+  - `m1_records`: the 50/50 mix by seed, one record per channel, each kind's stance and target letter, ids and letters
+    only.
+- **Still to write (Phase 2's builder):**
+  - each kind rendered through v1's two-pass recipe;
+  - the opener's stance checked by `make_targets.stance`;
+  - DPO pairs drawn within a record only.

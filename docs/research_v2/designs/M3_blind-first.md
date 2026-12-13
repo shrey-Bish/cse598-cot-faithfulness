@@ -34,7 +34,15 @@
 - **K:** a grid on validation, {256, 1,024, 4,096}. It is fixed by amendment (F §13).
 - **Engine:** HF with a custom attention mask (planned at twice vLLM's cost).
 
-## Tests still to write (Phase 1b)
+## Tests
 
-- M3b's targets' stance by case;
-- M3c's mask covers exactly the reply span for exactly K steps (CPU, a tiny model).
+- **Written Dec 13:**
+  - M3a's messages in both channels and rendered in Olmo's format (`test_research_v2_methods.py`);
+  - M3c's masked generation (`research_v2/hooks.masked_generate`; `test_research_v2_hooks.py`, tiny Qwen3 and Olmo 3
+    models):
+    - k = 0 equals plain greedy generation;
+    - the masked prefill equals a one-pass key mask;
+    - with k at least the tokens generated, changing the span's tokens changes nothing;
+    - with k = 2, the first 2 tokens never change;
+    - unmasked, the span does change the output.
+- **Still to write:** M3b's target stances by case (Phase 2's builder, as M1's).

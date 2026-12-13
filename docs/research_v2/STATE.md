@@ -33,6 +33,10 @@
   - `methods.py`, the decision logic of M1, M2, B5, M3a and M4;
   - `draw.py`, the items: F's 80 validation and 160 test questions and E1's 120, drawn once, disjoint from 1,177 v1 ids
     (`research_v2/items/items_v2.json`, ids and letters only);
+  - `hooks.py`: B4's steering, M4's features and M3c's masked generation, tested on tiny Qwen3 and Olmo 3 models;
+  - `probe.py`: M4's L2 probe, folds grouped by question, AUROC, the gate's cutoff (numpy);
+  - `methods.py` also has B6's reliability line, M2's reward from v1's keyword flags, and M1's training records
+    (the 50/50 mix, each kind's stance);
   - tests: `tests/test_research_v2_*.py`.
   - The designs are in [`designs/`](designs/). Their "tests still to write" lists are what's left of Phase 1b.
 - **Phase 0, not started (blocked on Sol):**
@@ -47,12 +51,11 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 
 ## Next
 
-1. **Phase 1b, which needs no Sol:** the tests listed in each design file:
-   - B6's reliability line;
-   - B4's and M3c's hooks on a tiny model;
-   - M1's rendered targets;
-   - the M2 reward on v1's flags;
-   - M4's feature positions.
+1. **Phase 1b, which needs no Sol:**
+   - the Sol job kit for v2: sbatch scripts with time limits and checkpoints, and an accounts gate that refuses
+     any account Ritik hasn't noted;
+   - what's left in each design file's "still to write": the builders and the tokenizer-dependent tests, which
+     come with Phase 0 and Phase 2.
 2. **When Sol is reachable and questions 2–3 are answered:**
    - list the associations and QoS limits into [`COMPUTE.md`](COMPUTE.md);
    - set up `/scratch/ragarw68/cse598-v2`: the code, an environment (v1's kit plus trl, vllm and peft, pinned and

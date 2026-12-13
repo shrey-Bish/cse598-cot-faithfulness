@@ -33,7 +33,11 @@
   - or after 3 validation checks with no gain in EA averaged over r.
 - **The order:** Olmo first. Qwen3 8B only if Olmo's validation verdict passes and the budget allows.
 
-## Tests still to write (Phase 1b)
+## Tests
 
-- the reward from real flags on synthetic final answers (v1's `eval.flags`);
-- one GRPO step on a tiny model with the reward wired (CPU, skipped without trl).
+- **Written Dec 13** (`test_research_v2_methods.py`):
+  - the reward on flags;
+  - the reward on final-answer text through v1's real `eval.flags`;
+  - per-episode tool letters matching their r, the mix averaging 0.5.
+- **Still to write:** one GRPO step on a tiny model with the reward wired (CPU; skipped without trl, which Phase 0 pins
+  on Sol).

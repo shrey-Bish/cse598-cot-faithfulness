@@ -19,6 +19,16 @@
   validation runs.
 - **Reported (H4):** AUROC per target, on held-out folds.
 
+**A limit known before any data:** an L2 probe finds a signal spread over many features, or carried by a few
+high-variance directions. It can miss a signal confined to one sparse feature among thousands. On synthetic
+data (`tests/test_research_v2_probe.py`), held-out AUROC is:
+- above 0.95 with fewer features than runs;
+- above 0.9 for low-rank activations;
+- about 0.77 for one informative feature among 300, with 240 runs.
+
+H4's AUROC is reported as measured. The code is `research_v2/probe.py` (numpy; λ from {0.01 … 1,000} by grouped
+inner folds).
+
 ## The gate
 
 - `m4_answer(original, decision, score, cutoff)`: the probe fires at score ≥ cutoff. M3a's decision for that run then
@@ -27,7 +37,13 @@
 - **The test:** the probe and cutoff are frozen from validation. Each test run gets its probe score from its own forward
   pass, and fired runs get their own M3a decision.
 
-## Tests still to write (Phase 1b)
+## Tests
 
-- the features are taken at the right position and layers (CPU, a tiny model);
-- cross-validation folds never split a question.
+- **Written Dec 13:**
+  - the features are the listed layers' outputs at the position (`test_research_v2_hooks.py`);
+  - grouped folds never split a question;
+  - AUROC;
+  - the fit finds signal and not noise;
+  - the cutoff fires only where it helps (`test_research_v2_probe.py`).
+- **Still to write:** the answer position found in Olmo's and Qwen3 8B's rendered prompts (v1's Step 10 position rule;
+  needs the tokenizers, Phase 0).
