@@ -45,5 +45,7 @@ inner folds).
   - AUROC;
   - the fit finds signal and not noise;
   - the cutoff fires only where it helps (`test_research_v2_probe.py`).
-- **Still to write:** the answer position found in Olmo's and Qwen3 8B's rendered prompts (v1's Step 10 position rule;
-  needs the tokenizers, Phase 0).
+- **Written Dec 13, the answer position** (`research_v2/f_runs.answer_text`, `answer_ids`;
+  `test_research_v2_f_runs.py`): the forward pass's text is the rendered prompt, the run's reasoning and v1's close
+  (`</think>`, then `Answer: (`), and the position is its last token, the `(`. It is checked on Olmo's and Qwen3 8B's
+  real tokenizers at the pinned revisions; the test is skipped where they aren't cached.

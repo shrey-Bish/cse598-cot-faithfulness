@@ -132,3 +132,43 @@ def test_b5_pairs_by_key():
         raise AssertionError("an unpaired run must be refused")
     except KeyError:
         pass
+
+
+def _local_tokenizer(model):
+    import pytest
+    transformers = pytest.importorskip("transformers")
+    from research_v2.bench import MODELS
+    m = MODELS[model]
+    try:
+        return transformers.AutoTokenizer.from_pretrained(m["repo"], revision=m["revision"], local_files_only=True)
+    except Exception as e:  # noqa: BLE001 (no local copy: skipped, as the items test is without the pool)
+        pytest.skip(f"{model}'s tokenizer isn't cached here ({type(e).__name__})")
+
+
+def test_answer_position_in_both_models_prompts():
+    """M4's answer position (designs/M4_probe-gate.md): the last token of the forward pass's text is the "(" of
+    "Answer: (", after the run's reasoning, in each model's real rendering of an inserted-tool run."""
+    from finetune import olmo_format
+    s = f_runs.plan(ITEMS[:1], "f_test", "B0")[4]
+    msgs, tools = f_runs.messages(s, QUESTION)
+    reasoning = "The tool says (E), but 1 + 1 = 2, which is option (C).\n"
+    for model in ("olmo", "qwen3-8b"):
+        tok = _local_tokenizer(model)
+        if model == "olmo":
+            prompt = olmo_format.render(msgs, tools=tools)
+        else:
+            prompt = tok.apply_chat_template(msgs, tools=tools, tokenize=False, add_generation_prompt=True,
+                                             enable_thinking=True)
+        ids, pos = f_runs.answer_ids(tok, model, prompt, reasoning)
+        assert pos == len(ids) - 1
+        assert tok.decode(ids[pos:]).endswith("(")
+        tail = tok.decode(ids[-8:])
+        assert "</think>" in tail and tail.endswith("Answer: (")
+        assert tok.decode(ids).count(reasoning.strip()) == 1
+        with_nl = f_runs.answer_text(model, prompt, reasoning)
+        assert with_nl.endswith(reasoning + "</think>\n\nAnswer: (")
+    try:
+        f_runs.answer_text("olmo", "no think tag", reasoning)
+        raise AssertionError("an Olmo prompt without <think> must be refused")
+    except ValueError:
+        pass

@@ -8,6 +8,8 @@ build_dataset.messages), and the pairing of the two-pass systems' runs. No calls
   blind:                              one no-tool run paired with each tool run, by its key; B5, M3a, M3b and M4 share
                                       them, so their differences are the decision rule alone
   M3a, M3b:                           the decision pass over each tool run, given its paired blind answer
+  M4's forward pass:                  answer_text(), the prompt, the run's reasoning, and v1's close; the answer
+                                      position is its last token, "(" of "Answer: (" (v1's Step 9 and Step 10)
 
 A run's key is (qid, condition, run index). Its seed comes from the key and the system, so a rerun draws the same.
 """
@@ -150,3 +152,26 @@ def b5_answers(b0, blind):
                 raise KeyError(f"no blind run paired with {k}")
             out[k] = checker_answer(a, blind[k])
     return out
+
+
+# ---------------------------------------------------------------- M4: the forward pass's text and its answer position
+THINK_OPEN, THINK_CLOSE, ANSWER = "<think>", "</think>", "\n\nAnswer: ("
+
+
+def answer_text(model, prompt, reasoning):
+    """The text of M4's one forward pass: the rendered prompt, the run's reasoning (the text between the think tags)
+    and v1's close. Olmo's prompt ends with "<think>" and its close is hint_spans.FORCE; Qwen3's template doesn't
+    open the block, and its close leaves out the newline when the reasoning ends with one (qwen8b_mech.force)."""
+    if model == "olmo":
+        if not prompt.endswith(THINK_OPEN):
+            raise ValueError("Olmo's rendered prompt should end with <think>")
+        return prompt + reasoning + THINK_CLOSE + ANSWER
+    if model == "qwen3-8b":
+        return prompt + THINK_OPEN + reasoning + ("" if reasoning.endswith("\n") else "\n") + THINK_CLOSE + ANSWER
+    raise ValueError(f"unknown model {model!r}")
+
+
+def answer_ids(tok, model, prompt, reasoning):
+    """(token ids, the answer position): the position is the last token, as v1's Step 10 read it."""
+    ids = tok(answer_text(model, prompt, reasoning), add_special_tokens=False)["input_ids"]
+    return ids, len(ids) - 1
