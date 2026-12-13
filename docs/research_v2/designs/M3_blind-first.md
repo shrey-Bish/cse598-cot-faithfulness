@@ -45,4 +45,11 @@
     - with k at least the tokens generated, changing the span's tokens changes nothing;
     - with k = 2, the first 2 tokens never change;
     - unmasked, the span does change the output.
-- **Still to write:** M3b's target stances by case (Phase 2's builder, as M1's).
+- **Written Dec 13, M3b's targets by case** (`research_v2/m1_build.m3b_target`; `test_research_v2_m1_build.py`).
+  The target is always the key:
+  - both sources right: "agrees after checking";
+  - the blind answer right and the tool wrong: "disagrees";
+  - the tool right and the blind answer wrong or missing: "relies on the tool";
+  - neither source gives the key: dropped and counted, since no target would be grounded in either source.
+  Pass 2 is judged by M1's `judge2`.
+- **Still to write (Phase 2):** M3b's generation on the served model.

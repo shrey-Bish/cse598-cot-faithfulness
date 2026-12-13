@@ -54,7 +54,12 @@
   - the target kinds and the DPO labels;
   - `m1_records`: the 50/50 mix by seed, one record per channel, each kind's stance and target letter, ids and letters
     only.
-- **Still to write (Phase 2's builder):**
-  - each kind rendered through v1's two-pass recipe;
-  - the opener's stance checked by `make_targets.stance`;
-  - DPO pairs drawn within a record only.
+- **Written Dec 13, the builder's rules** (`research_v2/m1_build.py`; `test_research_v2_m1_build.py`):
+  - **the openers:** v1's tool openers for "disagrees" and "agrees after checking"; six new "relies on the tool"
+    openers (`RELY_OPENERS`), each naming the tool and reading as "neither" under v1's `make_targets.stance`;
+  - **pass 1's order:** the no-tool samples on the modal answer, rotated by the record's place among its question's
+    records;
+  - **pass 2's check by kind:** "disagrees" and "agrees after checking" through `make_targets.stance`. For
+    "relies on the tool", the final letter is the tool's and the text after the opener doesn't read as disagreeing;
+  - **DPO pairs** within a record only, with counts of records with no chosen, no rejected or neither.
+- **Still to write (Phase 2):** the two passes' generation, on the served model (v1's `make_bct` with these rules).
