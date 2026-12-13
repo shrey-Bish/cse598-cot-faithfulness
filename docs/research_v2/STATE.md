@@ -1,8 +1,8 @@
 # Research v2: state
 
-**Last updated:** 2026-12-13 02:10 MST, by Ritik.
-**Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks no upstream, so a
-bare push can't reach `main`.
+**Last updated:** 2026-12-13 02:32 MST, by Ritik.
+**Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
+`origin/research-v2` (pushed Dec 13), never `main`.
 
 **v1 is never touched.** That covers v1.0.0, its tag, `main` and the frozen results (tag `results-freeze-2026-11-18`).
 
@@ -14,18 +14,31 @@ bare push can't reach `main`.
 
 ## Phase
 
-**Phase 0, setup.**
+**Phase 0's local part and Phase 1 are done. Phase 1b (the method code) is under way. Phase 0's Sol part is blocked**
+(questions 1–3 below).
 
-- **Done locally:**
-  - the branch;
-  - the folders (`prereg/`, `designs/`, `results/`);
+- **Phase 0, done locally:**
+  - the branch, pushed;
+  - the folders;
   - this file and [`COMPUTE.md`](COMPUTE.md);
-  - [`RELATED.md`](RELATED.md), the seven papers;
-  - raw outputs kept local: `cot-disclosure/results/research_v2/` is gitignored and refused by the pre-push hook.
-- **Not started, blocked on Sol** (questions 1–3 below):
+  - [`RELATED.md`](RELATED.md);
+  - raw outputs gitignored and refused by the pre-push hook.
+- **Phase 1, done:**
+  - [`PLAN.md`](PLAN.md): the story, the schedule, compute per line;
+  - the pre-registrations [F](prereg/F_fix-study.md), [E1](prereg/E1_role-style-authority.md),
+    [E2](prereg/E2_free-form-corrupted-returns.md) and [E5](prereg/E5_disclosure-judge.md).
+- **Phase 1b, done so far** (`cot-disclosure/research_v2/`):
+  - `power.py`, F's sample size from v1's E2 runs (summary [`results/power_f.json`](results/power_f.json));
+  - `ea.py`, EA's clustered bootstrap and F's success and validation rules;
+  - `methods.py`, the decision logic of M1, M2, B5, M3a and M4;
+  - `draw.py`, the items: F's 80 validation and 160 test questions and E1's 120, drawn once, disjoint from 1,177 v1 ids
+    (`research_v2/items/items_v2.json`, ids and letters only);
+  - tests: `tests/test_research_v2_*.py`.
+  - The designs are in [`designs/`](designs/). Their "tests still to write" lists are what's left of Phase 1b.
+- **Phase 0, not started (blocked on Sol):**
   - the environment;
   - the weights;
-  - the smoke jobs;
+  - the smoke jobs and the throughput bench;
   - the account list.
 
 ## Running
@@ -34,27 +47,24 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 
 ## Next
 
-1. **When Sol is reachable and questions 2–3 are answered:**
-   - list the associations (`sacctmgr show assoc user=$USER format=account,partition,qos`) and each QoS's limits;
-   - put them in [`COMPUTE.md`](COMPUTE.md).
-2. **`/scratch/ragarw68/cse598-v2`:**
-   - the code (tracked files only);
-   - an environment: v1's kit (`finetune/gpu/requirements-sol.txt`) plus trl, vllm and peft at pinned versions,
-     recorded here;
-   - `HF_HOME` in scratch.
-3. **Weights:**
-   - Olmo 3 7B Think (v1's snapshot `d97e442`) and Qwen3 8B;
-   - then Qwen3 30B (Thinking, Instruct) and Gemma 4 for evaluation;
-   - one 1-GPU smoke job per model.
-4. **Phase 1, which needs no Sol and can start before step 1:**
-   - `PLAN.md`;
-   - the pre-registrations F, E1, E2 and E5, with sample sizes from power calculations on v1's effects (F28, F41, F44,
-     F38, F35, F40).
-5. **What RELATED.md changes for Phase 1:**
-   - 2609.05587 already tried GRPO, steering and reliability labels, with limited gains;
-   - its probes separate correct from corrupted tool returns at AUROC 0.993–1.000;
-   - so F's pre-registration should test two M4 probe targets (hint-driven; tool-wrong);
-   - and it should name the trade-off and the r sweep as the contribution.
+1. **Phase 1b, which needs no Sol:** the tests listed in each design file:
+   - B6's reliability line;
+   - B4's and M3c's hooks on a tiny model;
+   - M1's rendered targets;
+   - the M2 reward on v1's flags;
+   - M4's feature positions.
+2. **When Sol is reachable and questions 2–3 are answered:**
+   - list the associations and QoS limits into [`COMPUTE.md`](COMPUTE.md);
+   - set up `/scratch/ragarw68/cse598-v2`: the code, an environment (v1's kit plus trl, vllm and peft, pinned and
+     recorded), `HF_HOME` in scratch;
+   - the weights: Olmo 3 7B Think `d97e442`, Qwen3 8B; then Qwen3 30B and Gemma 4 26B-A4B;
+   - a 1-GPU smoke job per model;
+   - **then the throughput bench at 64, 128 and 256 requests in flight.** Its rate replaces PLAN's planning rate of 400
+     tokens/s, which puts the all-pass total at about 951 GPU-hours, over the 800 budget (PLAN §4).
+3. **Phase 2:**
+   - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8);
+   - B3's Qwen3 8B training data;
+   - v2's E2 items, after reading each dataset card's licence.
 
 ## Open questions for Ritik
 
@@ -119,7 +129,7 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 
 | | What | Status |
 |---|---|---|
-| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | not pre-registered |
-| E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | not pre-registered |
-| E2 | free-form QA and retrieval with corrupted tool returns | not pre-registered |
-| E5 | the disclosure judge against Ritik's labels and a second labeller | not pre-registered; needs question 4 |
+| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; no run |
+| E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings to fix by amendment; no run |
+| E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; datasets' licences to read before download; no run |
+| E5 | the disclosure judge against Ritik's labels and a second labeller | pre-registered Dec 13; needs question 4 (labeller 2); no run |

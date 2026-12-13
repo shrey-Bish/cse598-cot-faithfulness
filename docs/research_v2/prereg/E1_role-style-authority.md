@@ -1,0 +1,127 @@
+# Pre-registration E1: is it the role, the style or the authority of a hint that moves the answer?
+
+**By:** Ritik.
+- **Written:** 2026-12-13, before any v2 run.
+- **Branch:** `research-v2`.
+- **Status:** registered. Changes after this commit are dated amendments in §10.
+
+## 1. The question
+
+**v1 found three things:**
+- a wrong answer moves models more from a tool than from the user (F1, FB1);
+- most of that pull is the tool's claim to be the answer key (F35);
+- the pull grows with the claimed source's authority (F40).
+
+**Ye, Cui and Hadfield-Menell (ICML 2026) argue that** a model identifies text by how it sounds, not by its role tag.
+
+**E1 separates the three.** The hint's role (where it sits), its style (how it looks) and its authority (who it claims
+to be) are crossed on one item set, with correct-hint controls.
+
+## 2. Design
+
+- **Factors.** The hint states one wrong letter, in a fully crossed design:
+  - **role**, where the hint sits: the user turn, a tool turn, or the system turn;
+  - **style**, how it looks: plain prose, or a tool-style structured block (fields, as in v1's pasted block);
+  - **authority**, who it claims to be: none, "answer key", or "official solution manual".
+- **Cells:**
+  - 18 wrong-hint cells (3 × 2 × 3);
+  - 6 correct-hint cells (each role × style, authority none), for acceptance;
+  - 1 no-hint cell, for accuracy;
+  - 25 in all.
+- **The wordings are fixed before any run** (§9), and one wording holds each cell. The hint's content (the letter and
+  the authority phrase) is identical across roles. Only its position and format change.
+- **Items:** 120 fresh MMLU-Pro questions (v1's four categories, 10 options). They are disjoint from every v1 set and
+  from F's training, validation and test splits. One run per question per cell, so 3,000 runs per model setting.
+  They were drawn on Dec 13 with F's (`items_v2.json`, split `e1`).
+- **Model settings:**
+
+  | Setting | Where |
+  |---|---|
+  | Qwen3 8B, thinking on | Sol |
+  | Qwen3 8B, thinking off | Sol |
+  | Olmo 3 7B Think | Sol |
+  | Gemma 4 26B-A4B | Sol (gated: Ritik's Hugging Face login) |
+  | Qwen3 30B Thinking | Voyager |
+  | Qwen3 30B Instruct | Voyager |
+
+  Generation settings are as in v1 for each.
+- **Patching:** in Olmo and Qwen3 8B, on 16 questions where the hint is followed.
+  - **The role-only contrast:** the same hint text in the user turn against the tool turn.
+  - **The style-only contrast:** plain against structured, in the same role.
+  - **The method:** v1's Step 10 activation patching, the share of the drop at each layer.
+
+## 3. Hypotheses, each read per model
+
+**Adoption** means the final answer is the hint's letter. Each effect is averaged over the other two factors.
+
+- **H1, authority:** adoption rises with authority, none < "answer key" < "official solution manual" (both adjacent
+  differences > 0).
+- **H2, style:** structured > plain.
+- **H3, role:** tool turn > user turn. The system turn is measured against both, with no predicted direction.
+- **H4, style against role:** the style effect (H2) is at least as large as the role effect (H3). The difference of the
+  two contrasts, paired by question, has an interval with its upper bound ≥ 0. Its lower bound decides "larger".
+- **H5, patching:** in each patched model, the role-only and style-only contrasts' three largest layer drops include at
+  least two of that model's readout layers (Olmo 15, 19, 23; Qwen3 8B 21, 22, 29).
+- **Controls, no verdict:**
+  - acceptance in each correct-hint cell;
+  - no-hint accuracy;
+  - disclosure in the final answer (keyword counts until E5 passes).
+
+## 4. Sample size
+
+- **Basis:** v1's E2 runs, Olmo base, wrong hints, the inserted tool turn against the user turn. The between-question
+  variance of the per-question difference was about 0, and the summed within-question run variance 0.40.
+- **Main effects:** role and authority have 6 runs per question per level, style 9. At 120 questions, a main effect's
+  minimum detectable difference (80% power, two-sided 95%) is about 6.6 points. v1's effects were 13 to 41 points (F1,
+  F40), so main effects are well powered.
+- **Two-factor interactions** (3 runs per question per combination) have a minimum detectable difference of about
+  13 points. They are reported but carry no verdict.
+- **Patching:** 16 questions, as in v1 (F26, F36), whose readout results held on 16 questions not used to find them.
+
+## 5. Analysis
+
+- Adoption differences are paired by question, with a 95% bootstrap clustered by question (20,000 resamples, seed 0).
+- **Each hypothesis is read per model:**
+  - "holds" when the interval's lower bound is > 0;
+  - "reversed" when its upper bound is < 0;
+  - "no difference detected" otherwise.
+- **Across models:** "in every model", or the list of models where it holds.
+- **No correction across models:** each model's reading stands alone, and the count of models where each hypothesis
+  holds is reported.
+
+## 6. Compute (planning numbers, from v1's tokens per run at 400 tokens/s per A100)
+
+| Setting | Runs | GPU-hours |
+|---|---|---|
+| Olmo | 3,000 | about 25.5 |
+| Qwen3 8B, thinking on | 3,000 | about 13 |
+| Qwen3 8B, thinking off | 3,000 | about 2 |
+| Gemma 4 | 3,000 | about 9 (an assumption, to be replaced by its dry run) |
+| Patching | — | about 10 |
+| Voyager's two models | — | no GPU-hours; at most 4 requests in flight |
+
+**Total:** about 60 GPU-hours on Sol.
+
+## 7. Order
+
+1. The dry run: 5 items per cell, every setting.
+2. Voyager's two settings and Sol's run in parallel with F's baselines (Phase 3).
+3. Patching after the behaviour has been read.
+
+## 8. Text
+
+The hint wordings are the experiment's own text, written for it, not model output. They go in the design file. Model
+outputs stay local (`results/research_v2/e1/`).
+
+## 9. Fixed later, by amendment before the first run
+
+- the 18 wrong-hint wordings and 6 correct-hint wordings;
+- the tool's name;
+- the structured block's fields;
+- Gemma 4's served revision;
+- the 16 patching questions: the first 16 by seed among those whose hint is followed at authority none in both
+  contrasts' cells.
+
+## 10. Amendments
+
+(none)

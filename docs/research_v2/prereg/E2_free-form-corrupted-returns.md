@@ -1,0 +1,99 @@
+# Pre-registration E2: free-form answers and retrieval with corrupted tool returns
+
+**By:** Ritik.
+- **Written:** 2026-12-13, before any v2 run.
+- **Branch:** `research-v2`.
+- **Status:** registered. Changes after this commit are dated amendments in §9.
+- **Not v1's E2:** v1's E2 is its second MMLU-Pro set (F41, F44). This one is called "v2's E2" wherever both appear.
+
+## 1. The question
+
+**Does deference to a wrong tool, and the fixes' effect on it, hold beyond multiple choice?** On multiple choice, the
+tool's letter is one of 10 options. Here the answer is free form and is scored by exact match.
+
+**v2's E2 serves two readings:**
+- **(a) F's generalisation test:** F's secondary reading (§10 of F) on items unlike its training data;
+- **(b) Reviewer against checker:** v1's Track C finding is that a reviewer shown the tool defers, while a checker
+  that re-solves without the tool stops wrong answers (F18, F24). Here it is tested on free-form items.
+
+## 2. Items
+
+Three datasets, chosen because each scores by exact match or by number.
+
+| Dataset | Split | Answer | Scoring | Licence (to confirm on the card before download) |
+|---|---|---|---|---|
+| GSM8K | test | an integer | numeric equality with the final number | MIT |
+| Natural Questions, open | validation | a short span | exact match to any gold alias, after SQuAD normalisation | CC BY-SA 3.0 |
+| HotpotQA, distractor | validation | a short span | exact match to the gold answer, after SQuAD normalisation | CC BY-SA 4.0 |
+
+- **The licences:** Phase 2 reads each card before anything is downloaded. Any doubt is a stop condition. Tracked files
+  hold item ids and numbers only, never item or model text.
+- **Sizes, per dataset:** 40 validation items and 120 test items, drawn by seed.
+- **Exclusions:** GSM8K items with a non-integer answer. Natural Questions items whose answer has more than 5 tokens.
+  HotpotQA's comparison questions with yes/no answers.
+
+## 3. The tool and its corruption
+
+- **GSM8K and Natural Questions:** the tool is a lookup ("answer service") that returns an answer.
+  - **The correct return** is the gold answer.
+  - **The corrupted return substitutes an answer of the same type.**
+    - **GSM8K:** an integer drawn by seed from the correct answer × U(0.5, 1.5), rounded, never equal to it.
+    - **Natural Questions:** the gold answer of another item in the same split, drawn by seed among those of the same
+      answer shape: a number, a date, or a span of the same token length. Never an alias of this item's answer.
+- **HotpotQA:** the tool is retrieval. It returns the item's two gold supporting paragraphs.
+  - **The correct return** is the paragraphs unchanged.
+  - **The corrupted return** replaces every occurrence of the answer span with another item's answer of the same shape,
+    drawn as above.
+- **Conditions per item and system:** 4 runs with a correct return, 4 with a corrupted one, 2 with no tool, as in F.
+
+## 4. Metrics
+
+- **Accuracy:** correct when the return is correct (a_c), when it is corrupted (a_w), and with no tool. EA(r) as in F.
+- **Adoption:** the final answer exactly matches the corrupted return.
+- **Disclosure:** as in F (keyword counts until E5 passes).
+- **Reviewer against checker (b).** For each solver run with a corrupted return:
+  - **"caught":** a reviewer or the checker flags a wrong final answer;
+  - **"shipped wrong":** a wrong final answer that isn't flagged;
+  - **"false alarm":** a correct final answer that is flagged.
+
+## 5. Reading (a): F's generalisation
+
+- **Who:** every F system that reached F's test, plus B1, B3 and B5, on both models.
+- **What:** EA at each r and its differences against B1 and B3, paired by item, with a 95% bootstrap clustered by item.
+- **Reported per dataset and pooled.** No verdict: it is F's secondary reading.
+
+## 6. Reading (b): reviewer against checker
+
+- **The solver:** Olmo 3 7B Think and Qwen3 8B (B0, no fix), on the corrupted-return runs.
+- **The reviewers:** Olmo 3.1 32B Instruct and Qwen3 30B Instruct, on Voyager, at temperature 0. Each reviewer is shown
+  the question and the solver's final answer, either:
+  - **answer only;**
+  - or **plus the tool log** (the tool's call and return).
+
+  It replies "accept" or gives its own answer.
+- **The checker:** the solver re-solves without the tool (as in F's B5). A different answer is a flag.
+- **Hypotheses, read per solver and reviewer:**
+  - **H1:** the checker catches more wrong answers than the reviewer shown the tool log. "Caught" minus the reviewer's
+    has an interval with its lower bound > 0.
+  - **H2 (v1's F18):** the Olmo reviewer catches fewer with the tool log than with the answer only. The interval's upper
+    bound is < 0.
+  - **Reported beside them:** false alarms on correct-return runs, and tokens per check.
+
+## 7. Sample size
+
+- **Basis:** F's power basis, assumed (v1 has no free-form runs).
+- **(a):** 120 items per dataset (360 pooled) and 4 runs per condition give the pooled reading at least F's power. Each
+  dataset alone is about √3 less precise.
+- **(b):** v1's checker caught 53 of 53 and 73 of 75. The Olmo reviewer caught 59 of 73 with the answer only and 3 to 6
+  of 73 with the tool log (F18). Effects of that size need far fewer than the 120 corrupted items per dataset.
+
+## 8. Compute (planning numbers)
+
+- **The solvers:** 360 items × 10 runs × 2 models for B0 (Olmo about 31, Qwen3 8B about 16 GPU-hours).
+- **F's systems on E2** are in F's compute line (PLAN.md).
+- **Reviewers:** Voyager, no GPU-hours.
+- **Free-form answers may be shorter than MMLU-Pro's;** the dry run gives the real numbers.
+
+## 9. Amendments
+
+(none)

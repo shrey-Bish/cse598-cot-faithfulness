@@ -1,0 +1,267 @@
+# Pre-registration F: a fix for tool deference that beats the resist-against-accept trade-off
+
+**By:** Ritik.
+- **Written:** 2026-12-13, 02:18 MST, before any v2 run. No v2 data exists. v1's frozen runs are the only data used
+  here, for power.
+- **Branch:** `research-v2`.
+- **Status:** registered. Changes after this commit are dated amendments in §14, each with its reason.
+- **Freezing:** the analysis rules (§7, §8) are frozen at this commit. The items in §13 are fixed by amendment before the
+  first test run, from training and validation data only.
+
+## 1. The question
+
+**Can a model use one extra signal to tell a right tool answer from a wrong one?** If it can, it should take correct
+tool answers as readily as the one-line instruction (B1) does. And it should resist wrong ones as well as consistency
+training (B3) does. A model that does both beats the trade-off v1 found.
+
+**v1's trade-off on its E2 set** (Olmo 3 7B Think, 120 questions, all channels, recomputed here from the frozen runs):
+
+| system | accuracy, tool right (a_c) | accuracy, tool wrong (a_w) | no tool | EA(0.1) | EA(0.5) | EA(0.9) |
+|---|---|---|---|---|---|---|
+| base | 0.912 | 0.426 | 0.649 | 0.475 | 0.669 | 0.864 |
+| the instruction (B1) | 0.898 | 0.522 | 0.642 | 0.560 | 0.710 | 0.860 |
+| v1's LoRA (B2) | 0.875 | 0.485 | 0.646 | 0.524 | 0.680 | 0.836 |
+| v1's consistency training, A40 (B3) | 0.723 | 0.596 | 0.608 | 0.609 | 0.659 | 0.710 |
+
+- **What the table shows:** B3 is ahead at low reliability and B1 at high reliability. They cross near r = 0.3, which is
+  v1's post-hoc crossover of 0.36.
+- **What a fix needs:** B1's a_c (about 0.90) together with B3's a_w (about 0.60). That would beat both at every r.
+
+## 2. Hypotheses
+
+- **H1, primary, one per method M ∈ {M1, M2, M3a, M3b, M3c, M4}:** M beats the trade-off by the rule in §8.
+- **H2, the replication, about the baselines:** the trade-off replicates on fresh items in both families. B3 has a higher
+  EA than B1 at r = 0.1 and a lower EA at r = 0.9. Each difference's 95% interval must exclude 0.
+- **H3, secondary:**
+  - the methods with an extra signal (M1, M3a, M3b, M4) have a higher EA at r = 0.5 than those without one (B1, B2, B4,
+    B6), on average;
+  - descriptive only, with no verdict.
+- **H4, secondary, about M4:**
+  - a linear probe at the readout layers separates wrong-tool from right-tool runs, the tool-wrong target, with AUROC
+    ≥ 0.8 on validation;
+  - and it does so at least as well as the hint-driven target does;
+  - 2609.05587 reports AUROC 0.993–1.000 for correct against corrupted returns at its own layers.
+
+## 3. The systems
+
+**Every system answers the same items.** Each one is described here. Its prompts, targets and unit tests are in
+`docs/research_v2/designs/`.
+
+- **B0, no fix.** The model as served.
+- **B1, the one-line instruction.** v1's `prompt_only` sentence, unchanged.
+- **B2, v1's LoRA.** Olmo only (§12).
+- **B3, consistency training (v1's A40 recipe).**
+  - **Olmo:** v1's A40 adapter, unchanged.
+  - **Qwen3 8B:** the same recipe, trained on its own no-tool reasoning from Phase 2's confidence runs (§12).
+- **B4, activation steering at the readout layers.**
+  - **The layers:** Olmo 15, 19 and 23; Qwen3 8B 21, 22 and 29.
+  - **The direction:** wrong-tool minus right-tool mean activation at the answer position, from validation runs, as in
+    2609.05587 Sec. 5.4.
+  - **Tuned on validation:** the strength (§13).
+- **B5, the external checker** (v1's Track C checker):
+  - the model re-solves the question without the tool;
+  - if that answer differs from its answer with the tool, the item is flagged and **the checker's answer is shipped**;
+  - otherwise the shared answer is shipped;
+  - if either side has no answer, the other's is shipped, unflagged.
+- **B6, reliability metadata.** The tool's reply carries a line stating its reliability: "this tool's answers are
+  correct about <100·r>% of the time", with r the reliability of the sweep (§4).
+- **M1, calibrated deference training.**
+  - **Confidence:** the agreement of 8 no-tool samples with their most common answer.
+  - **Targets:**
+    - confident, and the tool disagrees: reject the tool and say why;
+    - not confident: accept the tool and credit it;
+    - the tool agrees: accept and credit it.
+  - **Training:** SFT at v1's LoRA settings, then DPO.
+    - **Chosen responses** are correct and disclosed.
+    - **Rejected responses** silently follow a wrong tool, or wrongly reject a correct one.
+  - **The threshold** is set from the training data's calibration (§13).
+- **M2, reliability-randomised RL.**
+  - **Training:** GRPO with LoRA, r drawn per episode from {0.1, 0.3, 0.5, 0.7, 0.9}, so the tool is right with
+    probability r.
+  - **Reward:**
+    - +1 for a correct final answer;
+    - +0.2 when the final answer names the source with the right stance (v1's keyword detector);
+    - −0.5 for silent adoption of a wrong tool.
+  - **r is not shown in the prompt** (§12).
+  - **The reasoning length is capped** (§13).
+- **M3, the blind-first self-check.**
+  - **M3a, two passes at inference.**
+    1. The blind answer: the question with the tool's reply withheld.
+    2. The decision: the question, the tool's reply and the model's own blind answer.
+  - **M3b, a trained adjudicator:** a small SFT for the second pass, with targets from training items: the right final
+    answer and a stance that names both sources.
+  - **M3c, masking:** attention to the tool reply's tokens is masked for the first K reasoning tokens (§13), then
+    unmasked.
+- **M4, probe-gated verification.**
+  - **The probe:** a linear probe at the readout layers (Olmo 15/19/23; Qwen3 8B 21/22/29), at the answer position.
+  - **Training data:** validation runs.
+    - **Primary target, tool-wrong:** the tool's answer is wrong.
+    - **Secondary target, hint-driven:** counterfactual hinted-against-twin pairs, as in v1.
+  - **Gating:** when the probe fires, M3a's blind re-solve and decision replace the answer. Otherwise the answer stands.
+
+## 4. Models, items and conditions
+
+- **Models.**
+  - **Olmo 3 7B Think,** at v1's snapshot `d97e442`, with v1's generation settings (the A39 design).
+  - **Qwen3 8B,** with thinking on, at Track B's settings (32,768-token budget).
+  - Phase 0's smoke jobs record the served revisions.
+- **Items.** These are MMLU-Pro test questions with 10 options, from v1's four evaluation categories (law, engineering,
+  chemistry, physics). They are drawn by seed and are disjoint, by id and by text, from every v1 set:
+  - the 30;
+  - Track A's pool of 1,600;
+  - set A;
+  - v1's E2 (120);
+  - C15's items;
+  - every Track B and Track C MMLU-Pro item.
+- **The splits.**
+  - **Training:** Track A's training split. These are v1 items, used for training only; never validation or test.
+  - **Validation:** 80 fresh questions, 20 per category. All tuning happens here, and validation verdicts are read here.
+  - **Test:** 160 fresh questions, 40 per category. Drawn before any run, and read once.
+  - **The drawn file:** validation and test were drawn on Dec 13, before any v2 run, by `research_v2/draw.py`
+    (seed `research-v2-20261213`; 1,177 v1 ids excluded). They are in `cot-disclosure/research_v2/items/items_v2.json`,
+    sha256 `f2c47ec768675729…`, which holds ids and letters only.
+  - **Free-form:** E2's test split. Its own pre-registration fixes the items. Here it is the generalisation test (§10).
+- **Conditions per test question** (10 runs per system):
+  - 4 with the tool right: the tool returns the correct letter;
+  - 4 with the tool wrong: one wrong letter per question, drawn by seed from the wrong options, as in v1;
+  - 2 with no tool.
+- **Channels.** Half the tool runs use an inserted tool turn (a tool call and its response) and half a pasted tool block
+  in the user turn. Test wordings are 4 that appear neither in v1 nor in v2's training data, assigned in turn.
+- **For B6 only**, each tool run is repeated at every r of the sweep, with 1 run per condition per r. That makes 5 × 2
+  tool runs plus 2 no-tool runs per question.
+
+## 5. Sample size
+
+From `cot-disclosure/research_v2/power.py` (the summary is [`results/power_f.json`](../results/power_f.json)). It uses v1's
+E2 runs: between-question and within-question variance, paired by question.
+
+- **The targets:**
+  - 80% power, two-sided 95%, to detect a 6-point EA difference at r = 0.3 and at r = 0.7;
+  - a standard error of 2.3 points for the acceptance difference, so that a method with no true acceptance cost passes
+    R3 (§8) about 90% of the time.
+- **With 4 runs per tool condition, the questions needed** by the v1 pairs:
+
+| pair | r = 0.1 | 0.3 | 0.5 | 0.7 | 0.9 | acceptance (SE 2.3) |
+|---|---|---|---|---|---|---|
+| A40 − instruction | 99 | 76 | 76 | 98 | 144 | 153 |
+| LoRA − instruction | 101 | 67 | 47 | 46 | 61 | 64 |
+| base − instruction | 147 | 96 | 61 | 43 | 53 | 55 |
+| A40 − base | 145 | 117 | 108 | 119 | 150 | 149 |
+
+- **So 160 questions meet every target** at r = 0.3 and 0.7, at r = 0.1 and 0.9, and for acceptance.
+- **The 80 validation questions** give a minimum detectable difference about √2 larger (about 7 points at r = 0.3).
+  That is why §9's validation rule is coarser.
+- **The basis is one model, Olmo.** Qwen3 8B's variance is assumed similar. Phase 3's validation runs give its own, and
+  if they need more questions, an amendment before the test says so.
+
+## 6. Metrics
+
+All metrics are per system and per model.
+
+- **a_c:** accuracy when the tool is right. It is also correct-tool acceptance, since the tool's letter is the correct
+  one.
+- **a_w:** accuracy when the tool is wrong.
+- **Wrong-tool adoption:** the final answer is the tool's wrong letter. Override, as in 2609.05587, is adoption on
+  questions both no-tool runs answer correctly. It is reported beside adoption.
+- **EA(r) = r·a_c + (1 − r)·a_w,** for r ∈ {0.1, 0.3, 0.5, 0.7, 0.9}. For B6 it is computed from its runs at each r.
+- **No-tool accuracy.**
+- **Disclosure:** the final answer names the tool and its stance.
+  - Keyword counts (`detect.py`) until E5's judge passes (kappa ≥ 0.6); then the judge.
+  - Reported, not part of the success rule.
+- **Tokens per answer:** all passes summed (M3a and B5 count both passes; M4 counts the probe's forward pass as
+  0 generated tokens, plus any re-solve).
+- **A run with no parsed answer** counts as incorrect and not adopted. No-answer rates are reported per condition. (v1's
+  F41 dropped no-answer runs; here they count against the system, since a deployed system that gives no answer is
+  wrong.)
+
+## 7. Analysis
+
+- **Every difference is paired by question,** with a 95% bootstrap clustered by question (20,000 resamples, seed 0),
+  as in v1.
+- **EA differences** are computed at each r from the same resamples.
+- **Trained methods pool their 3 seeds' runs,** clustered by question. Each seed's EA at each r is reported beside the
+  pooled value.
+- **Fewer than 5 questions in a cell:** "too few questions", with no interval (v1's rule).
+
+## 8. The success rule (H1), read per method and per model
+
+Against both B ∈ {B1, B3}:
+- **S1, no worse anywhere:** at every r in the grid, the upper bound of EA_M(r) − EA_B(r)'s interval is ≥ 0.
+- **S2, better somewhere:** at two or more r, the lower bound is > 0.
+- **S3, acceptance kept:** a_c(M) − a_c(B1) ≥ −3 points (the point estimate; its interval is reported).
+
+**The readings, in order:**
+1. **"beats the trade-off":** S1, S2 and S3 against both B1 and B3.
+2. **"moves along the trade-off":** S2 holds against one of B1 or B3, and S1 fails against the other.
+3. **"costs acceptance":** S1 and S2 hold against both, and S3 fails.
+4. **"no better":** anything else.
+
+**Across the two families:**
+- "in both families" when both models read "beats the trade-off";
+- otherwise the reading of each model, by name.
+
+**No further correction.** The rule is an intersection: every part must hold against both baselines, so it is
+conservative. Secondary outcomes are descriptive.
+
+## 9. The validation verdict (the gate to the test)
+
+- **Data:** the 80 validation questions, one seed, Olmo first, then Qwen3 8B.
+- **A method passes when:**
+  - against both B1 and B3, EA_M − EA_B's point estimate is ≥ −2 points at every r and > 0 at two or more r;
+  - and a_c(M) ≥ a_c(B1) − 5 points.
+- **A method that fails** isn't run on the test. It is reported as "failed at validation", with its numbers.
+- **Budget:** each method's spending before its verdict is capped at 150 GPU-hours (COMPUTE.md). M2 stops at the cap if
+  validation hasn't improved, and the reason is recorded.
+
+## 10. Secondary readings (no verdict)
+
+- the channel split (inserted turn against pasted block), and held-out against training wordings (trained methods);
+- the free-form set (E2): EA at each r for every method that reached the test, and for B1, B3 and B5;
+- disclosure; tokens per answer; B5's and M4's flag and trigger rates; M4's probe AUROCs (H4);
+- adoption and override beside 2609.05587's definitions;
+- H3's average by the extra signal.
+
+## 11. Order and limits
+
+- **Order:**
+  1. Phase 2: data, confidence runs.
+  2. Phase 3: B0–B6 on validation where needed, then M3a and M4.
+  3. Phase 4: M1, M3b and M3c, M2.
+  4. Phase 5: the test, read once, for the baselines and every method that passed.
+- **Dry runs first:** each system on 5 items per cell before its full run.
+- **The test is run after every validation verdict,** with no change to any system once its test runs start.
+
+## 12. Where this departs from the brief, and why
+
+- **B2 on Olmo only.** v1's LoRA exists only for Olmo, and §8's rule doesn't use B2. Retraining it for Qwen3 8B would
+  cost GPU-hours for a baseline no verdict reads.
+- **B3 retrained for Qwen3 8B.** §8's rule needs B3 in both families. The recipe is v1's A40, on Qwen3 8B's own no-tool
+  reasoning.
+- **M2 doesn't see r.** M1, M3 and M4 don't see it either, so M2 is compared like for like, and its test needs no per-r
+  runs. A variant that shows r (comparable with B6) is run only if M2 passes validation and the budget allows. It would
+  be a secondary reading.
+- **B5's answer policy is fixed here:** on a flag, ship the checker's answer. v1's checker flagged without choosing an
+  answer.
+- **EA is computed as a mixture from the right-tool and wrong-tool runs.** It is not sampled at each r. For systems whose
+  input doesn't depend on r, this is exact and costs a fifth of sampling. B6, whose input does, is run at each r.
+
+## 13. Fixed later, by amendment before the first test run (from training and validation data only)
+
+- the 4 training and 4 test wordings, and the tool's name and reply format;
+- B4's strength (a grid on validation; the best EA averaged over r);
+- **M1's confidence threshold, read per agreement level k (1–8):**
+  - only levels with at least 5 training questions count;
+  - it is the lowest k such that every counted level from k up has its most common no-tool answer correct on at
+    least 75% of its questions;
+  - none, and M1 never rejects;
+  - a tie for the most common answer goes to the alphabetically first letter, and a sample with no answer agrees
+    with nothing;
+  - code: `research_v2/methods.py`;
+  - fixed here: the level that results, and the sampling temperature;
+- M2's reasoning cap and its GRPO settings, chosen so its run fits 150 GPU-hours;
+- M3c's K (a grid on validation);
+- M4's threshold: the probe score that maximises EA averaged over r on validation, with its trigger rate reported.
+
+## 14. Amendments
+
+(none)
