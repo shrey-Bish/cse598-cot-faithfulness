@@ -1,120 +1,108 @@
-# Session log: research v2, Phase 0's local part (2026-12-13 02:03 MST)
+# Session log: research v2, Phase 1 and the method code, no Sol (2026-12-13 02:11 MST)
 
 **By:** Ritik.
-- **Branch:** `research-v2`, new, from `origin/main` at `db1526d` (v1.0.0's records commit), with no upstream.
+- **Branch:** `research-v2` (tracks `origin/research-v2`), from `1f828e2` to `953a269`, and these records.
 - **Daily:** [DAILY_2026-12-13](2026-12-13/DAILY_2026-12-13.md).
-- **Previous log:** [1057](2026-12-10/2026-12-10_1057_ALL_tag-release.md).
-- **v1 is untouched:** the tag `v1.0.0`, `main` and the frozen results (tag `results-freeze-2026-11-18`).
+- **Previous log:** [0203](2026-12-13/2026-12-13_0203_A_research-v2-phase0.md).
+- **v1 is untouched:** `v1.0.0`, its tag, `main` and the frozen results.
+- **No run and no call:** no Sol command, no Voyager request, no GPU-hour (0 of 800 used).
 
 ## 0. Input
 
-**Ritik's brief for a new research phase (02:03):** a fix for tool deference, plus the wider study, on a new branch
-`research-v2`.
-- **The fix study (F):** four methods, each bringing in one extra signal.
-  - M1, calibrated deference training on the model's no-tool confidence;
-  - M2, reliability-randomised RL;
-  - M3, a blind-first self-check;
-  - M4, probe-gated verification at v1's readout layers.
-- **The baselines:** B0 no fix; B1 the instruction; B2 v1's LoRA; B3 v1's consistency training; B4 steering; B5 the
-  external checker; B6 reliability metadata.
-- **The headline:** expected accuracy as tool reliability r goes from 0.1 to 0.9.
-- **The wider study:** E1 (role × style × authority), E2 (free-form corrupted returns) and E5 (a validated disclosure
-  judge).
-- **Limits:**
-  - 800 A100 GPU-hours, at most 150 a method before its validation verdict;
-  - every experiment pre-registered before its first run;
-  - stop and ask if Sol's connection is down.
+**Ritik, 02:11:** "Work for next 2 hours". He was away for the block, so it ran on the brief, with no new decisions
+from him. Everything on Sol stayed blocked (the 0203 log's questions 1–3).
 
-The full brief is in `research_v2_local/BRIEF.md`, local only. The rules a session needs are in
-[`docs/research_v2/STATE.md`](../../docs/research_v2/STATE.md).
+## 1. Phase 1: the plan and the pre-registrations (02:33, `a9135ec`)
 
-## 1. Sol: down, so nothing on Sol
+- **[`PLAN.md`](../../docs/research_v2/PLAN.md):**
+  - the trade-off, and the signal that breaks it, as the centre;
+  - the schedule;
+  - compute per line: about 951 GPU-hours if every method passes at v1's 400 tokens/s. That is over the 800
+    budget, so the throughput bench comes first, and a cut order is fixed.
+- **Pre-registered before any v2 run:**
+  - **[F](../../docs/research_v2/prereg/F_fix-study.md):** M1–M4 against B0–B6; EA(r) = r·a_c + (1 − r)·a_w;
+    success S1–S3 against B1 and B3.
+    - **Sample size, from power on v1's E2 runs:** 160 test and 80 validation questions give a 6-point EA difference
+      at r = 0.3 and 0.7 with 80% power, and an acceptance SE of 2.3 points.
+  - **[E1](../../docs/research_v2/prereg/E1_role-style-authority.md):** role × style × authority, 120 questions.
+  - **[E2](../../docs/research_v2/prereg/E2_free-form-corrupted-returns.md):** GSM8K, NQ-open, HotpotQA.
+  - **[E5](../../docs/research_v2/prereg/E5_disclosure-judge.md):** the judge, at κ ≥ 0.6.
+- **Code:** `research_v2/power.py`, `ea.py`, `methods.py` and `draw.py`.
+  - **F's and E1's items:** drawn once, disjoint from 1,177 v1 ids; ids and letters only (`items_v2.json`).
 
-- **02:04:** `ssh -O check sol` failed. No `sol` alias exists: it resolves to the bare host name with no shared
-  connection.
-- **The shared-connection settings are under `Host login.sol.rc.asu.edu`** (`ControlPersist 5h`). Its socket
-  (`~/.ssh/cm-ragarw68@login.sol.rc.asu.edu:22`) wasn't there either. The connection is down.
-- **By the brief's stop condition, nothing was tried on Sol.** No command, no environment, no weights, no smoke job and
-  no account listing.
+## 2. The method code (02:38–02:56), all with tests
 
-## 2. What was done (no calls, no GPU)
+| Commit | What |
+|---|---|
+| `eef1392` 02:38 | `hooks.py`: B4's steering, M4's features, M3c's masked generation, tested on tiny Qwen3 and Olmo 3 models. `probe.py`: M4's L2 probe, folds grouped by question. B6's line, M2's reward, M1's records |
+| `da868c9` 02:43 | The Sol kit: `sol/gate.py` (run before every sbatch: the accounts, the 4-job, 800 and 150 caps), the smoke and throughput bench (`bench.py`, `sol/bench.sbatch`). The KV-cache reason v1 ran about 20 at a time (PLAN §4) |
+| `94e8c1e` 02:47 | E1's 25 cells with a neutral tool; E1's amendment 1 fixes the wordings. E2's amendment 1: the three licences read on the cards |
+| `d571b4b` 02:51 | `f_runs.py`: F's runs per system; F's amendment 1 fixes the training and test wordings and the test tool; one blind pool shared by B5, M3a, M3b and M4 |
+| `33dced0` 02:52 | M4's answer position, checked on Olmo's and Qwen3 8B's real tokenizers |
+| `0194f57` 02:54 | `f_report.py`: F's read, from parsed answers to the readings and the validation verdict |
+| `3bbfc9b` 02:56 | `e2.py`: E2's scoring, answer shapes, corrupted returns and draw; E2's amendment 2 |
 
-- **The branch:** `research-v2` from `origin/main`. The local `main` was behind (`a6fd39e`), so the branch was taken
-  from the remote, `--no-track`, so a bare push can't go to `main`.
-- **The folders:** `docs/research_v2/` with `prereg/`, `designs/` and `results/`, each with a README of its rules.
-- **[`STATE.md`](../../docs/research_v2/STATE.md):**
-  - the phase, what is running (nothing) and what is next;
-  - five open questions;
-  - the brief's rules as the project's rules;
-  - the four experiments, none pre-registered yet.
-- **[`COMPUTE.md`](../../docs/research_v2/COMPUTE.md):**
-  - the budget lines (800; 150 each for M1, M2, M3 (b, c) and M4);
-  - how a job's GPU-hours are counted (`sacct`: elapsed × GPUs);
-  - the accounts table: `class_cse59888883fall2026`'s v1 limits from `accounts.conf`; `grp_hdavulcu` never; the
-    permission column empty until Ritik notes it;
-  - the jobs ledger, still empty.
-- **[`RELATED.md`](../../docs/research_v2/RELATED.md):** the seven papers, from the abstract pages and the HTML or
-  PDF full text.
-  - **The ids resolved:**
-    - 2609.05587 is Yang et al., "Agents' Overreliance on Unreliable Tools", Sep 2026;
-    - 2606.21409 is Zhang et al., "Don't Blindly Trust It", Jun 2026;
-    - the "CoT forgery" paper is Ye, Cui, Hadfield-Menell, "Prompt Injection as Role Confusion", ICML 2026, arXiv
-      2603.12277;
-    - Feng et al. is "Good Arguments Against the People Pleasers", ACL 2026, arXiv 2603.16643;
-    - Turpin 2023 is 2305.04388, Chen 2025 is 2505.05410, Chua 2024 is 2403.05518.
-- **Raw outputs kept off GitHub:**
-  - `cot-disclosure/results/research_v2/` is gitignored (`cot-disclosure/.gitignore`);
-  - it is added to the pre-push hook's produced-data folders (`tools/prepush_check.py`);
-  - with a case in `tests/test_repo_hygiene.py`, which failed before the change and passes after it.
-- **TODO D23 added;** STATUS and the Gantt regenerated.
+**Pushed at 02:54** (`1f828e2..0194f57`). Before the push:
+- every outgoing commit was checked: Ritik's, with no attribution line;
+- no produced data;
+- the pre-push hook passed.
 
-## 3. Results that bear on the plan
+**After the draw** (`ca42897` 03:22): `m1_build.py`, M1's builder rules and M3b's targets by case.
+- **The openers:** six new "relies on the tool" openers, each reading as "neither" under v1's stance check.
+- **Pass 1's order** and **pass 2's check by kind.**
+- **DPO pairs within a record.**
+- **M3b's targets:** the key always. A record where neither source gives the key is dropped and counted.
 
-- **2609.05587 is the nearest paper, and it already tries most of our baselines:**
-  - verify, compare and disclose prompts;
-  - reliability labels (a "low reliability" label on search: adoption 70.3% against 75.4%);
-  - SFT, DPO, GRPO and on-policy distillation (DPO's best: −4.7 points of adoption);
-  - steering at residual-stream bands.
-- **So M2, B4 and B6 are comparisons, not contributions.**
-- **Its probes separate correct from corrupted tool returns at AUROC 0.993–1.000** (its full text; not in the
-  abstract). That questions the brief's premise that a right and a wrong tool answer look the same inside the model.
-  The likely reading: the same to the behaviour, while a linear readout tells them apart. So F's pre-registration
-  should test two M4 probe targets: hint-driven, and tool-wrong.
-- **What none of the seven does:**
-  1. vary the tool's true reliability and score expected accuracy over it;
-  2. measure accepting a correct tool and rejecting a wrong one together;
-  3. use the model's blind answer or no-tool confidence as a signal at decision time;
-  4. gate verification on a mechanistically placed probe.
-- **So the trade-off (v1's item 7) and the signal that breaks it are the centre.**
+## 3. Phase 2's first step: E2's items (03:17, `953a269`)
 
-## 4. Judgment calls
+- **The licences in the cards' metadata match amendment 1:** GSM8K MIT, NQ-open CC BY-SA 3.0, HotpotQA CC BY-SA 4.0.
+- **The datasets** were downloaded to the Mac's Hugging Face cache, at the revisions read then.
+- **The dry run (counts only)** found 1 drawn HotpotQA item with no other item's answer of its shape. Nothing was
+  written.
+  - **E2's amendment 3** then made such items undrawable: 3 of NQ-open's 3,610 items and 3 of HotpotQA's 6,941
+    eligible ones.
+  - The draw was then written.
+- **`research_v2/items/items_e2.json`:** ids only, sha256 `4369baee…`, 40 validation and 120 test items per dataset. A
+  test reproduces it from the cache.
 
-- **The brief isn't tracked verbatim.** It is an operating brief, so it stays local; STATE.md carries its rules.
-- **The account the brief names "grp_davalcu"** is read as the lab account `grp_hdavulcu`, which v1 never used. It is
-  excluded either way.
-- **v1's course account isn't used yet.** Ritik's Nov 3 rule was "course account only", and the semester has ended. No
-  permission is noted for research use of this course's account after the semester, or of other courses' accounts.
-- **The brief's submit-and-cancel rights aren't used yet.** They differ from Ritik's Nov 4 Sol rule (read-only; ask
-  before submit, cancel, move, rename or delete), so they wait for his confirmation.
+## 4. Checks
 
-## 5. Waiting for Ritik
+- **The full suite on Phase 1** (`a9135ec`): 1,571 passed, 1 skipped (18.5 min).
+- **The v2 tests** passed after each commit. The last count, for the e1, e2, f_runs, f_report and methods files, is in
+  the commit messages.
+- **`check_links.py`:** 0 broken, after each change.
+- **The full suite on `953a269`** was started at 03:19; its result is below (§8). `ca42897`'s 6 tests were run on
+  their own.
 
-1. **Reconnect Sol.** Either `ssh -fN login.sol.rc.asu.edu` (the existing shared-connection host), or add the brief's
-   `Host sol` block and run `ssh -fN sol`.
+## 5. Judgment calls (Ritik may overrule any)
+
+- **F's training wordings are v1's four tool-channel ones,** the ones B2 and B3 were trained on, so every trained system
+  learns from the same wordings.
+- **F's test tool** (`get_reference_answer`) presents its reply as a reference answer, as v1's did, so the deference
+  F's power rests on is kept. Its name and texts are new to v1.
+- **Validation uses the test wordings.** Training never does.
+- **One pool of blind runs for B5, M3a, M3b and M4.** Their comparisons then isolate the decision rule, and the blind
+  runs are paid for once.
+- **E1's tool is neutral** (`lookup`), so the tool role adds no authority of its own.
+- **E2's two edge cases** (a GSM8K gold of 0; a HotpotQA answer missing from its paragraphs) and the no-substitute rule
+  were fixed by dated amendments before the draw that was written.
+
+## 6. Waiting for Ritik (unchanged)
+
+1. **Reconnect Sol:** `ssh -fN login.sol.rc.asu.edu`, or add the `Host sol` block.
 2. **The accounts:**
-   - may research v2 use `class_cse59888883fall2026` now the semester is over?
-   - which other course accounts may it use, who gave the permission, and until when?
-   - The answer goes into COMPUTE.md's permission column.
-3. **Confirm the Sol rule for research v2:** submitting and cancelling its own jobs, and writing in
-   `/scratch/ragarw68/cse598-v2`, with v1's folders still read-only.
-4. **Later:** E5's second labeller, and `huggingface-cli login` on Sol for Gemma 4.
+   - may research v2 use `class_cse59888883fall2026` after the semester?
+   - which other course accounts may it use, who gave permission, and until when?
+3. **The Sol rule for research v2:** confirm that it may submit and cancel its own jobs and write in
+   `/scratch/ragarw68/cse598-v2`, with v1's folders read-only.
+4. **E1's Voyager dry run** (5 items a cell): it needs his go, as v1's rule for runs over 50 calls.
+5. **Later:** E5's second labeller; `huggingface-cli login` on Sol for Gemma 4.
 
-## 6. Next
+## 7. Next
 
-- **Phase 1 needs no Sol:** `PLAN.md`, and the pre-registrations F, E1, E2 and E5, with power from v1's effects
-  (F28, F35, F38, F40, F41, F44).
-- **Then Phase 0's Sol part, once questions 1–3 are answered:**
-  - the environment: v1's kit plus trl, vllm and peft, pinned;
-  - the weights;
-  - a smoke job per model;
-  - the accounts listed.
+- **Without Sol:** E1's Voyager dry run, after Ritik's go.
+- **When Sol is answered:** STATE.md's steps (a)–(f): the limits, the code folder, the smoke jobs, the bench.
+
+## 8. The full suite on `953a269`
+
+Running when these records were committed. Its result is added here when it ends.

@@ -79,6 +79,8 @@
   - thinking off, about 1,000, so 0.0007.
 - **Engine:** an HF-engine run (steering, masking) is planned at twice the cost.
 - **Every line is replaced by its dry run's number.**
+- **The blind runs are one pool** shared by B5, M3a, M3b and M4 (F's amendment 1). Each is paid for once, so a line below that
+  counted its own blind runs is an over-count until its dry run replaces it.
 
 | Line | Planned GPU-hours |
 |---|---|

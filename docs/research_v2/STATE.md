@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-13 02:32 MST, by Ritik.
+**Last updated:** 2026-12-13 03:18 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -14,8 +14,8 @@
 
 ## Phase
 
-**Phase 0's local part and Phase 1 are done. Phase 1b (the method code) is under way. Phase 0's Sol part is blocked**
-(questions 1–3 below).
+**Phase 0's local part and Phase 1 are done. Phase 1b (the method code) is done except the pieces that need generated
+text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is blocked** (questions 1–3 below).
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -43,8 +43,21 @@
     - `accounts.conf`, empty until Ritik notes a permission;
     - `bench.sbatch` and `research_v2/bench.py`: the smoke check and the throughput bench; the dry run
       renders all 120 prompts for both models on the Mac.
-  - tests: `tests/test_research_v2_*.py`.
-  - The designs are in [`designs/`](designs/). Their "tests still to write" lists are what's left of Phase 1b.
+  - `e1.py`: E1's 25 cells, its wordings and a neutral tool (fixed by E1's amendment 1, [`designs/E1_wordings.md`](designs/E1_wordings.md));
+  - `f_runs.py`: F's runs per system, the test wordings and tool (F's amendment 1, [`designs/F_runs.md`](designs/F_runs.md)),
+    one pool of blind runs shared by B5, M3a, M3b and M4, B5's pairing by key, and M4's answer position (checked on both
+    models' real tokenizers);
+  - `f_report.py`: F's read, from parsed answers to EA, the bootstrap against B1 and B3, S1–S3, the reading and the
+    validation verdict;
+  - `e2.py`: v2's E2 scoring, answer shapes, corrupted returns and draw (E2's amendments 2 and 3,
+    [`designs/E2_items.md`](designs/E2_items.md));
+  - tests: `tests/test_research_v2_*.py` (11 files; the full suite passed on Phase 1, 1,571 tests).
+  - `m1_build.py`: M1's builder rules (the openers, including six new "relies on the tool" ones; pass 1's order; pass
+    2's check by kind; DPO pairs within a record) and M3b's targets by case;
+  - **Still to write** (the designs' "still to write"): M1's and M3b's generation on the served model (Phase 2) and
+    one GRPO step for M2 (needs trl, pinned on Sol in Phase 0).
+- **Phase 2, begun:** v2's E2 items drawn, ids only (`research_v2/items/items_e2.json`, sha256 `4369baee…`; 40
+  validation and 120 test items per dataset, at the revisions read on the cards).
 - **Phase 0, not started (blocked on Sol):**
   - the environment;
   - the weights;
@@ -57,8 +70,8 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 
 ## Next
 
-1. **Phase 1b, which needs no Sol:** what's left in each design file's "still to write": the builders
-   (Phase 2) and the tokenizer-dependent tests.
+1. **What needs no Sol:** E1's Voyager dry run (5 items a cell), which needs Ritik's go (v1's rule for runs over 50
+   calls; the Mac must stay awake).
 2. **When Sol is reachable and questions 2–3 are answered.** Every step is read-only until step (c); nothing is
    submitted before (d).
    - **(a) Check the connection:** `ssh -O check login.sol.rc.asu.edu` (or the `sol` alias, if Ritik adds it). If it's
@@ -89,7 +102,7 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 3. **Phase 2:**
    - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8);
    - B3's Qwen3 8B training data;
-   - v2's E2 items, after reading each dataset card's licence.
+   - v2's E2 items: done Dec 13 (licences read, amendment 1; drawn, amendment 3).
 
 ## Open questions for Ritik
 
@@ -154,7 +167,7 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 
 | | What | Status |
 |---|---|---|
-| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; no run |
-| E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings to fix by amendment; no run |
-| E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; datasets' licences to read before download; no run |
+| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1); runs and read coded; no run |
+| E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); no run |
+| E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); no run |
 | E5 | the disclosure judge against Ritik's labels and a second labeller | pre-registered Dec 13; needs question 4 (labeller 2); no run |
