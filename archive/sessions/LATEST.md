@@ -71,7 +71,7 @@ from him. Everything on Sol stayed blocked (the 0203 log's questions 1–3).
 - **The v2 tests** passed after each commit. The last count, for the e1, e2, f_runs, f_report and methods files, is in
   the commit messages.
 - **`check_links.py`:** 0 broken, after each change.
-- **The full suite on `953a269`** was started at 03:19; its result is below (§8). `ca42897`'s 6 tests were run on
+- **The full suite on `953a269`** was started after the 03:17 commit; its result is below (§8). `ca42897`'s 6 tests were run on
   their own.
 
 ## 5. Judgment calls (Ritik may overrule any)
@@ -105,6 +105,6 @@ from him. Everything on Sol stayed blocked (the 0203 log's questions 1–3).
 
 ## 8. The full suite on `953a269`
 
-**1,632 passed, 1 skipped,** in 18 min 45 s (03:19–03:38), exit 0. Earlier, on Phase 1, it was 1,571.
+**1,632 passed, 1 skipped,** in 18 min 45 s, exit 0 (done by 03:36). Earlier, on Phase 1, it was 1,571.
 `ca42897`'s 6 tests and the module map came after the suite started. With every v2 file and the hygiene tests,
 they passed at HEAD: 110 passed.
