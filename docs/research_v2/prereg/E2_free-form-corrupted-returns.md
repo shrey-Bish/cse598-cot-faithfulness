@@ -108,3 +108,15 @@ unchanged.**
 - **Why the ShareAlike terms don't bind here:** nothing derived from the items is distributed. Tracked files hold item
   ids and numbers only.
 - **The draws (§2) come next,** by seed, with the exclusions in §2.
+
+**2. Dec 13, 02:55 MST, before any download or draw: scoring, shapes, corruption and the draw are coded.** Details are in
+[`designs/E2_items.md`](../designs/E2_items.md); the code is `research_v2/e2.py`, with tests.
+
+- **Two cases §3 left open:**
+  - **GSM8K's gold of 0,** where U(0.5, 1.5) can only give 0, takes one of 1–5.
+  - **A HotpotQA item whose answer isn't in its gold paragraphs** is excluded, because replacement couldn't corrupt
+    its return.
+- **"A date"** is a month name with a number, or a month name alone.
+- **The draw:** by sha256 of the seed, the dataset and the item's id.
+
+No hypothesis, metric, size or reading rule changes.
