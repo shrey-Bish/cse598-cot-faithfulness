@@ -74,3 +74,51 @@ def test_draw_deterministic_and_disjoint():
         raise AssertionError("too few eligible items must be refused")
     except ValueError:
         pass
+
+
+def test_to_row_takes_the_two_gold_paragraphs():
+    r = {"id": "h1", "type": "bridge", "answer": "Ohio",
+         "supporting_facts": {"title": ["T1", "T3", "T1"], "sent_id": [0, 0, 1]},
+         "context": {"title": ["T1", "T2", "T3"], "sentences": [["A was ", "born in Ohio."], ["x"], ["B moved."]]}}
+    assert e2.to_row("hotpotqa", 0, r) == {"id": "h1", "type": "bridge", "golds": ["Ohio"],
+                                            "paragraphs": ["A was born in Ohio.", "B moved."]}
+    assert e2.to_row("gsm8k", 7, {"answer": "x\n#### 5"}) == {"id": "gsm8k-test-7", "gold": 5}
+    assert e2.to_row("nq_open", 2, {"answer": ["a", "b"]}) == {"id": "nq_open-validation-2", "golds": ["a", "b"]}
+    assert set(e2.DATASETS) == {"gsm8k", "nq_open", "hotpotqa"}
+
+
+def test_items_without_a_substitute_are_not_drawable():
+    rows = [{"id": f"n{i}", "golds": [f"w{i}"]} for i in range(170)] + [{"id": "odd", "golds": ["a b c d"]}]
+    assert "odd" not in e2.drawable("nq_open", rows) and len(e2.drawable("nq_open", rows)) == 170
+    d = e2.draw("nq_open", rows)
+    assert "odd" not in d["validation"] + d["test"]
+
+
+def test_drawn_file_is_ids_only_and_reproduces():
+    import json
+    import pytest
+    d = json.loads(e2.OUT.read_text())
+    assert d["seed"] == e2.SEED
+
+    def strings(x):
+        if isinstance(x, dict):
+            return [s for k, v in x.items() for s in [k, *strings(v)]]
+        if isinstance(x, list):
+            return [s for v in x for s in strings(v)]
+        return [x] if isinstance(x, str) else []
+    assert max(len(s) for s in strings(d)) <= 64              # ids, names and revisions; no item text
+    for name, v in d["datasets"].items():
+        assert {k: v[k] for k in ("repo", "config", "split", "revision")} == \
+            {k: e2.DATASETS[name][k] for k in ("repo", "config", "split", "revision")}
+        assert (len(v["splits"]["validation"]), len(v["splits"]["test"])) == (40, 120)
+        assert not set(v["splits"]["validation"]) & set(v["splits"]["test"])
+    pytest.importorskip("datasets")
+    hub = pytest.importorskip("huggingface_hub")
+    for v in e2.DATASETS.values():           # no local copy: skipped (no download in a test)
+        try:
+            hub.snapshot_download(v["repo"], repo_type="dataset", revision=v["revision"], local_files_only=True)
+        except Exception as ex:  # noqa: BLE001
+            pytest.skip(f"{v['repo']} isn't cached here ({type(ex).__name__})")
+    rows = {name: e2.load_rows(name) for name in e2.DATASETS}
+    for name, rs in rows.items():
+        assert e2.draw(name, rs) == d["datasets"][name]["splits"]

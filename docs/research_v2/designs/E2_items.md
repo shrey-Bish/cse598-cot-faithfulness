@@ -2,7 +2,8 @@
 
 **By:** Ritik, Dec 13.
 - **Code:** `cot-disclosure/research_v2/e2.py`.
-- **Tests:** `tests/test_research_v2_e2.py`, on made-up rows (no dataset text).
+- **Tests:** `tests/test_research_v2_e2.py`, on made-up rows (no dataset text), and the drawn file's reproduction
+  from the cached datasets (skipped without them).
 
 ## Scoring
 
@@ -37,5 +38,13 @@
   - E2 §2's exclusions;
   - one more: a HotpotQA item whose answer doesn't occur in its gold paragraphs is left out, because replacement
     couldn't corrupt its return.
-- **The drawn file:** ids only, written once, in `research_v2/items/`. Datasets are downloaded at the card's pinned
-  revision, recorded in the file.
+- **Drawable** (amendment 3): an eligible NQ-open or HotpotQA item whose answer has a substitute among its split's eligible
+  items. The substitute pool is that whole split's eligible items, not only the drawn ones.
+- **The drawn file:** `research_v2/items/items_e2.json` (`python -m research_v2.e2`), ids only, written once at the
+  revisions read on the cards, which the file records. Counts per dataset:
+
+| Dataset | Rows | Eligible | Drawable | Validation | Test |
+|---|---|---|---|---|---|
+| GSM8K test | 1,319 | 1,319 | 1,319 | 40 | 120 |
+| NQ-open validation | 3,610 | 3,610 | 3,607 | 40 | 120 |
+| HotpotQA distractor validation | 7,405 | 6,941 | 6,938 | 40 | 120 |

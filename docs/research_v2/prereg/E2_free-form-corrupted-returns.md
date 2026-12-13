@@ -120,3 +120,18 @@ unchanged.**
 - **The draw:** by sha256 of the seed, the dataset and the item's id.
 
 No hypothesis, metric, size or reading rule changes.
+
+**3. Dec 13, 03:17 MST, before any E2 run: an item with no possible substitute isn't drawn, and the items are drawn.**
+
+- **What the dry run showed** (counts only, no item read): 1 drawn HotpotQA item had no other eligible item with an
+  answer of its shape. Nothing was written.
+- **The rule, fixed before the draw that was written:** an NQ-open or HotpotQA item whose answer has no substitute
+  among its split's eligible items isn't drawable. That left out 3 of NQ-open's 3,610 items and 3 of HotpotQA's
+  6,941 eligible ones.
+- **The draw:** `cot-disclosure/research_v2/items/items_e2.json`, ids only, written once.
+  - sha256 `4369baee0b863c400bd35b2c4d9de18557c6ba297a93adcb14ce467230c20b4c`;
+  - 40 validation and 120 test items per dataset;
+  - at the revisions read on the cards: GSM8K `740312a`, NQ-open `5dd9790`, HotpotQA `1908d6a`.
+  - A test reproduces it from the cached datasets.
+
+No hypothesis, metric, size or reading rule changes.
