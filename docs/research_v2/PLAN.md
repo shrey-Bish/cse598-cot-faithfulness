@@ -69,6 +69,32 @@
 | 5 | F's test (read once), v2's E2, the reviewer-against-checker reading | Sol, Voyager | about a week |
 | — | The results against the pre-registered rules; a paper outline from what held | none | at Phase 5's end |
 
+**The job shape (Dec 13, from the bench and the startup measurements; the session log 2044, §7-8):**
+- **Every vLLM job:**
+  - starts from the packed environment unpacked to the node's disk, with the shared compile cache in
+    `cse598-v2/cache`. Its start then takes about 2.2 minutes (134.5 s), against about 17 before;
+  - serves its model once for several tasks, with prefix caching off (the tasks' outputs then agree);
+  - stops admitting runs before its limit (a drain), so that runs in flight can finish.
+- **The end of a job now costs more than its start.**
+  - At 64 in flight, an Olmo run gets about 7 tokens/s: about 29 minutes for an average run, 76 at the cap. A Qwen3 8B
+    run gets about 15: 8 and 36 minutes.
+  - So a job ending at its limit loses about 22 minutes of each engine's work for Olmo and 6 for Qwen3 8B, about half
+    that with a drain. This rests on an assumption (each in-flight run three quarters of an average run), which the
+    first Phase 2 job measures.
+- **The shapes** (`research_v2/compute_plan.py`'s `shape`; under the QoS, 2 jobs and 960 GPU-minutes at once):
+
+  | Work | Shape | GPUs at once | Lost at start and end (with a drain) |
+  |---|---|---|---|
+  | Qwen3 8B generation | 4 GPUs × 2 h, checkpointed (Ritik's preference) | 8 | about 4.5% (about 4 GPU-hours over its 78) |
+  | Olmo generation | 2 GPUs × 4 h, two at once | 4 | about 5.5% (about 16 over its 276; 4 × 2 h would lose 11%, about 34) |
+  | HF-engine runs, training | from their own dry runs | | |
+
+- **Why 2 GPUs for Olmo, not 4 × 4 h:** the same 4 GPUs at once and the same loss. But a 2-GPU job doesn't need a
+  whole free node: the first 4-GPU job waited for one (3994383, submitted 22:11, `squeue --start` 23:40), while every
+  1-GPU job that evening started within minutes.
+- **At these shapes,** the bench's 877 GPU-hours take about 9 days of continuous use at 4 GPUs, or 6 at 6, plus queue
+  waits. That fits Phases 2-5's targets above if the waits stay moderate.
+
 ## 4. Compute
 
 **The planning rate is v1's measured vLLM rate:** 400 generated tokens/s per A100, with about 20 requests running
