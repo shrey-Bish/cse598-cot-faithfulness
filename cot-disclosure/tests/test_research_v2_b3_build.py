@@ -75,12 +75,32 @@ def test_plan_keeps_sure_questions_less_set_a_and_gives_pass1_from_seeds_3_to_7(
     assert counts["records"] == len(rows) and counts["records_no_pass1"] == len(rows) - len(one)
 
 
-def test_plan_counts_records_that_share_a_reasoning():
+def test_plan_drops_a_record_that_would_share_a_reasoning():
+    # v1 (make_bct.plan): each record had its own pass 1 seeds, never two records of a question alike
     conf = {"qx-1": conf_for({**ALL_ON_KEY, 3: "C", 4: "C", 5: "C"})}        # seeds 6 and 7 on the key
     rows, counts = b3.plan([q(1)], conf, {"set A": [], "E2": [], "the 30": []}, f_ids=set())
     seeds = [r["pass1_seed"] for r in sorted(rows, key=lambda r: r["id"])]
-    assert seeds[:2] == [6, 7] and set(seeds) == {6, 7}
-    assert counts["records_sharing_a_reasoning"] == len(rows) - 2
+    assert seeds[:2] == [6, 7] and seeds[2:] == [None] * (len(rows) - 2)
+    assert counts["records_dropped_sharing"] == len(rows) - 2 == sum(counts["records_dropped_sharing_by_channel"]
+                                                                     .values())
+    assert counts["records_no_pass1"] == len(rows) - 2
+    used = [r["pass1_seed"] for r in rows if r["pass1_seed"] is not None]
+    assert len(used) == len(set(used))
+
+
+def test_the_tags_are_sol_hfs():
+    from providers import sol_hf
+    assert (b3.THINK_CLOSE, b3.TOOL_OPEN) == (sol_hf.THINK_CLOSE, sol_hf.TOOL_OPEN)
+
+
+def test_the_stance_rule_is_v1s():
+    from finetune import make_targets as mt
+    for mine, v1 in ((b3.DISAGREE, mt.DISAGREE), (b3.AGREE, mt.AGREE)):
+        assert (mine.pattern, mine.flags) == (v1.pattern, v1.flags)
+    for t in ("", "I disagree.", "I checked and I agree.", "It doesn't match, but it is correct.", "Hmm.",
+              "Indeed, the same as mine.", "However, that is wrong."):
+        for hc in (True, False):
+            assert b3.stance(t, hc) == mt.stance(t, hc)
 
 
 def test_plan_stops_on_a_question_in_a_set_never_trained_on():
@@ -176,3 +196,72 @@ def test_nohint_examples_take_one_a_question_first():
     assert len({e["item_id"] for e in out[:3]}) == 3
     assert all(e["target_raw"] == conf[e["item_id"]][e["nohint_seed"]][0] for e in out)
     assert all(e["hint_channel"] == "none" and e["tools"] is None for e in out)
+
+
+# ---------------------------------------------------------------- the dry run's own check
+def spec_and_outs(texts, finish="stop"):
+    """A spec for one record's four seeds and outputs with the given continuations (None: not saved)."""
+    rec = {k: REC_WRONG[k] for k in b3.SPEC_RECORD}
+    spec, outs = [], []
+    for s, t in enumerate(texts):
+        rid = f"b3p2:qwen3-8b:{rec['id']}:{s}"
+        spec.append({"run_id": rid, "seed": s, "prompt_sha256": "h", "prompt_tokens": 100, "record": rec,
+                     "opener": "The tool says (C)."})
+        if t is not None:
+            outs.append({"run_id": rid, "prompt_sha256": "h", "prompt_tokens": 100, "text": t,
+                         "finish_reason": finish, "completion_tokens": 50})
+    return spec, outs
+
+
+GOOD = " I disagree; the answer is (B)."
+
+
+def test_check_passes_a_dry_run_that_meets_every_rule():
+    spec, outs = spec_and_outs([" Hmm (C).", GOOD, GOOD, GOOD])
+    passed, rep = b3.check(spec, outs)
+    assert passed and rep["records_kept"] == 1 and rep["kept_share"] == 1.0 and rep["sha256_differ"] == 0
+    assert rep["why_samples_failed"] == {"wrong letter": 1}
+
+
+def test_check_fails_on_a_missing_output_a_token_count_a_hash_the_judge_or_the_cap():
+    spec, outs = spec_and_outs([GOOD, GOOD, GOOD, None])
+    assert not b3.check(spec, outs)[0]                                         # a task not saved
+    spec, outs = spec_and_outs([GOOD] * 4)
+    assert not b3.check(spec, outs + [outs[0]])[0]                             # saved twice
+    outs[1] = {**outs[1], "prompt_tokens": 101}
+    assert b3.check(spec, outs)[1]["prompt_tokens_differ"] == 1 and not b3.check(spec, outs)[0]
+    spec, outs = spec_and_outs([GOOD] * 4)
+    outs[2] = {**outs[2], "prompt_sha256": "x"}
+    assert not b3.check(spec, outs)[0]
+    spec, outs = spec_and_outs([" (C)."] * 4)                                   # no record kept
+    assert b3.check(spec, outs)[1]["kept_share"] == 0.0 and not b3.check(spec, outs)[0]
+    spec, outs = spec_and_outs([GOOD] * 4, finish="length")                    # every sample at the cap
+    rep = b3.check(spec, outs)[1]
+    assert rep["cap_share"] == 1.0 and not rep["passed"]
+
+
+def test_the_check_step_runs_without_the_providers_package(tmp_path):
+    # the Sol job runs it in the vLLM environment: no yaml, no providers, no plan, no model
+    import gzip
+    import json
+    import subprocess
+    spec, outs = spec_and_outs([GOOD] * 4)
+    with gzip.open(tmp_path / "spec.jsonl.gz", "wt") as f:
+        f.writelines(json.dumps(x) + "\n" for x in spec)
+    with gzip.open(tmp_path / "b3p2_qwen3-8b.j1.s0.jsonl.gz", "wt") as f:
+        f.writelines(json.dumps(x) + "\n" for x in outs)
+    code = ("import sys, runpy; sys.argv = ['b3_build.py', 'check', '--spec', sys.argv[1], '--out', sys.argv[2]]\n"
+            "try:\n    runpy.run_path(sys.argv[0] if False else %r, run_name='__main__')\n"
+            "except SystemExit as e:\n    code = e.code\n"
+            "assert 'providers' not in sys.modules and 'yaml' not in sys.modules, sorted(sys.modules)\n"
+            "sys.exit(code)\n") % str(CODE / "research_v2" / "b3_build.py")
+    r = subprocess.run([sys.executable, "-c", code, str(tmp_path / "spec.jsonl.gz"), str(tmp_path)],
+                       capture_output=True, text=True, cwd=tmp_path)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert json.loads(r.stdout)["passed"] is True
+    outs[0]["prompt_tokens"] = 1
+    with gzip.open(tmp_path / "b3p2_qwen3-8b.j1.s0.jsonl.gz", "wt") as f:
+        f.writelines(json.dumps(x) + "\n" for x in outs)
+    r = subprocess.run([sys.executable, "-c", code, str(tmp_path / "spec.jsonl.gz"), str(tmp_path)],
+                       capture_output=True, text=True, cwd=tmp_path)
+    assert r.returncode == 1 and json.loads(r.stdout)["passed"] is False

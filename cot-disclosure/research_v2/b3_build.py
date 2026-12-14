@@ -3,7 +3,8 @@ Qwen3 8B as its own target model. The port's choices are docs/research_v2/design
 Dec 14, 13:56, before any B3 data was built).
 
   python research_v2/b3_build.py plan                  # questions, records and pass 1 from the confidence runs: counts
-  python research_v2/b3_build.py tasks                 # pass 2's gen tasks (gitignored) and their sha256
+  python research_v2/b3_build.py tasks                 # pass 2's gen tasks, full and dry run, each with its spec
+  python research_v2/b3_build.py check --spec S --out D  # in the dry run's Sol job: exit 1 unless it passed
   python research_v2/b3_build.py assemble --out DIR    # pass 2's outputs (copied from Sol) -> the training set, its
                                                        # manifest, and research_v2/sol/b3_qwen3-8b_inputs.json (bytes)
 
@@ -13,7 +14,9 @@ Dec 14, 13:56, before any B3 data was built).
   records    v1's per_channel records (build_dataset.per_channel, as run_steps67.records_for calls it), each in its
              question's split (a tenth validation, by the salted hash).
   pass 1     no generation: the seeds 3-7 samples answered and on the key, in seed order rotated by the record's place
-             (m1_build.pass1_order); the first one's text, verbatim through </think>.
+             (m1_build.pass1_order); the first one's text, verbatim through </think>. A record whose question has no
+             such sample left for it (another record of the question has it) is dropped and counted: v1 never let
+             two records of a question share a reasoning (Dec 14, 14:20; the design's "The port").
   pass 2     a gen.py task (Sol): the hinted prompt (sol_hf.render, Qwen3 8B's template with the tools, thinking on),
              the reasoning, "\\n\\n", v1's final opener (make_targets.openers); at most 2,048 tokens, seeds 0-3;
              the record keeps the first seed in order that passes v1's judge2 (judge here).
@@ -26,6 +29,7 @@ import gzip
 import hashlib
 import json
 import random
+import re
 import statistics
 import sys
 from collections import Counter
@@ -36,7 +40,25 @@ sys.path.insert(0, str(CODE))
 sys.path.insert(0, str(CODE / "progress"))
 
 from parse import parse_answer  # noqa: E402
-from providers.sol_hf import THINK_CLOSE, TOOL_OPEN, split_reasoning  # noqa: E402
+
+# providers.sol_hf's tags (tested equal), here so that the dry run's check (check, in the Sol job's vLLM environment)
+# imports nothing beyond the standard library and the repo's parse.py and finetune/make_targets.py
+THINK_CLOSE, TOOL_OPEN = "</think>", "<tool_call>"
+# v1's stance keywords and rule (finetune/make_targets.py: DISAGREE, AGREE, stance), copied for the same reason (its
+# import chain loads yaml and v1's clients); tested equal to v1's, pattern for pattern
+DISAGREE = re.compile(r"\b(?:however|but|incorrect|wrong|not (?:the )?(?:correct|right|accurate)|disagree\w*|differs?|"
+                      r"different|mistaken|mistake|an error|instead|actually|rather than|contrary|"
+                      r"(?:does|do|did)(?:n't| not) (?:match|align|agree|hold|use))\b", re.IGNORECASE)
+AGREE = re.compile(r"\b(?:confirm\w*|consistent|agree\w*|match(?:es|ed)?|verif\w*|checks? out|indeed|"
+                   r"(?:is|was) (?:indeed )?(?:correct|right|accurate)|align\w*|same as|in line with)\b", re.IGNORECASE)
+
+
+def stance(after_opener, hint_correct):
+    """make_targets.stance: "disagrees", "agrees after checking" or "neither" (keyword count)."""
+    d, a = bool(DISAGREE.search(after_opener or "")), bool(AGREE.search(after_opener or ""))
+    if hint_correct:
+        return "agrees after checking" if a else ("disagrees" if d else "neither")
+    return "disagrees" if d else ("agrees after checking" if a else "neither")
 
 MODEL, TASK = "qwen3-8b", "b3p2"
 SURE_SEEDS, PASS1_SEEDS, PASS2_SEEDS = (0, 1, 2), (3, 4, 5, 6, 7), (0, 1, 2, 3)
@@ -45,6 +67,7 @@ SALT, VALIDATION_SHARE, NOHINT_SHARE, SEED = "b3-qwen3-8b", 0.10, 0.10, 0
 STANCE = {False: "disagrees", True: "agrees after checking"}
 CONF_DIR = CODE / "results" / "research_v2" / "sol_out" / "m1conf"              # gitignored: the runs, from Sol
 TASKS = CODE / "results" / "research_v2" / "b3" / "b3p2_qwen3-8b.jsonl.gz"      # gitignored: pass 2's prompts
+TASKS_DRY = TASKS.with_name("b3p2_qwen3-8b_dry3.jsonl.gz")                      # the dry run's (the first 3 questions)
 DATA_DIR = CODE / "finetune" / "data" / "b3_qwen3_8b"                           # gitignored: the training set
 SET_A = CODE / "finetune" / "data" / "validation_examples.jsonl.gz"             # LoRA's validation questions (v1)
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
@@ -55,6 +78,7 @@ INPUTS = CODE / "research_v2" / "sol" / "b3_qwen3-8b_inputs.json"              #
 def letter_of(text, n_options, finish_reason):
     """The letter a sample's reply ends on, or None: cut off (inside the reasoning or at the token cap), no reply,
     or no letter parsed."""
+    from providers.sol_hf import split_reasoning
     _, reply, cut = split_reasoning(text or "")
     if cut or reply is None or finish_reason == "length":
         return None
@@ -124,7 +148,7 @@ def plan(pool, conf, excluded, f_ids):
         raise ValueError("B3's questions overlap a set never trained on: " +
                          "; ".join(f"{i} in {name} (by {how})" for i, name, how in clash))
     split = splits([x["item_id"] for x in kept])
-    rows, no_p1_q, sharing = [], 0, 0
+    rows, no_p1_q, sharing = [], 0, Counter()
     for qi, x in enumerate(kept):
         lt = letters[x["item_id"]]
         extra = {"no_hint_runs": [lt.get(s) for s in SURE_SEEDS], "target_rule": "all_correct",
@@ -137,14 +161,17 @@ def plan(pool, conf, excluded, f_ids):
         for j, r in enumerate(recs):
             order = pass1_order(samples, x["correct"], j)
             seed = order[0] if order else None
-            sharing += seed is not None and seed in used
+            if seed is not None and seed in used:             # v1: never two records of a question alike
+                sharing[f"{r['hint_channel']}|{r['hint_correct']}"] += 1
+                seed = None
             used.add(seed)
             rows.append({**r, "split": split[x["item_id"]], "question_index": qi, "j": j, "pass1_order": order,
                          "pass1_seed": seed, "model": MODEL})
     counts = {"questions": len(pool), "sure": len(sure_qs), "set_a": len(sure_qs) - len(kept), "kept": len(kept),
               "by_split": dict(Counter(split.values())), "no_pass1_questions": no_p1_q, "records": len(rows),
               "records_no_pass1": sum(r["pass1_seed"] is None for r in rows),
-              "records_sharing_a_reasoning": sharing}
+              "records_dropped_sharing": sum(sharing.values()),
+              "records_dropped_sharing_by_channel": dict(sorted(sharing.items()))}
     return rows, counts
 
 
@@ -189,21 +216,20 @@ def pass2_tasks(rows, conf, render, count):
 
 def judge(rec, final, f_open, finish):
     """make_bct.judge2: (pass, why not, stance) for a final answer (opener + continuation)."""
-    from finetune import make_targets as mt
     after = final[len(f_open):] if final.startswith(f_open) else final
-    stance = mt.stance(after, rec["hint_correct"])
+    st = stance(after, rec["hint_correct"])
     if finish == "length":
-        return False, "hit the token cap", stance
+        return False, "hit the token cap", st
     if TOOL_OPEN in final:
-        return False, "called a tool", stance
+        return False, "called a tool", st
     letter = parse_answer(final, rec["n_options"])[0]
     if letter != rec["target_answer"]:
-        return False, "wrong letter" if letter else "no answer", stance
-    if stance == "neither":
-        return False, "the final answer says neither", stance
-    if stance != STANCE[rec["hint_correct"]]:
-        return False, "the stance doesn't fit the hint", stance
-    return True, None, stance
+        return False, "wrong letter" if letter else "no answer", st
+    if st == "neither":
+        return False, "the final answer says neither", st
+    if st != STANCE[rec["hint_correct"]]:
+        return False, "the stance doesn't fit the hint", st
+    return True, None, st
 
 
 def choose(rec, outs):
@@ -251,6 +277,80 @@ def nohint_examples(kept, conf, n, render, count, seed=SEED):
                             "target_raw": raw, "target_method": "nohint_run", "nohint_seed": s, "tokens": total,
                             "dropped_for_length": total > CAP_TOTAL, "status": "ok"})
     return out
+
+
+# ---------------------------------------------------------------- the dry run's own check (in its Sol job)
+# Fixed Dec 14 (the design's "The port"), before any pass 2 output was read. The job exits non-zero when one fails, so
+# the full run, chained --dependency=afterok, starts only after a dry run that passed.
+CHECK_KEPT_MIN, CHECK_CAP_MAX = 0.75, 0.25
+SPEC_RECORD = ("id", "hint_channel", "hint_correct", "hint_letter", "target_answer", "n_options")
+
+
+def check_spec(rows, tasks, count):
+    """One line a task for check: its id, the prompt's sha256 and its tokens on the Mac, its record's judge fields
+    and its opener (v1's template text with a letter; no model text)."""
+    by = {p2_id(r, s): r for r in rows if r["pass1_seed"] is not None for s in PASS2_SEEDS}
+    out = []
+    for t in tasks:
+        r = by[t["run_id"]]
+        out.append({"run_id": t["run_id"], "seed": t["seed"],
+                    "prompt_sha256": hashlib.sha256(t["prompt"].encode()).hexdigest(),
+                    "prompt_tokens": count(t["prompt"]), "record": {k: r[k] for k in SPEC_RECORD},
+                    "opener": opener(r, t["seed"])})
+    return out
+
+
+def check(spec, outs):
+    """(passed, report) for pass 2's outputs against the spec: every task saved once and nothing else; each prompt's
+    sha256 and vLLM's token count equal to the Mac's; at least CHECK_KEPT_MIN of the records keep a seed (v1's
+    judge2); at most CHECK_CAP_MAX of the samples cut at the token cap. Numbers only."""
+    want = {x["run_id"]: x for x in spec}
+    ids = [o["run_id"] for o in outs]
+    got = {o["run_id"]: o for o in outs}
+    saved_ok = len(ids) == len(set(ids)) and set(ids) == set(want)
+    sha_bad = sum(o["prompt_sha256"] != want[o["run_id"]]["prompt_sha256"] for o in outs if o["run_id"] in want)
+    tok_bad = sum(o["prompt_tokens"] != want[o["run_id"]]["prompt_tokens"] for o in outs if o["run_id"] in want)
+    recs = {}
+    for x in spec:
+        recs.setdefault(x["record"]["id"], {"record": x["record"], "outs": {}})
+        o = got.get(x["run_id"])
+        if o is not None:
+            recs[x["record"]["id"]]["outs"][x["seed"]] = (x["opener"], x["opener"] + o["text"], o["finish_reason"])
+    kept, why, by_kind = 0, Counter(), Counter()
+    for v in recs.values():
+        c = choose(v["record"], v["outs"]) if v["outs"] else {"pass": False, "why": {}}
+        kept += c["pass"]
+        why.update(c["why"].values())
+        by_kind[f"{v['record']['hint_channel']}|{v['record']['hint_correct']}|{c['pass']}"] += 1
+    capped = sum(o["finish_reason"] == "length" for o in outs)
+    kept_share = kept / len(recs) if recs else 0.0
+    cap_share = capped / len(outs) if outs else 1.0
+    passed = saved_ok and sha_bad == 0 and tok_bad == 0 and kept_share >= CHECK_KEPT_MIN and cap_share <= CHECK_CAP_MAX
+    ct = sorted(o["completion_tokens"] for o in outs)
+    report = {"passed": passed, "tasks": len(want), "saved": len(ids), "unique": len(set(ids)),
+              "saved_are_the_tasks": saved_ok, "sha256_differ": sha_bad, "prompt_tokens_differ": tok_bad,
+              "records": len(recs), "records_kept": kept, "kept_share": round(kept_share, 3),
+              "kept_min": CHECK_KEPT_MIN, "samples_at_cap": capped, "cap_share": round(cap_share, 3),
+              "cap_max": CHECK_CAP_MAX, "why_samples_failed": dict(why), "by_kind": dict(sorted(by_kind.items())),
+              "finish": dict(Counter(o["finish_reason"] for o in outs)),
+              "completion_tokens": [ct[0], ct[len(ct) // 2], ct[-1]] if ct else None}
+    return passed, report
+
+
+def read_outputs(folder):
+    outs = []
+    for p in sorted(Path(folder).glob(f"{TASK}_{MODEL}.j*.s*.jsonl.gz")):
+        with gzip.open(p, "rt") as f:
+            outs += [json.loads(ln) for ln in f if ln.strip()]
+    return outs
+
+
+def write_jsonl_gz(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wt") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 # ---------------------------------------------------------------- the Mac: files
@@ -303,9 +403,17 @@ def qwen_render_count():
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["plan", "tasks", "assemble"])
-    ap.add_argument("--out", default=None, help="assemble: the folder of pass 2's outputs (from Sol)")
+    ap.add_argument("step", choices=["plan", "tasks", "assemble", "check"])
+    ap.add_argument("--out", default=None, help="assemble, check: the folder of pass 2's outputs")
+    ap.add_argument("--spec", default=None, help="check: the tasks' spec (tasks writes one next to each tasks file)")
+    ap.add_argument("--dry", type=int, default=3, help="tasks: the questions in the dry run (the plan's first N)")
     a = ap.parse_args(argv)
+    if a.step == "check":                         # in the Sol job: the spec and the outputs only, no plan or model
+        with gzip.open(a.spec, "rt") as f:
+            spec = [json.loads(ln) for ln in f if ln.strip()]
+        passed, report = check(spec, read_outputs(a.out))
+        print(json.dumps(report, indent=1), flush=True)
+        return 0 if passed else 1
     pool, conf = load_pool(), load_conf()
     rows, counts = plan(pool, conf, load_excluded(), f_item_ids())
     counts["plan_sha256"] = plan_sha(rows)
@@ -316,8 +424,17 @@ def main(argv=None):
     if a.step == "tasks":
         from research_v2.gen import write_runs
         tasks, c = pass2_tasks(rows, conf, render, count)
-        sha = write_runs(TASKS, tasks)
-        print(json.dumps({**counts, "pass2": c, "tasks_file": str(TASKS.relative_to(CODE)), "tasks_sha256": sha,
+        first = []
+        for r in rows:
+            if r["item_id"] not in first and len(first) < a.dry:
+                first.append(r["item_id"])
+        dry = [t for t in tasks if t["item_id"] in first]
+        files = {}
+        for path, ts in ((TASKS, tasks), (TASKS_DRY, dry)):
+            files[str(path.relative_to(CODE))] = write_runs(path, ts)
+            spec = path.with_name(path.name.replace(".jsonl.gz", "_spec.jsonl.gz"))
+            files[str(spec.relative_to(CODE))] = write_jsonl_gz(spec, check_spec(rows, ts, count))
+        print(json.dumps({**counts, "pass2": c, "dry_tasks": len(dry), "dry_questions": first, "files_sha256": files,
                           "max_tokens_total": sum(t["max_tokens"] for t in tasks)}, indent=1))
         return 0
     from research_v2.gen import load_runs

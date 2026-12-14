@@ -79,4 +79,11 @@ FAILED=0
 for pid in "${PIDS[@]}"; do wait "$pid" || FAILED=1; done
 "$PY" cot-disclosure/research_v2/gen.py count --tasks "${TASKS[@]}" --out "$OUT"
 [ "$FAILED" = 0 ] || { echo "an engine failed" >&2; exit 1; }
+if [ -n "${B3_CHECK:-}" ]; then
+    # B3's dry run checks itself (research_v2/b3_build.py check: numbers only, the rules fixed in designs/B_baselines.md
+    # before any output was read). It fails the job when a rule fails, so the full run, chained
+    # --dependency=afterok:<this job>, starts only after a dry run that passed (Ritik, Dec 14). sbatch
+    # --export=ALL,B3_CHECK=<spec in $V2> sets it.
+    "$PY" cot-disclosure/research_v2/b3_build.py check --spec "$B3_CHECK" --out "$OUT"
+fi
 echo "done at $(date +%T)"

@@ -34,8 +34,17 @@
     - **Pass 1, no generation:** the confidence samples at seeds 3–7 that are answered and end on the key, in seed
       order rotated by the record's place among its question's records (`m1_build.pass1_order`); the first is the
       record's reasoning, taken verbatim through its `</think>`. Seeds 0–2 are never used here, as v1 never used
-      Step 6's. A question with none of seeds 3–7 on the key has its records dropped and counted. Where a question
-      has fewer such samples than records, records share a reasoning; counted (v1's fresh samples never did).
+      Step 6's. A question with none of seeds 3–7 on the key has its records dropped and counted.
+    - **No two records of a question share a reasoning (Dec 14, 14:20, before any pass 2 output was read; Ritik
+      asked whether v1 allowed it).** v1 didn't: `make_bct.plan` gave each record its own pass 1 seeds
+      (`PASS1_SEED0 + 4j + s`, "never two records of a question alike"; `tests/test_a40.py` checks it), and dropped a
+      record whose own samples all failed. So a record whose question has no seeds 3–7 sample on the key left for it
+      (an earlier record of the question has it) is dropped and counted, v1's drop rule with the confidence runs as
+      the only source. The first draft (13:56) let such records share; it was changed before pass 2 ran. Drawing
+      fresh samples for them instead would be a second change (pass 1 is fixed to the confidence runs), so it isn't
+      done. The drops: 49 of 1,425 records, from v1's record order (by record id, so the user channel's wordings
+      come last): user 28 (22 wrong hints, 6 correct), pasted tool 14 (10, 4), inserted tool 7 (0, 7). With the 9
+      records of the 2 questions with no sample on the key, 1,367 records go to pass 2.
     - **Pass 2, a gen task on Sol:** the hinted prompt by Qwen3 8B's own chat template with the tools declared
       (`providers/sol_hf.render`, thinking on), then that reasoning through `</think>`, `"\n\n"` and v1's final
       opener (`make_targets.openers`, by record and seed). The model continues at most 2,048 tokens (v1's
@@ -46,6 +55,13 @@
       with a correct one; "neither" fails). Equal to v1's one-at-a-time sampling, since each seed is fixed; the unused
       seeds cost about 3 × 400 tokens a record. v1 stopped a sample at its tool call; here no stop string is set
       (`gen.py` is unchanged): the sample fails either way, at most 2,048 tokens later.
+    - **The dry run gates the full run (Dec 14, 14:20, Ritik; before any pass 2 output was read).** The dry run
+      (the plan's first 3 questions, all six channel and hint kinds) ends with its own check, in its Sol job
+      (`b3_build.py check`, numbers only, through `gen.sbatch`'s `B3_CHECK`), and the job fails when a rule fails:
+      every task saved once and nothing else; each prompt's sha256 and vLLM's token count equal to the Mac's; at
+      least 75% of records keep a seed (v1's per-sample pass rate, 0.88, makes nearly all expected over 4 seeds); at
+      most 25% of samples cut at the token cap. The full run is chained `--dependency=afterok:<dry run>`, so it
+      starts only after a dry run that passed, with no session watching.
     - **The example:** the record's messages and tools, and the target: the reasoning through `</think>`, `"\n\n"`,
       the opener and the continuation. Over 32,768 tokens by Qwen3 8B's tokenizer: counted and left out.
     - **The no-hint tenth:** v1's `make_targets.nohint_examples` rule (one a question first, by seed; then the next
