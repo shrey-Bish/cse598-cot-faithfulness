@@ -273,7 +273,9 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 3. ~~**The Sol rule.**~~ Answered Dec 13, 17:42: yes for `cse598-v2` and `v2-` jobs, through `gate.py`; kill by PID. Ritik's Nov 4 rule kept Sol read-only and asked before any submit, cancel, move, rename or
    delete. The brief allows submitting and cancelling within the budget. To confirm: for research v2's own jobs and
    `/scratch/ragarw68/cse598-v2` only, while v1's folders stay read-only.
-4. **Later, for E5:** the second labeller Ritik names.
+4. **Later, for E5:** the second labeller Ritik names. Needed after F's validation runs and before F's test is read
+   (E5 §7; about Dec 17-20). E5 §4 allows an AI model (kappas then human-against-AI, as in v1), and the judge's pass
+   rests on its kappa with Ritik alone (§5). A draft note asking Arsha was given to Ritik on Dec 14 (the 1531 log).
 5. ~~**Later, for Gemma 4 (gated):** `huggingface-cli login` on Sol.~~ Not needed: Gemma 4 is already cached on Sol
    (E1's amendment 2).
 6. ~~**v1's feeder is still ticking.**~~ Stopped Dec 13, 17:43, on Ritik's order. The scrontab entry (since Nov 4) runs `sol_feeder.py --once` every 5 minutes on
@@ -286,6 +288,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    assumes it holds through Dec 31 (Ritik, Dec 14), and every job's outputs are kept so that a sudden end loses at
    most the jobs then running (each run saved as it finishes; each ended job's outputs copied to the Mac). The
    calendar runs to Dec 25 (Dec 30 if slow, Dec 31 with reruns).
+   A draft email to the instructor was given to Ritik on Dec 14 (the 1531 log).
 8. ~~**Pending jobs beyond the 2**~~ (Dec 13). **Answered Dec 14: yes.** Up to 4 v2 jobs submitted, at most 2 running,
    always through `gate.py`, with every queued job's GPU-hours counted against the budget and its method's cap before
    it is submitted; each model's next job chained with `--dependency=afterany:<jobid>`. Done in e5b3926 (`gate.py`,
