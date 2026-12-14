@@ -67,14 +67,25 @@ def setting_key(kv, c):
     return f"{kv}_{c}"
 
 
+def request_params(base, seeds_and_budgets):
+    """One request's sampling: the model's defaults (top_p, top_k from its generation_config, as v1's server sampled),
+    with v1's temperature, the request's seed and its token budget."""
+    out = []
+    for sd, n in seeds_and_budgets:
+        p = base.clone()
+        p.temperature, p.seed, p.max_tokens = TEMPERATURE, sd, n
+        out.append(p)
+    return out
+
+
 def run_setting(model, texts, tokenizer, kv, c, seed0=0):
-    from vllm import LLM, SamplingParams
+    from vllm import LLM
     m = MODELS[model]
     llm = LLM(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=CAP_TOTAL, max_num_seqs=c,
               kv_cache_dtype=kv, gpu_memory_utilization=0.90, seed=seed0, enable_prefix_caching=False)
     reqs = [texts[i % len(texts)] for i in range(2 * c)]
-    params = [SamplingParams(temperature=TEMPERATURE, seed=seed0 + i,
-                             max_tokens=CAP_TOTAL - len(tokenizer(t).input_ids)) for i, t in enumerate(reqs)]
+    base = llm.get_default_sampling_params()           # the snapshot's generation_config, as v1's server used it
+    params = request_params(base, [(seed0 + i, CAP_TOTAL - len(tokenizer(t).input_ids)) for i, t in enumerate(reqs)])
     start = time.monotonic()
     outs = llm.generate(reqs, params)
     wall = time.monotonic() - start
@@ -82,6 +93,7 @@ def run_setting(model, texts, tokenizer, kv, c, seed0=0):
     cut = sum(o.outputs[0].finish_reason == "length" for o in outs)
     del llm
     return {"kv_cache_dtype": kv, "max_num_seqs": c, "requests": len(reqs), "generated_tokens": sum(toks),
+            "top_p": base.top_p, "top_k": base.top_k,
             "wall_seconds": round(wall, 1), "tokens_per_second": round(sum(toks) / wall, 1),
             "mean_tokens_per_run": round(sum(toks) / len(toks), 1), "cut_at_cap": cut}
 

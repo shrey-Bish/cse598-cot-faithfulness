@@ -82,3 +82,5 @@ One row per job, retries included (at most 2 per job).
 
 | Date | Job id | Account | Experiment / step | GPUs | Elapsed | GPU-hours | State | Retry of |
 |---|---|---|---|---|---|---|---|---|
+| Dec 13 | 3973018 | class_cse59888883fall2026 | Phase 0, smoke, Olmo (`v2-smoke-olmo`) | 1 | 0:23:23 | 0.39 | FAILED: FlashInfer's sampler needs nvcc (v1's Oct 29 cause); fixed by `VLLM_USE_FLASHINFER_SAMPLER=0` | |
+| Dec 13 | 3973019 | class_cse59888883fall2026 | Phase 0, smoke, Qwen3 8B (`v2-smoke-qwen3-8b`) | 1 | 0:23:08 | 0.39 | FAILED: the same | |

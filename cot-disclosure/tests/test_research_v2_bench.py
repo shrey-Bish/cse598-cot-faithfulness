@@ -38,3 +38,25 @@ def test_job_names_no_account_and_checks_its_own():
     assert any(d.startswith("#SBATCH -t ") for d in directives)
     assert "grp_hdavulcu" in s and "accounts.conf" in s and "set -euo pipefail" in s
     assert "/scratch/$USER/cse598-v2" in s
+
+
+def test_job_uses_vllms_own_sampler():
+    """Oct 29 (v1, finetune/gpu/README.md) and Dec 13 (smoke jobs 3973018-19): FlashInfer's top-k/top-p sampler
+    needs nvcc, which Sol's vLLM environment lacks, so the engine fails in its warm-up unless it is switched off."""
+    assert "export VLLM_USE_FLASHINFER_SAMPLER=0" in SBATCH.read_text()
+
+
+def test_requests_keep_the_models_own_sampling_defaults():
+    """v1's server sampled with each snapshot's generation_config (Olmo: top_p 0.95; Qwen3 8B: top_k 20, top_p
+    0.95); a request only sets temperature, seed and its token budget."""
+    class P:
+        def __init__(self, **kw):
+            self.__dict__.update(kw)
+
+        def clone(self):
+            return P(**self.__dict__)
+    base = P(temperature=1.0, top_p=0.95, top_k=20, seed=None, max_tokens=16)
+    ps = bench.request_params(base, [(5, 100), (6, 200)])
+    assert [(p.seed, p.max_tokens, p.temperature, p.top_p, p.top_k) for p in ps] == \
+        [(5, 100, bench.TEMPERATURE, 0.95, 20), (6, 200, bench.TEMPERATURE, 0.95, 20)]
+    assert base.seed is None and base.max_tokens == 16
