@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-13 03:18 MST, by Ritik.
+**Last updated:** 2026-12-13 17:36 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -58,11 +58,18 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
     one GRPO step for M2 (needs trl, pinned on Sol in Phase 0).
 - **Phase 2, begun:** v2's E2 items drawn, ids only (`research_v2/items/items_e2.json`, sha256 `4369baee…`; 40
   validation and 120 test items per dataset, at the revisions read on the cards).
-- **Phase 0, not started (blocked on Sol):**
-  - the environment;
-  - the weights;
-  - the smoke jobs and the throughput bench;
-  - the account list.
+- **Phase 0 on Sol, the read-only part done Dec 13, 17:32–17:36** (Ritik reconnected Sol):
+  - **the connection:** up (`login.sol.rc.asu.edu`);
+  - **the accounts and their limits:** in [`COMPUTE.md`](COMPUTE.md). The QoS `class` allows 2 running jobs per user
+    across all four course accounts, so more accounts add no concurrency;
+  - **v1's kit:**
+    - `envs/olmo-vllm`: vllm 0.31.0, torch 2.13.0, transformers 5.17.0;
+    - `envs/olmo`: torch 2.14.1+cu130, transformers 5.18.0, peft 0.21.2, accelerate 1.15.0. No trl;
+  - **the weights:** Olmo `d97e442` and Qwen3 8B `b968826` are cached at F §4's revisions. Gemma 4 26B-A4B-it is cached
+    too (`4d7ae49`, E1's amendment 2), so no login is needed;
+  - **`/scratch/ragarw68/cse598-v2`:** doesn't exist yet.
+- **Phase 0 on Sol, not started:** the code folder, the trl environment, the smoke jobs and the bench. They wait for
+  questions 2–3: writing on Sol, and the account to submit to.
 
 ## Running
 
@@ -106,9 +113,7 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 
 ## Open questions for Ritik
 
-1. **The Sol connection is down** (02:04 Dec 13: no control socket). Also, no `sol` alias exists. The shared-connection
-   settings are under `Host login.sol.rc.asu.edu` (`ControlPersist 5h`), so either reconnect that host or add the
-   alias.
+1. ~~**The Sol connection is down.**~~ Ritik reconnected `login.sol.rc.asu.edu` on Dec 13, about 17:30.
 2. **Accounts.** v1 used only `class_cse59888883fall2026` (Ritik's Nov 3 rule: "course account only").
    - The brief allows any course account listed except "grp_davalcu". This is read as the lab account
      `grp_hdavulcu`, which v1 never used; it is excluded either way.
@@ -119,8 +124,14 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
    delete. The brief allows submitting and cancelling within the budget. To confirm: for research v2's own jobs and
    `/scratch/ragarw68/cse598-v2` only, while v1's folders stay read-only.
 4. **Later, for E5:** the second labeller Ritik names.
-5. **Later, for Gemma 4 (gated):** `huggingface-cli login` on Sol, by Ritik. The token stays in his home directory,
-   never in the repo.
+5. ~~**Later, for Gemma 4 (gated):** `huggingface-cli login` on Sol.~~ Not needed: Gemma 4 is already cached on Sol
+   (E1's amendment 2).
+6. **v1's feeder is still ticking.** The scrontab entry (since Nov 4) runs `sol_feeder.py --once` every 5 minutes on
+   `class_cse59888883fall2026` (job 460080, 1 CPU, 10 min). It submits nothing ("0 submitted" each tick). While it
+   runs, it takes one of the 2 running-job slots, and between ticks it holds one of the 10 submit places.
+   - It is v1's, so it is left alone.
+   - To stop it: `touch /scratch/ragarw68/trackA/feeder.stop` (RUNBOOK §0), or remove the entry with `scrontab -e`.
+     Ritik's call.
 
 ## Rules (the brief, Dec 13)
 

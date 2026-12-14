@@ -135,3 +135,11 @@ outputs stay local (`results/research_v2/e1/`).
 - **Still open:** Gemma 4's served revision (Phase 0) and the 16 patching questions (§9's rule).
 
 No hypothesis, metric or reading rule changes.
+
+**2. Dec 13, 17:36 MST, before any E1 run: Gemma 4's revision.** `google/gemma-4-26B-A4B-it` at `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`,
+the snapshot in Sol's Hugging Face cache (`/scratch/ragarw68/hf`).
+- Downloaded Nov 3 for v1's Tracks B and C.
+- Both weight files are present; the first holds 49.9 GB.
+- So no new download, and no login on Sol, is needed for it.
+
+Still open: the 16 patching questions (§9's rule). No hypothesis, metric or reading rule changes.

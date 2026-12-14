@@ -27,14 +27,35 @@
 
 ## Accounts
 
-**Not yet listed:** Sol was unreachable on Dec 13 at 02:04. The table fills from `sacctmgr show assoc user=$USER
-format=account,partition,qos` and `sacctmgr -P show qos <qos>`.
+**Listed Dec 13, 17:33, read-only** (`sacctmgr show assoc user=ragarw68`, `sacctmgr show qos class`). Five
+associations. The four course accounts all use the QoS `class`, and none has limits of its own.
 
-| Account | Partition | QoS | Limits | Permission (noted by Ritik: who, when, scope, until) | May submit |
-|---|---|---|---|---|---|
-| `class_cse59888883fall2026` | public | class | v1's record, listed Oct 27 (`finetune/gpu/sol/accounts.conf`): 960 running GPU-minutes per user (each running job's time left × GPUs); 10 submitted; 24 h max wall; 4 GPUs a job | the CSE 598 course allocation, used by v1. Research use after the semester: **not yet noted** | not until noted |
-| `grp_hdavulcu` | — | — | — | the lab account. **Never submitted to.** The brief's "grp_davalcu" is read as this one | **never** |
-| other course accounts | — | — | — | **not yet noted** | not until noted |
+| Account | Partition | QoS | Permission (noted by Ritik: who, when, scope, until) | May submit |
+|---|---|---|---|---|
+| `class_cse59888883fall2026` | public | class | the CSE 598 course allocation, used by v1. Research use after the semester: **not yet noted** | not until noted |
+| `class_cse598fall2026` | public | class | **not yet noted** | not until noted |
+| `class_cse57268549fall2026` | public | class | **not yet noted** | not until noted |
+| `class_cse579spring2026` | public | class | **not yet noted** | not until noted |
+| `grp_hdavulcu` | debug, private, public | — | the lab account. **Never submitted to.** The brief's "grp_davalcu" is read as this one | **never** |
+
+**The QoS `class`'s limits apply per user, across all four course accounts:**
+- 2 running jobs (`MaxJobsPU`), counting any job in the QoS, CPU-only ones included;
+- 10 submitted (`MaxSubmitPU`);
+- 960 running GPU-minutes (`MaxTRESRunMinsPU`): the sum over running jobs of GPUs × time left;
+- per job: 24 h, 4 GPUs, 32 CPUs, 320 GB (`MaxWall`, `MaxTRES`).
+
+**So more course accounts add no concurrency.**
+- At most 2 jobs run at once, below the brief's 4.
+- The 960 GPU-minutes bound what those jobs may hold: for example, two 1-GPU jobs of 8 hours, or two 4-GPU jobs of
+  2 hours.
+- **At 2 GPUs running all day,** the 800-hour budget takes at least 17 days of queue time. Shorter jobs with more
+  GPUs could go faster.
+- **This bears on PLAN's schedule:** the bench should measure the per-job rate at 1 and at 4 GPUs.
+
+**A job already in the queue (not research v2's):** 460080 `trackA-feeder`.
+- Account `class_cse59888883fall2026`; 1 CPU, 2 GB, 10 minutes, no GPU.
+- Submitted Dec 13 at 17:30:28, to begin at 17:35 (`BeginTime`); no command recorded.
+- When it runs, it takes one of the 2 running slots. It is left to Ritik.
 
 ## Jobs
 
