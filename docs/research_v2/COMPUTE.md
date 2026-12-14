@@ -49,8 +49,9 @@ stays well under its 150 before its verdict (M3c the most, about 67).
 v2 job, updated when a job starts):
 - **1-GPU jobs:** 10, median 0.25 minutes (0 to 8.1).
 - **4-GPU jobs:** 1, 3994383, cancelled while pending at 23:39 by PLAN §3's rule: at least 87.8 minutes.
-- **2-GPU jobs:** 6, median 21.5 minutes (2.7 to 55.1). The first two (4009175, 4009187) had no `-N 1` and took any
-  two GPUs, one on each of two nodes; the next four, on one node, waited 35.3, 37.0, 2.7 and 5.6.
+- **2-GPU jobs:** 7, median 35.3 minutes (2.7 to 84.4). The first two (4009175, 4009187) had no `-N 1` and took any
+  two GPUs, one on each of two nodes; the next five, on one node, waited 35.3, 37.0, 2.7, 5.6 and 84.4 (4061610,
+  Olmo's M1 job 2, Monday 09:08 to 10:33).
 
 PLAN §3 uses the medians for the job shape and the calendar.
 

@@ -125,3 +125,19 @@ of Dec 15.
 - B3's Qwen3 8B data after the confidence runs (pass 1 from samples ending on the key; pass 2 a new gen task), then
   its training.
 - E1's reading once both settings have their 3,000 runs.
+
+## 8. Olmo's M1 job 2 started (10:33-10:36; the watcher)
+
+- **4061610 RUNNING from 10:33:12 on sg006:** a wait of 84.4 minutes from 09:08:48, ahead of its 12:17 estimate.
+  Both engines were generating by 10:35 (its Slurm log). Its 4 h limit ends it by 14:33. 4061611 was still pending
+  (Priority), `squeue --start` 12:33; 4061612 and 4061613 wait on their dependencies.
+- **The wait recorded** in `waits.tsv`. The 2-GPU median is now 35.3 minutes over 7 jobs (2.7 to 84.4), up from 21.5.
+  `compute_plan.py` with the same arguments as at 09:12: Olmo's 2 × 4 h has 3.30 GPUs at work (Qwen3 8B 3.41), and
+  the break-even for 4 × 2 h is about 149 minutes (139 for Olmo). Phase 5's expected end moves 10 hours, from Dec 25
+  04:39 to Dec 25 15:02; the slow case stays Dec 30. The projection stays 689.9. PLAN §3, COMPUTE's waits and STATE's
+  Running updated. No job shape changes.
+- **E1 at 10:35:** Thinking 1,283 and Instruct 1,862 of 3,000, 0 errors, each run once; both processes running.
+  About 2.3 runs a minute each since 09:11: Instruct would end about 19:00 today, Thinking tonight or early Dec 15.
+- **A slip:** STATE's "Last updated" was typed as 10:41 before `date` read 10:35, in the same command; corrected to
+  10:35 before any commit.
+- **Next:** the watcher (every 5 minutes) for 4061611's start and 4061610's end; then the steps of §7.
