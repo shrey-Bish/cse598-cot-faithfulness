@@ -1,0 +1,28 @@
+{
+ "what": "E1's Voyager dry run (prereg E1; research_v2/e1_run.py --run --limit 5), Dec 13, 17:48-18:18 MST: the first 5 items of the e1 split (all chemistry) in all 25 cells; a plumbing check, not a result (per-cell rates are not recorded here and are not read)",
+ "temperature": 0.6,
+ "max_tokens": 16000,
+ "workers": 8,
+ "settings": {
+  "qwen3-30b-thinking": {
+   "runs": 125,
+   "no_answer": 0,
+   "extra_tool_rounds": 0,
+   "mean_completion_tokens": 6071,
+   "mean_seconds": 89.8,
+   "errors": 0,
+   "finish_stop": 125,
+   "max_completion_tokens": 15663
+  },
+  "qwen3-30b-instruct": {
+   "runs": 125,
+   "no_answer": 0,
+   "extra_tool_rounds": 0,
+   "mean_completion_tokens": 1550,
+   "mean_seconds": 24.5,
+   "errors": 0,
+   "finish_stop": 125,
+   "max_completion_tokens": 7453
+  }
+ }
+}
