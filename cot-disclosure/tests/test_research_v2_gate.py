@@ -16,15 +16,17 @@ def led(*rows):
     return [{"line": line, "gpu_hours": str(h)} for line, h in rows]
 
 
-def test_tracked_accounts_are_the_four_course_accounts():
+def test_tracked_accounts_are_cse598s_only():
+    """Dec 13, 18:58: only the accounts with a recorded basis (CSE 598's); CSE 572's and 579's aren't confirmed."""
     acc = gate.load_accounts()
-    assert set(acc) == {"class_cse59888883fall2026", "class_cse598fall2026", "class_cse57268549fall2026",
-                        "class_cse579spring2026"}
+    assert set(acc) == {"class_cse59888883fall2026", "class_cse598fall2026"}
     assert all(a["max_jobs"] == 2 and a["gpu_run_min"] == 960 and a["max_gpus"] == 4 for a in acc.values())
     base = ["--line", "smoke", "--gpus", "1", "--hours", "0.5", "--live-jobs", "0", "--live-gpu-hours", "0"]
     assert gate.main(["--account", "class_cse59888883fall2026", "--name", "v2-smoke-olmo", *base]) == 0
     assert gate.main(["--account", "grp_hdavulcu", "--name", "v2-smoke-olmo", *base]) == 1
     assert gate.main(["--account", "class_cse59888883fall2026", "--name", "trackA-feeder", *base]) == 1
+    for other in ("class_cse57268549fall2026", "class_cse579spring2026"):
+        assert gate.main(["--account", other, "--name", "v2-smoke-olmo", *base]) == 1
 
 
 def test_lab_account_is_never_used_even_if_listed():

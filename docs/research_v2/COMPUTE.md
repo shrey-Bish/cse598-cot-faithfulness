@@ -30,13 +30,20 @@
 **Listed Dec 13, 17:33, read-only** (`sacctmgr show assoc user=ragarw68`, `sacctmgr show qos class`). Five
 associations. The four course accounts all use the QoS `class`, and none has limits of its own.
 
-| Account | Partition | QoS | Permission (noted by Ritik: who, when, scope, until) | May submit |
+| Account | Partition | QoS | Basis for use (as recorded) | May submit |
 |---|---|---|---|---|
-| `class_cse59888883fall2026` | public | class | the CSE 598 course allocation, used by v1. Ritik, Dec 13, 17:42, in session: "rest all granted" (every course account; never `grp_hdavulcu`). Grantor and end date not stated | yes; used first |
-| `class_cse598fall2026` | public | class | Ritik, Dec 13, 17:42, in session: "rest all granted" (every course account; never `grp_hdavulcu`). Grantor and end date not stated | yes |
-| `class_cse57268549fall2026` | public | class | Ritik, Dec 13, 17:42, in session: "rest all granted" (every course account; never `grp_hdavulcu`). Grantor and end date not stated | yes |
-| `class_cse579spring2026` | public | class | Ritik, Dec 13, 17:42, in session: "rest all granted" (every course account; never `grp_hdavulcu`). Grantor and end date not stated | yes |
+| `class_cse59888883fall2026` | public | class | CSE 598's course allocation, which this project belongs to. Ritik, Dec 13, 18:58: any project from the course may use the course's Sol allocation, with no separate permission ("We can do any project from the course Sol, no need of separate permission"). Recorded as his statement of the course's terms; no further grantor is named, and none is to be asked for again. v1 used it | **yes**; used first |
+| `class_cse598fall2026` | public | class | CSE 598's course allocation, which this project belongs to. Ritik, Dec 13, 18:58: any project from the course may use the course's Sol allocation, with no separate permission ("We can do any project from the course Sol, no need of separate permission"). Recorded as his statement of the course's terms; no further grantor is named, and none is to be asked for again | **yes** |
+| `class_cse57268549fall2026` | public | class | another course's allocation (CSE 572). **Not confirmed:** no grantor recorded | **no** |
+| `class_cse579spring2026` | public | class | another course's allocation (CSE 579). **Not confirmed:** no grantor recorded | **no** |
 | `grp_hdavulcu` | debug, private, public | — | the lab account. **Never submitted to.** The brief's "grp_davalcu" is read as this one | **never** |
+
+**Correction (Dec 13, 18:58).** The 17:42 entry ("rest all granted") was corrected on Ritik's instruction, so that the
+record says only what is true.
+- **The CSE 598 accounts:** his statement of the course's terms.
+- **CSE 572's and CSE 579's accounts:** not confirmed. They come out of `accounts.conf`, so `gate.py` refuses them.
+  They would add no capacity anyway, because the limits below are per user.
+- **What ran:** only `class_cse59888883fall2026`.
 
 **The QoS `class`'s limits apply per user, across all four course accounts:**
 - 2 running jobs (`MaxJobsPU`), counting any job in the QoS, CPU-only ones included;
