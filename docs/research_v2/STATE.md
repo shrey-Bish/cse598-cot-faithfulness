@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 14:27 MST, by Ritik.
+**Last updated:** 2026-12-14 15:19 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -163,12 +163,26 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     full run, the 5,664 tasks) was cancelled while pending at 14:16;
   - **4108707** (the gated dry run, 14:22:21-14:23:59 on sg001) **passed its own check**, exit 0: 52 of 52 saved, 0
     sha256 and 0 token differ, 13 of 13 records kept, 0 at the cap, all "stop"; outputs on the Mac, sha256 matching;
-  - **4108710** `v2-gen-b3p2-qwen3-8b` (1 GPU, 3:00, drain 10, out `out/b3p2`; `afterok:4108707`) **running** on
-    sg001 from 14:24:08;
-  - then: its check, the assembly (`b3_build.py assemble`, which writes the tracked
-    `research_v2/sol/b3_qwen3-8b_inputs.json`), the set copied to Sol, and the training
-    (`research_v2/train_lora.py`, `sol/train.sbatch`, dfc1c0b: v1's loop at its a40 settings with Qwen3 8B's own
-    text; tested end to end on a tiny Qwen3 on CPU), a short job first.
+  - **4108710** (pass 2's full run, 14:24:08-15:11:19 on sg001; 0.79 GPU-hours) **COMPLETED**: 5,468 of 5,468
+    saved, 0 lost. Its check (on the Mac, the full spec) **passed**: 0 sha256 and 0 token differ; 1,318 of 1,367
+    records kept (96.4%); 8 samples at the cap. The fewest kept: the inserted tool's correct hints (118 of 155).
+    Outputs on the Mac, sha256 matching;
+  - **the training set** (`b3_build.py assemble`, 15:14; e7ea51a): 1,464 examples, 1,311 train and 153 validation
+    (283 and 32 questions, none in both), 146 of them no-hint (a tenth); tokens median 3,590.5, max 25,520, none over
+    32,768. Dropped: 9 records with no pass 1 sample on the key, 49 sharing a reasoning, 49 where no pass 2 sample
+    passed. Its tracked inputs file `research_v2/sol/b3_qwen3-8b_inputs.json` (`0d087fc4…`, `d628b2cb…`); the set
+    copied to Sol, sha256 matching;
+  - a label fixed before the commit: the assembly first named the 49 sharing records "no pass 1 sample on the key"
+    (both have no pass 1 seed). `skip_reason` now tells them apart; the plan's sha256 is unchanged;
+  - 1 of the 1,464 targets has a second `</think>` in its final answer (an inserted-tool record, train). v1's judge2
+    had no rule on it, so it is kept as v1 would have kept it;
+  - **the training** (`research_v2/train_lora.py`, `sol/train.sbatch`: v1's loop at its a40 settings with Qwen3
+    8B's own text), queued at 15:19 through `gate.py`:
+    - **4117161** `v2-train-b3timing-qwen3-8b` (1 GPU, 0:30): `--timing 12`, v1's S1 (a step on 12 examples over the
+      lengths, the longest included; the peak memory and the predicted hours; no training; 020d80a);
+    - **4117179** `v2-train-b3-qwen3-8b` (1 GPU, 4:00, out `out/b3-train-qwen3-8b`), chained `afterok:4117161`, so it
+      starts only if the longest example fit. If the timing predicts more than about 3.5 hours, a resume job is
+      chained after it (afterany; the loop saves on Slurm's USR1 five minutes before the limit).
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
   - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 461 saved at 01:30 (Dec 14).
@@ -181,7 +195,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     02:00, and Thinking, with the four slots then, on the morning of Dec 15. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 27.75 of 800: Phase 0 7.16, line M1 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34), line B3 0.06 (pass 2's dry runs) (`research_v2/sol/ledger.tsv`). Live at 14:27: 4108710.
+- **GPU-hours used:** 27.75 of 800: Phase 0 7.16, line M1 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34), line B3 0.85 (pass 2's dry runs 0.06, its full run 0.79) (`research_v2/sol/ledger.tsv`). Live at 15:19: 4117161 and 4117179, pending.
 
 ## Next
 
@@ -238,8 +252,8 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
      numbers only), entered in the ledger, waits and COMPUTE, and copied to the Mac. So ~~M1's confidence runs~~
      (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8) are done, Dec 14, 13:41;
    - **B3's Qwen3 8B training data: in progress** (Running, above): the port fixed and built; the 49 sharing
-     records dropped and the dry run made to gate the full run (Ritik, 14:15); the gated dry run passed, pass 2's
-     full run running (4108710, from 14:24);
+     records dropped and the dry run made to gate the full run (Ritik, 14:15); pass 2 done (15:11, its check
+     passed), the set assembled (1,464 examples) and on Sol; the training queued (timing 4117161, then 4117179);
    - ~~the first jobs measure the end-of-job loss and the 2-GPU queue wait~~ (done: PLAN §3);
    - v2's E2 items: done Dec 13 (licences read, amendment 1; drawn, amendment 3).
 

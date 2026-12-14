@@ -1,22 +1,22 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-14 14:27 MST, by Ritik.
+**Last updated:** 2026-12-14 15:19 MST, by Ritik.
 
 **Used so far:** 27.75 of 800 GPU-hours: Phase 0 7.16; 20.53 on line M1 (Phase 2's dry runs 3.37, of which 3.02
-saved nothing; Olmo's two M1 jobs 7.84 and 4.98; Qwen3 8B's 4.33 and its chained job 0.01); 0.06 on line B3 (pass
-2's two dry runs) (the ledger's 25 rows). M1's confidence runs are complete for both models. B3's pass 2 full run
-(4108710) is running since 14:24 (14:27).
+saved nothing; Olmo's two M1 jobs 7.84 and 4.98; Qwen3 8B's 4.33 and its chained job 0.01); 0.85 on line B3 (pass
+2's two dry runs 0.06 and its full run 0.79) (the ledger's 26 rows). M1's confidence runs and B3's pass 2 are
+complete. B3's training is queued (15:19): the timing job 4117161, then the training 4117179 chained afterok.
 
 ## Budget
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 27.75 |
+| The whole phase | 800 | 28.54 |
 | M1, before its validation verdict | 150 | 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34) |
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
-| B3 (a baseline: counted in the 800, no 150 of its own) | — | 0.06 (pass 2's dry runs 4106070 0.033 and 4108707 0.027) |
+| B3 (a baseline: counted in the 800, no 150 of its own) | — | 0.85 (pass 2's dry runs 4106070 0.033 and 4108707 0.027; its full run 4108710 0.786) |
 
 - At most 4 GPU jobs at once in total, or fewer where an account's QoS says so.
 - **GPU-hours per job** come from `sacct -j <id> -X -P -o JobID,Account,ElapsedRaw,AllocTRES`: elapsed seconds × GPUs ÷
@@ -220,4 +220,6 @@ One row per job, retries included (at most 2 per job).
 | Dec 14 | 4106070 | class_cse59888883fall2026 | Phase 2, B3's pass 2 for Qwen3 8B, dry run (`v2-gen-b3p2dry-qwen3-8b`: the first 3 questions' 13 records, 52 tasks; limit 0:30; drain 5) | 1 | 0:01:59 | 0.033 | COMPLETED on sg028 (wait 11.1 min): 52 of 52 saved, 0 lost; engine ready 75.8 s. It ran before the in-job check existed (c362b84) and before the 49 sharing records were dropped (its 52 tasks are the same); the check, run on the Mac, passed. MaxRSS 18,252,024 K (sacct) | |
 | Dec 14 | 4106838 | class_cse59888883fall2026 | Phase 2, B3's pass 2 for Qwen3 8B, full run, chained (`--dependency=afterany:4106070,singleton`) | 1 | 0 | 0 | CANCELLED while pending at 14:16:41: replaced by the afterok chain (Ritik, Dec 14, 14:15), and its tasks were the 5,664 before the drop | |
 | Dec 14 | 4108707 | class_cse59888883fall2026 | Phase 2, B3's pass 2 for Qwen3 8B, dry run with its own check (`B3_CHECK`: `b3_build.py check`, numbers only) | 1 | 0:01:38 | 0.027 | COMPLETED on sg001 (wait 0.3 min), exit 0: 52 of 52 saved, 0 lost, 675 tok/s; the check passed (52 unique, 0 sha256 and 0 token differ, 13 of 13 records kept, 0 at the cap, all "stop") | |
-| Dec 14 | 4108710 | class_cse59888883fall2026 | Phase 2, B3's pass 2 for Qwen3 8B, full run (`v2-gen-b3p2-qwen3-8b`: 5,468 tasks, 1,367 records × seeds 0–3; limit 3:00; drain 10), `--dependency=afterok:4108707,singleton` | 1 | | | RUNNING on sg001 from 14:24:08, 9 s after 4108707 passed | |
+| Dec 14 | 4108710 | class_cse59888883fall2026 | Phase 2, B3's pass 2 for Qwen3 8B, full run (`v2-gen-b3p2-qwen3-8b`: 5,468 tasks, 1,367 records × seeds 0–3; limit 3:00; drain 10), `--dependency=afterok:4108707,singleton` | 1 | 0:47:11 | 0.786 | COMPLETED on sg001 (14:24:08-15:11:19, 9 s after 4108707 passed): 5,468 of 5,468 saved, 0 lost, 554 tok/s; the check (on the Mac, the full spec) passed: 0 sha256 and 0 token differ, 1,318 of 1,367 records kept, 8 samples at the cap. MaxRSS 11,678,140 K (sacct) | |
+| Dec 14 | 4117161 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B, timing (`v2-train-b3timing-qwen3-8b`: `train_lora.py --timing 12`, v1's S1: a step on 12 examples over the lengths, the longest of 25,520 tokens included; limit 0:30) | 1 | | | PENDING from 15:19 | |
+| Dec 14 | 4117179 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B (`v2-train-b3-qwen3-8b`: 1,311 train and 153 validation examples, 2 epochs at v1's a40 settings; limit 4:00), `--dependency=afterok:4117161,singleton` | 1 | | | PENDING from 15:19 (its dependency) | |

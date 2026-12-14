@@ -24,3 +24,4 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-14	4106070	class_cse59888883fall2026	B3	1	119	0.033	COMPLETED (B3 pass 2 dry run, first try: 52 of 52 saved; ran before the in-job check existed, passes it run on the Mac)	
 2026-12-14	4106838	class_cse59888883fall2026	B3	1	0	0.000	CANCELLED while pending (B3 pass 2 full run chained afterany, replaced by an afterok chain on Ritik's word)	
 2026-12-14	4108707	class_cse59888883fall2026	B3	1	98	0.027	COMPLETED (B3 pass 2 dry run, gated: 52 of 52 saved; its in-job check passed, exit 0, so the full run 4108710 started)	
+2026-12-14	4108710	class_cse59888883fall2026	B3	1	2831	0.786	COMPLETED (B3 pass 2 full run: 5,468 of 5,468 saved, 0 lost; its check passed, 1,318 of 1,367 records kept)	

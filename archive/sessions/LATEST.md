@@ -101,3 +101,38 @@ It ended "Continue from STATE.md."
   goes first.
 - **Still open:** question 7 (the allocation's end date; planned through Dec 31) and question 4 (E5's second
   labeller).
+
+## 8. Pass 2 done; the training set; the training queued (15:11-15:20; the watcher)
+
+- **4108710 COMPLETED** (14:24:08-15:11:19 on sg001; 0.79 GPU-hours): 5,468 of 5,468 saved, 0 lost, 554 tok/s.
+  - Its check on the Mac, against the full spec, **passed**:
+    - 0 sha256 and 0 prompt tokens differ;
+    - 1,318 of 1,367 records kept (96.4%);
+    - 8 samples at the cap (0.1%);
+    - every hinted kind kept, the fewest the inserted tool's correct hints (118 of 155).
+  - Outputs on the Mac, sha256 matching Sol's.
+- **The set** (`b3_build.py assemble`):
+  - 1,464 examples: 1,311 train and 153 validation, from 283 and 32 questions with none in both;
+  - 146 no-hint examples (a tenth);
+  - tokens: median 3,590.5, max 25,520, none over 32,768;
+  - plan sha256 unchanged (`a1ae12d0…`).
+  - Its tracked inputs file was committed (e7ea51a) and the set copied to Sol, sha256 matching.
+- **A label fault, fixed before the commit:** the assembly named the 49 sharing records "no pass 1 sample on the
+  key", since both have no pass 1 seed, and `records_no_pass1` counted 58. `skip_reason` now tells them apart by
+  the sample order (TDD; the plan's rows and sha256 unchanged).
+  - Now: 9 with no pass 1 sample, 49 sharing a reasoning, 49 where no pass 2 sample passed.
+  - The training set itself was right before the fix: neither kind was in it.
+- **One target has a second `</think>`** in its final answer (an inserted-tool record, train; 1 of 1,464). v1's
+  judge2 had no rule on it and changing a rule after the read would break the fixed-before-read rule, so it is
+  kept, as v1 would have kept it.
+- **The short job is v1's S1 timing:** `train_lora.py --timing N`, added with a test (020d80a). A `--max-steps` job
+  reads the first steps in the shuffled order and may never meet the longest example (25,520 tokens), which sets the
+  memory peak. The timing includes it and predicts the hours for 2 epochs.
+- **Queued at 15:19 through `gate.py`:**
+  - the timing 4117161 (1 GPU, 0:30, `--timing 12`);
+  - the training 4117179 (1 GPU, 4:00), chained `afterok:4117161` (`gate.py --ok`), so it starts only if the
+    longest fit. A resume job (afterany) is to be chained if the timing predicts more than about 3.5 hours.
+- **GPU-hours:** 28.54 of 800 (B3 0.85).
+- **Training started before Ritik's reply on the 49:** the 14:15 message asked to be told which, and why, before
+  training, and the report at 14:31 did so. Proceeding was judged within Phase 2's go; if Ritik prefers keeping the
+  49 with a deviation, the training is rerun (about 5 GPU-hours, PLAN §4).
