@@ -51,3 +51,18 @@ The drafts were the one thing to do here.
 
 - **The two messages:** whether to send them, and labeller 2's name. An AI model is allowed by E5 §4. The name is
   recorded in E5 §8 by amendment before labelling starts.
+
+## 5. B3's timing passed; the training is running (15:46-15:58; the watcher)
+
+- **4118342, v1's S1 timing** (15:46:10-15:53:00 on sg045, after a wait of 18.9 minutes; 0.11 GPU-hours): COMPLETED,
+  exit 0. The model lookup fixed at 15:26 found the snapshot.
+  - **The examples:** a warm-up, then 12 over the lengths, 542 to 25,521 tokens.
+  - **Memory:** 33.81 GB at the longest, of the A100's 80.
+  - **Speed:** 0.000566 s a token; 1.47 hours predicted for 2 epochs.
+  - **Trainable parameters:** 43,646,976, which is rank 16 on the 7 projections of 36 layers.
+- **No resume job:** the prediction is well inside the 4-hour limit.
+- **4118349, the training,** started at 15:53:47 on sg045, 47 s after the timing ended (`afterok`). At 15:58: 15 of
+  328 optimizer steps, about 10.5 s a step, 28.24 GB.
+- **GPU-hours:** 28.66 of 800 (B3 0.97).
+- **Next:** when it ends, the epoch chosen by validation loss, the adapter, the records; then B3 on validation
+  (Phase 3).

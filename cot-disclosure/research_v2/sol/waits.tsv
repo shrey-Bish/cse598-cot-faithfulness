@@ -23,3 +23,5 @@ job_id	gpus	submit	start	wait_min	note
 4108707	1	2026-12-14T14:22:01	2026-12-14T14:22:21	0.33	B3 pass 2 dry run with the in-job check (B3_CHECK)
 4108710	1	2026-12-14T14:22:01	2026-12-14T14:24:08	0.15	chained after 4108707 (afterok): the wait from its dependency met (4108707 ended 14:23:59), not from submit; on the same node (sg001)
 4117161	1	2026-12-14T15:19:24	2026-12-14T15:19:44	0.33	B3 training timing (failed at 31 s on the snapshot lookup)
+4118342	1	2026-12-14T15:27:15	2026-12-14T15:46:10	18.92	B3 training timing, second try; squeue --start had said 16:23
+4118349	1	2026-12-14T15:27:21	2026-12-14T15:53:47	0.78	chained after 4118342 (afterok): the wait from its dependency met (4118342 ended 15:53:00), not from submit; on the same node (sg045)
