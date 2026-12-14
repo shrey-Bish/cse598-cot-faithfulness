@@ -1,4 +1,5 @@
 #!/bin/bash
+#SBATCH -N 1
 #SBATCH -G a100:1
 #SBATCH -c 8
 #SBATCH --mem=74G
@@ -9,7 +10,7 @@
 #   sbatch -A <account> -p <partition> -q <qos> -t 0:45 -J v2-startup-<label> \
 #       cot-disclosure/research_v2/sol/startup.sbatch <model> <label> [--packed] [--cache] [--tasks N] [--procs N]
 # --procs N: N engines at once, one a GPU (CUDA_VISIBLE_DEVICES=i, label <label>-g<i>), from one unpacked environment,
-#   as a job of N GPUs would start them; submit with -G a100:N -c 8N --mem=(64N+10)G.
+#   as a job of N GPUs would start them; submit with -G a100:N -c 8N --mem=(64N+10)G (-N 1 keeps them on one node).
 # --packed (a): research_v2/sol/pack_env.sh's copy of v1's vLLM environment, unpacked to node-local disk at job start
 #   (jobenv.sh's v2_unpack_base: /tmp when it has room, else /dev/shm, which counts against --mem; so --mem is the
 #   benches' 64 GB + 10 GB for the pack's 8.8 GB, Ritik, Dec 13, 20:44); without it, the environment on /scratch.

@@ -19,7 +19,10 @@ finished. Each finished run is appended at once, as its own gzip member, to this
 (<task>_<model>.j<job>.s<i>.jsonl.gz; e1_run's format), so the end of a job loses only the runs in flight. A member
 cut short at the end is left out when read, and no file is appended to by a later job. A job's summary
 (job_<job>_s<i>.json) records runs finished, runs lost in flight with their tokens so far, and when the drain began:
-compute_plan's end-of-job loss, measured. One job runs a task at a time: sol/gen.sbatch's jobs are named by task and
+compute_plan's end-of-job loss, measured; stopped_by is done, drain, deadline, unknown_output (an output with an id
+this loop didn't add: the job stops at once) or engine_empty (runs still live here while the engine has none: the job
+stops instead of calling step(), which would wait for ever). Runs are matched to outputs by the id passed to
+add_request, not the one it returns (vLLM 0.31 adds 8 random characters to it). One job runs a task at a time: sol/gen.sbatch's jobs are named by task and
 model and submitted with --dependency=singleton.
 
 The M1 confidence task (designs/M1_calibrated-deference.md, Data) is v1's Step 6 (finetune/run_nohint.py):
@@ -204,10 +207,15 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                 k += 1
                 p = base.clone()
                 p.temperature, p.seed, p.max_tokens, p.output_kind = r["temperature"], r["seed"], r["max_tokens"], kind
-                rid = eng.add_request(r["run_id"], r["prompt"], p)
-                live[rid] = {"run": r, "t0": now, "tokens": 0, "text": [], "prompt_tokens": None}
+                # keyed by the id passed in: vLLM 0.31 returns its own internal id ("<id>-<8 random characters>"),
+                # while each output carries the id passed in (Dec 14: 4009175 and 4009187 lost every run to this)
+                eng.add_request(r["run_id"], r["prompt"], p)
+                live[r["run_id"]] = {"run": r, "t0": now, "tokens": 0, "text": [], "prompt_tokens": None}
             if not live:
                 stopped_by = "done" if k == len(todo) else "drain"
+                break
+            if not eng.has_unfinished_requests():                     # step() would wait for ever (get_output)
+                stopped_by = "engine_empty"
                 break
             for o in eng.step():
                 st = live.get(o.request_id)
@@ -232,6 +240,9 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                     finished += 1
                     fin_tokens += st["tokens"]
                     del live[o.request_id]
+            if unknown:                                               # this step's known runs are saved; stop now
+                stopped_by = "unknown_output"
+                break
     finally:
         w.close()
     t_end = clock()
@@ -246,6 +257,8 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
     (Path(out) / f"job_{job}_s{i}.json").write_text(json.dumps(summary, indent=1) + "\n")
     if unknown:
         raise RuntimeError(f"{unknown} outputs with request ids this loop didn't add")
+    if stopped_by == "engine_empty":
+        raise RuntimeError(f"the engine has nothing unfinished, with {len(live)} runs still live in this loop")
     return summary
 
 

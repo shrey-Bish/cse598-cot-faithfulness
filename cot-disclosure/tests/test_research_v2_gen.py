@@ -40,23 +40,36 @@ class Out:
         self.request_id, self.outputs, self.finished, self.prompt_token_ids = rid, [c], finished, prompt_ids
 
 
-class Engine:
-    """Each step: every live request gets one token ("t"); a request finishes after `length(seed)` tokens. Each step
-    takes `step_s` seconds of the fake clock."""
+class Blocked(Exception):
+    """vLLM's step() with nothing unfinished waits for ever (get_output on an empty queue): jobs 4009175 and 4009187,
+    Dec 14, ran to their limit that way. The fake raises instead."""
 
-    def __init__(self, clock, length=lambda seed: 3, step_s=1.0, rename=False):
-        self.clock, self.length, self.step_s, self.rename = clock, length, step_s, rename
-        self.live, self.added, self.max_live = {}, [], 0
+
+class Engine:
+    """Like vLLM 0.31's LLMEngine: add_request returns an internal id (the id passed plus 8 random characters), while
+    every output carries the id passed in; step() with nothing unfinished blocks (here: raises Blocked). Each step:
+    every live request gets one token ("t"); a request finishes after `length(seed)` tokens. Each step takes `step_s`
+    seconds of the fake clock. rename: outputs carry an id that wasn't passed in; drop: requests are lost."""
+
+    def __init__(self, clock, length=lambda seed: 3, step_s=1.0, rename=False, drop=False):
+        self.clock, self.length, self.step_s, self.rename, self.drop = clock, length, step_s, rename, drop
+        self.live, self.added, self.max_live, self.steps = {}, [], 0, 0
 
     def add_request(self, rid, prompt, p):
         assert p.output_kind == "delta" and p.temperature == 0.6
         self.added.append((rid, p.seed, p.max_tokens))
-        rid2 = rid + "#x" if self.rename else rid
-        self.live[rid2] = {"p": p, "n": 0, "first": True}
+        if not self.drop:
+            self.live[rid + "#x" if self.rename else rid] = {"p": p, "n": 0, "first": True}
         self.max_live = max(self.max_live, len(self.live))
-        return rid
+        return rid + "-1a2b3c4d"
+
+    def has_unfinished_requests(self):
+        return bool(self.live)
 
     def step(self):
+        if not self.live:
+            raise Blocked("step() with nothing unfinished")
+        self.steps += 1
         self.clock.t += self.step_s
         outs = []
         for rid, st in list(self.live.items()):
@@ -150,11 +163,31 @@ def test_a_run_cut_short_at_a_files_end_is_left_out(tmp_path):
     assert s["finished"] == 1 and [a[0] for a in eng.added] == ["m1conf:olmo:q3:3"]
 
 
-def test_outputs_it_did_not_add_stop_the_job(tmp_path):
+def test_outputs_are_matched_by_the_id_passed_in_not_the_one_returned(tmp_path):
+    # vLLM 0.31's add_request returns "<id>-<8 random characters>"; its outputs carry "<id>" (Dec 14: 4009175, 4009187)
     clock = Clock()
-    with pytest.raises(RuntimeError):
-        go(runs(2), tmp_path, clock, Engine(clock, rename=True))
-    assert json.loads((tmp_path / "job_j1_s0.json").read_text())["unknown_outputs"] > 0
+    eng = Engine(clock)
+    s = go(runs(5), tmp_path, clock, eng)
+    assert s["finished"] == 5 and s["unknown_outputs"] == 0 and s["stopped_by"] == "done"
+    assert set(gen.saved(tmp_path, "m1conf", "olmo")) == {r["run_id"] for r in runs(5)}
+
+
+def test_outputs_it_did_not_add_stop_the_job_at_once(tmp_path):
+    clock = Clock()
+    eng = Engine(clock, rename=True)
+    with pytest.raises(RuntimeError, match="didn't add"):
+        go(runs(2), tmp_path, clock, eng)
+    s = json.loads((tmp_path / "job_j1_s0.json").read_text())
+    assert s["unknown_outputs"] > 0 and s["stopped_by"] == "unknown_output" and eng.steps == 1
+
+
+def test_an_engine_with_nothing_unfinished_is_never_stepped(tmp_path):
+    clock = Clock()
+    eng = Engine(clock, drop=True)                                     # the engine lost the runs the loop added
+    with pytest.raises(RuntimeError, match="nothing unfinished"):
+        go(runs(2), tmp_path, clock, eng)
+    s = json.loads((tmp_path / "job_j1_s0.json").read_text())
+    assert s["stopped_by"] == "engine_empty" and s["lost_in_flight"] == 2 and eng.steps == 0
 
 
 def test_a_run_id_twice_in_the_tasks_is_refused(tmp_path):
@@ -200,3 +233,10 @@ def test_the_job_script_runs_one_engine_a_gpu_one_job_a_task_at_a_time():
     assert 'CUDA_VISIBLE_DEVICES=${GPU[$i]}' in s and '--shard "$i/$PROCS"' in s     # Slurm's GPUs, not 0..N-1
     assert "squeue -h -j \"$SLURM_JOB_ID\" -o %e" in s                               # the deadline is the job's end
     assert 'refused: $OUT is outside $V2' in s and "grp_hdavulcu" in s
+
+
+def test_every_job_script_of_several_gpus_asks_for_one_node():
+    # -G a100:2 without -N 1 gave 4009175 and 4009187 a GPU on each of two nodes (sg005, sg016); the script saw one
+    for name in ("gen.sbatch", "startup.sbatch"):
+        s = (CODE / "research_v2" / "sol" / name).read_text()
+        assert "\n#SBATCH -N 1\n" in s, name

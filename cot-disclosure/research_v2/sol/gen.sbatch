@@ -1,4 +1,5 @@
 #!/bin/bash
+#SBATCH -N 1
 #SBATCH -c 8
 #SBATCH --mem=74G
 #SBATCH -o /scratch/%u/cse598-v2/slurm/%x-%j.out
@@ -9,7 +10,9 @@
 #   sbatch -A <account> -p public -q class -t 4:00:00 -G a100:2 -c 16 --mem=138G -J v2-gen-<task>-<model> \
 #       --dependency=singleton cot-disclosure/research_v2/sol/gen.sbatch <model> <drain_min> <out> <tasks...>
 # <out> and the tasks files are in $V2 (a relative path is from $V2). Memory: 64 GB an engine (the Dec 13 benches)
-# plus 10 GB for the pack in /dev/shm (Ritik, Dec 13, 20:44); -c 8 a GPU.
+# plus 10 GB for the pack in /dev/shm (Ritik, Dec 13, 20:44); -c 8 a GPU. -N 1: without it Slurm may put the GPUs on
+# different nodes, and -c and --mem then count per node (Dec 14: 4009175 and 4009187 got a GPU on each of two nodes,
+# and the script saw one).
 # The deadline is the job's end as squeue gives it; gen.py stops admitting runs <drain_min> minutes before it and stops
 # 60 s before it. Every write stays in $V2 or this job's node-local folder (Ritik's Sol rule, Dec 13).
 set -euo pipefail
