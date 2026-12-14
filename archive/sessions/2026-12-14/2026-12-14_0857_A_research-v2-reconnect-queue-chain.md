@@ -153,3 +153,21 @@ of Dec 15.
   expected end Dec 25, 15:41 (40 minutes later than at 10:33); the slow case Dec 30; the projection 689.9. PLAN §3,
   COMPUTE's waits and STATE's Running updated; no job shape changes.
 - **Next:** the watcher for 4061610's end (by 14:33) and 4061611's (by 15:31); then the steps of §7.
+
+## 10. Olmo's confidence runs complete (13:02-13:09; the watcher)
+
+- **4061610 COMPLETED** at 13:02:39 on sg006 (2:29:27, 4.98 GPU-hours): both shards `done` (442 and 522 saved), 0
+  lost in flight, 0 unknown, 0 not admitted; the engines ready 91 s after start; about 521 tokens/s an engine. Shard
+  0 ended 20.7 minutes before shard 1, its GPU idle until the job ended (about 0.35 GPU-hours).
+- **The check of the runs** (numbers only, piped to Sol's python, nothing written on Sol), over 4033879 and
+  4061610: 2,650 of 2,650 saved, each once, every task saved; 530 questions × seeds 3–7; prompt tokens equal to the
+  Mac's and sha256 matching for all; none over 32,768; temperature 0.6, top_p 0.95, top_k 0; 2,611 "stop" and 39 at
+  the token cap; completion tokens 459–32,585 (mean 8,735, median 7,773); no empty text.
+- **Cost:** 12.82 GPU-hours for Olmo's two jobs, against about 20 of PLAN §4's 29.4 for both models' confidence
+  runs: shorter runs (8,735 tokens against 12,675 planned) at a faster rate (about 520 tokens/s against 400).
+- **4061612 cancelled** while pending at 13:07, by its id (its dependency met, `squeue --start` 14:53): nothing was
+  left, so it would have ended without an engine; the cancel frees a slot of the 4.
+- **Records:** `ledger.tsv` (20 rows: 23.35 GPU-hours, M1 16.20; 39.35 and 32.20 with Qwen3 8B's two jobs at their
+  limits), COMPUTE's rows and totals, STATE's Running. Outputs copied to the Mac (4 files, sha256 matching Sol's).
+- **Next:** Qwen3 8B's 4061611 ends by 15:31, and 4061613 carries on what it leaves; then B3's Qwen3 8B data.
+  Olmo's next GPU work is in Phase 3, after the code for its tasks.

@@ -1,16 +1,16 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-14 09:07 MST, by Ritik.
+**Last updated:** 2026-12-14 13:08 MST, by Ritik.
 
-**Used so far:** 18.37 of 800 GPU-hours: Phase 0 7.16, and 11.22 on line M1 (Phase 2's dry runs 3.37, of which 3.02
-saved nothing, and Olmo's first M1 job 7.84) (the ledger's 18 rows).
+**Used so far:** 23.35 of 800 GPU-hours: Phase 0 7.16, and 16.20 on line M1 (Phase 2's dry runs 3.37, of which 3.02
+saved nothing, and Olmo's two M1 jobs 7.84 and 4.98) (the ledger's 20 rows).
 
 ## Budget
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 18.37 |
-| M1, before its validation verdict | 150 | 11.22 (the dry runs 3.37, 3.02 of it failed; Olmo's job 1, 7.84) |
+| The whole phase | 800 | 23.35 |
+| M1, before its validation verdict | 150 | 16.20 (the dry runs 3.37, 3.02 of it failed; Olmo's jobs 1 and 2, 7.84 and 4.98) |
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
@@ -203,3 +203,5 @@ One row per job, retries included (at most 2 per job).
 | Dec 14 | 4027395 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; the same) | 2 | 0:11 | 0.006 | FAILED on sg041 (wait 37.0 min) at the unpack: 3 of the 27 parallel tars, "Cannot mkdir: No such file or directory", on site-packages' children. The parts share parents no part holds, and GNU tar 1.30 can give up when another tar makes a missing parent first (a Sol test: 37 of 40 parallel extractions failed, 0 of 40 with the parents made first). Fixed in 44cea84 (`jobenv.sh`'s `v2_unpack`) | 4009187 |
 | Dec 14 | 4033876 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run, third try, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; 44cea84) | 2 | 2:53 | 0.096 | COMPLETED on sg002 (wait 2.7 min). 40 of 40 saved, each once (22 and 18 by 2 engines, 873 and 670 tokens/s at that load); vLLM's prompt tokens equal the Mac's for every run; prompt hashes match; none over 32,768; seeds 0–7, 8 a question; temperature 0.6, top_p 0.95, top_k 20 (the snapshot's); all "stop"; completion tokens 1,850–6,640 (mean 3,561); 0 unknown, 0 lost. MaxRSS 21.3 GB | 4027395 |
 | Dec 14 | 4033879 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, job 1 (`v2-gen-m1conf-olmo`: 2,650 runs, 530 questions × seeds 3–7; 2 engines; drain 30 min; limit 4:00, 16 CPUs, 138 GB; out `out/m1conf`) | 2 | 3:55:15 | 7.842 | COMPLETED on sg002 (wait 5.6 min; it started as 4033876 ended). 1,686 of 2,650 saved (847 and 839), stopped by the drain with 964 not admitted, 0 lost in flight, 0 unknown; prompt tokens, hashes and the cap as above; 1,659 "stop" and 27 at the token cap ("length"); completion tokens 529–32,540 (mean 8,633, against the plan's 12,240); about 555 tokens/s an engine at full load (the bench: 461). The engines were ready 88 s after `gen.py` started. **The end-of-job loss, measured:** the drain's tail ran 20.9 and 25.1 minutes, worth 13.2 and 13.9 minutes of an engine's full-rate work, against compute_plan's assumed 12.2. MaxRSS 23.3 GB | |
+| Dec 14 | 4061610 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, job 2 (`v2-gen-m1conf-olmo`: the 964 runs job 1 left; 2 engines; drain 30 min; limit 4:00, 16 CPUs, 138 GB; out `out/m1conf`; submitted 09:08 through `gate.py`) | 2 | 2:29:27 | 4.982 | COMPLETED on sg006 (wait 84.4 min). Both shards done (442 and 522), 0 lost in flight, 0 unknown, 0 not admitted; the engines ready 91 s after `gen.py` started; about 521 tokens/s an engine; shard 0 ended 20.7 minutes before shard 1, its GPU idle until the job's end. **Olmo's confidence runs complete:** 2,650 of 2,650 saved over 4033879 and 4061610, each once, 530 questions × seeds 3–7; prompt tokens equal to the Mac's and sha256 matching for all 2,650; none over 32,768; temperature 0.6, top_p 0.95, top_k 0; 2,611 "stop" and 39 at the token cap; completion tokens 459–32,585 (mean 8,735, median 7,773). 12.82 GPU-hours for Olmo's two jobs (PLAN §4's line, 29.4 for both models, had about 20 for Olmo). Outputs copied to the Mac, sha256 matching. MaxRSS 20.9 GB | |
+| Dec 14 | 4061612 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, chained job 3 (`--dependency=afterany:4061610,singleton`) | 2 | 0 | 0 | CANCELLED while pending at 13:07 (its dependency met, `squeue --start` 14:53): 4061610 had finished Olmo's task, so it would have ended without an engine; the cancel frees a slot of the 4 | |

@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 11:35 MST, by Ritik.
+**Last updated:** 2026-12-14 13:08 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -101,15 +101,18 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 
 - **Sol reconnected** (Ritik, Dec 14, by 08:57: the VPN had dropped at 02:23). Both jobs had ended while the Mac was
   cut off; read at 08:58-09:05.
-- **M1's confidence runs, 4 jobs live** (submitted Dec 14, 09:08-09:09 through `gate.py`, at e5b3926; each 2 GPUs on
-  one node × 4 h, comment `line=M1`, out `/scratch/ragarw68/cse598-v2/out/m1conf`):
+- **M1's confidence runs, 4 jobs submitted** (Dec 14, 09:08-09:09 through `gate.py`, at e5b3926; each 2 GPUs on one
+  node × 4 h, comment `line=M1`, out `/scratch/ragarw68/cse598-v2/out/m1conf`); 2 live at 13:08 (4061611, 4061613):
   - **4061610** `v2-gen-m1conf-olmo`, Olmo job 2: the 964 runs left of 2,650, drain 30 minutes;
   - **4061611** `v2-gen-m1conf-qwen3-8b`, Qwen3 8B job 1: 4,240 runs, drain 10 minutes;
   - **4061612** (Olmo) and **4061613** (Qwen3 8B), each chained after its model's job
     (`--dependency=afterany:<job>,singleton`). Each carries on if the first doesn't finish its task, and ends in
     seconds, without loading a model, if it does (`gen.py`'s `nothing_to_do`).
-  - **4061610 RUNNING since 10:33:12 on sg006** (a wait of 84.4 minutes, ahead of its 12:17 estimate); its limit
-    ends it by 14:33.
+  - **4061610 COMPLETED** (10:33:12-13:02:39 on sg006, a wait of 84.4 minutes; 4.98 GPU-hours): the 964 left
+    saved, 0 lost. **Olmo's confidence runs are complete:** 2,650 of 2,650, each once, over 4033879 and 4061610;
+    prompt tokens equal to the Mac's and hashes matching for all; none over 32,768; 39 at the token cap; 12.82
+    GPU-hours for the two jobs (about 20 planned). Outputs copied to the Mac, sha256 matching.
+  - **4061612** (Olmo's chained job 3) **cancelled while pending** at 13:07: nothing was left for it.
   - **4061611 RUNNING since 11:31:22 on sg022** (a wait of 142.5 minutes, ahead of its 12:55 estimate); its limit
     ends it by 15:31. Both were writing runs at 11:35.
   - The 2-GPU median wait is now 36.1 minutes (8 jobs): the calendar's expected end is Dec 25, 15:41 (PLAN §3).
@@ -146,7 +149,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     02:00, and Thinking, with the four slots then, on the morning of Dec 15. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 18.37 of 800: Phase 0 7.16, line M1 11.22 (the dry runs 3.37, 3.02 of it failed; Olmo's job 1 7.84) (`research_v2/sol/ledger.tsv`). With the 4 live jobs counted at their limits: 50.37, M1 43.22.
+- **GPU-hours used:** 23.35 of 800: Phase 0 7.16, line M1 16.20 (the dry runs 3.37, 3.02 of it failed; Olmo's jobs 1 and 2, 7.84 and 4.98) (`research_v2/sol/ledger.tsv`). With the 2 live jobs counted at their limits: 39.35, M1 32.20.
 
 ## Next
 
@@ -197,9 +200,9 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
      prompts match v1's Step 6 prompts by sha256 and token count;
    - ~~the dry runs~~ (5 questions a model): Olmo's passed on its second try (4027367), Qwen3 8B's on its third
      (4033876);
-   - the full runs at 2 GPUs × 4 h: Olmo 2,650 runs, job 1 done (4033879: 1,686 saved, 7.84 GPU-hours), job 2
-     4061610 for the 964 left; Qwen3 8B 4,240 (about 9 GPU-hours planned), job 1 4061611; each chained to a next
-     (4061612, 4061613). When each ends: its summary and a check of its runs (numbers only, as for 4033879), its
+   - the full runs at 2 GPUs × 4 h: ~~Olmo 2,650 runs~~ (done 13:02: 4033879 and 4061610, 12.82 GPU-hours; its
+     chained 4061612 cancelled, nothing left); Qwen3 8B 4,240 (about 9 GPU-hours planned), job 1 4061611, chained
+     to 4061613. When each ends: its summary and a check of its runs (numbers only, as for 4033879), its
      ledger, waits and COMPUTE rows, and its outputs copied to the Mac;
    - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8), at 2 GPUs × 4 h;
    - B3's Qwen3 8B training data;
