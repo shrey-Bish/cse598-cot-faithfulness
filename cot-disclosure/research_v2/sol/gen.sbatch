@@ -1,0 +1,76 @@
+#!/bin/bash
+#SBATCH -c 8
+#SBATCH --mem=74G
+#SBATCH -o /scratch/%u/cse598-v2/slurm/%x-%j.out
+# Research v2, from Phase 2: generation (cot-disclosure/research_v2/gen.py), one engine a GPU, each on its shard of the
+# runs (PLAN section 3's job shape): the packed environment unpacked to node-local disk, the warm caches in $V2/cache,
+# several tasks for one served model, prefix caching off, a drain before the job's end. Submitted only after
+# research_v2/sol/gate.py passes, named by task and model, one job a name at a time:
+#   sbatch -A <account> -p public -q class -t 4:00:00 -G a100:2 -c 16 --mem=138G -J v2-gen-<task>-<model> \
+#       --dependency=singleton cot-disclosure/research_v2/sol/gen.sbatch <model> <drain_min> <out> <tasks...>
+# <out> and the tasks files are in $V2 (a relative path is from $V2). Memory: 64 GB an engine (the Dec 13 benches)
+# plus 10 GB for the pack in /dev/shm (Ritik, Dec 13, 20:44); -c 8 a GPU.
+# The deadline is the job's end as squeue gives it; gen.py stops admitting runs <drain_min> minutes before it and stops
+# 60 s before it. Every write stays in $V2 or this job's node-local folder (Ritik's Sol rule, Dec 13).
+set -euo pipefail
+V2=/scratch/$USER/cse598-v2
+cd "$V2"
+ACC=${SLURM_JOB_ACCOUNT:-}
+case "$ACC" in grp_hdavulcu|grp_davalcu|"") echo "refused: account '$ACC'" >&2; exit 1 ;; esac
+grep -v '^#' cot-disclosure/research_v2/sol/accounts.conf | awk '{print $1}' | grep -qx "$ACC" \
+    || { echo "refused: $ACC isn't in research_v2/sol/accounts.conf" >&2; exit 1; }
+[ $# -ge 4 ] || { echo "usage: gen.sbatch <model> <drain_min> <out> <tasks...>" >&2; exit 1; }
+MODEL=$1 DRAIN=$2 OUT=$3
+shift 3
+case "$OUT" in /*) ;; *) OUT=$V2/$OUT ;; esac
+case "$OUT" in "$V2"/*) ;; *) echo "refused: $OUT is outside $V2" >&2; exit 1 ;; esac
+TASKS=()
+for t in "$@"; do
+    case "$t" in /*) ;; *) t=$V2/$t ;; esac
+    [ -f "$t" ] || { echo "no tasks file $t" >&2; exit 1; }
+    TASKS+=("$t")
+done
+mkdir -p "$OUT"
+END=""
+for try in 1 2 3; do
+    END=$(squeue -h -j "$SLURM_JOB_ID" -o %e 2>/dev/null || true)
+    case "$END" in 20*) break ;; esac
+    sleep 10
+done
+DEADLINE=$(date -d "$END" +%s) || { echo "no end time from squeue: '$END'" >&2; exit 1; }
+echo "job $SLURM_JOB_ID on $(hostname): ends $END ($DEADLINE); drain $DRAIN min; GPUs ${CUDA_VISIBLE_DEVICES:-none}"
+export HF_HOME=/scratch/$USER/hf HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
+export VLLM_USE_FLASHINFER_SAMPLER=0      # vLLM's own sampler (no nvcc on Sol; v1, Oct 29)
+. cot-disclosure/research_v2/sol/jobenv.sh
+v2_caches "$V2/cache"
+IFS=, read -ra GPU <<< "${CUDA_VISIBLE_DEVICES:?no GPUs in this job}"
+PROCS=${#GPU[@]}
+LOCAL=""
+cleanup() { [ -n "$LOCAL" ] && rm -rf "$LOCAL"; }
+trap cleanup EXIT
+MAN=$V2/envpack/olmo-vllm.manifest                         # written by pack_env.sh after its check
+[ -f "$MAN" ] || { echo "no pack: $MAN missing" >&2; exit 1; }
+NEED_KB=$(( $(awk '$1 == "bytes" {print $2}' "$MAN") / 1024 ))
+FREE_TMP=$(df -Pk /tmp | awk 'NR==2 {print $4}') FREE_SHM=$(df -Pk /dev/shm | awk 'NR==2 {print $4}')
+BASE=$(v2_unpack_base "$NEED_KB" "$FREE_TMP" "$FREE_SHM" "${SLURM_MEM_PER_NODE:?}" $((65536 * PROCS)))
+LOCAL=$BASE/v2env-$SLURM_JOB_ID
+mkdir -p "$LOCAL"
+export LOCAL
+ls "$V2"/envpack/part-*.tar.lz4 | xargs -P 8 -I{} sh -c 'lz4 -dc "$1" | tar -x -C "$LOCAL"' _ {}
+GOT=$(find "$LOCAL" -type f | wc -l)
+WANT=$(awk '$1 == "files" {print $2}' "$MAN")
+[ "$GOT" = "$WANT" ] || { echo "unpacked $GOT files, the pack has $WANT" >&2; exit 1; }
+PY=$LOCAL/olmo-vllm/bin/python
+[ -x "$PY" ] || { echo "no vLLM Python at $PY" >&2; exit 1; }
+echo "unpacked $GOT files to $LOCAL at $(date +%T)"
+PIDS=()
+for i in $(seq 0 $((PROCS - 1))); do
+    CUDA_VISIBLE_DEVICES=${GPU[$i]} "$PY" cot-disclosure/research_v2/gen.py run --model "$MODEL" --tasks "${TASKS[@]}" \
+        --out "$OUT" --deadline "$DEADLINE" --drain-min "$DRAIN" --shard "$i/$PROCS" &
+    PIDS+=($!)
+done
+FAILED=0
+for pid in "${PIDS[@]}"; do wait "$pid" || FAILED=1; done
+"$PY" cot-disclosure/research_v2/gen.py count --tasks "${TASKS[@]}" --out "$OUT"
+[ "$FAILED" = 0 ] || { echo "an engine failed" >&2; exit 1; }
+echo "done at $(date +%T)"

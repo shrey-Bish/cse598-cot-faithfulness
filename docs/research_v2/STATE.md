@@ -193,6 +193,11 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    Dec 24 (Dec 29 if slow, Dec 31 with reruns). The spring 2026 CSE 579 class account is still among Ritik's accounts,
    a sign that class accounts outlast their semester. Could Ritik confirm the date with the course staff or Research
    Computing?
+8. **Pending jobs beyond the 2** (Dec 13). `gate.py` counts running and pending jobs against Ritik's cap of 2, so
+   no job can wait in the queue behind two running ones, and the GPUs sit idle between a job's end and the next
+   submission. The QoS allows 10 submitted. May jobs wait in the queue beyond the 2 running (for example 2 running and
+   up to 4 pending)? With the cap as it is, the calendar holds only while a session runs, and Phase 5 would end about
+   Dec 28 at 16 hours of sessions a day (PLAN §3).
 
 ## Rules (the brief, Dec 13)
 

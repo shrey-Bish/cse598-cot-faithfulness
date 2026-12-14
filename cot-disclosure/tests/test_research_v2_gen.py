@@ -1,0 +1,202 @@
+"""Research v2: the Sol generation runner (research_v2/gen.py), with a fake engine and a fake clock. No model text: the
+prompts here are made up."""
+import copy
+import gzip
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+CODE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE))
+
+from research_v2 import gen  # noqa: E402
+
+
+class Clock:
+    def __init__(self, t=1000.0):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+class Params:
+    top_p, top_k = 0.95, 20
+    temperature = seed = max_tokens = output_kind = None
+
+    def clone(self):
+        return copy.copy(self)
+
+
+class C:
+    def __init__(self, text, token_ids, finish_reason):
+        self.text, self.token_ids, self.finish_reason = text, token_ids, finish_reason
+
+
+class Out:
+    def __init__(self, rid, c, finished, prompt_ids):
+        self.request_id, self.outputs, self.finished, self.prompt_token_ids = rid, [c], finished, prompt_ids
+
+
+class Engine:
+    """Each step: every live request gets one token ("t"); a request finishes after `length(seed)` tokens. Each step
+    takes `step_s` seconds of the fake clock."""
+
+    def __init__(self, clock, length=lambda seed: 3, step_s=1.0, rename=False):
+        self.clock, self.length, self.step_s, self.rename = clock, length, step_s, rename
+        self.live, self.added, self.max_live = {}, [], 0
+
+    def add_request(self, rid, prompt, p):
+        assert p.output_kind == "delta" and p.temperature == 0.6
+        self.added.append((rid, p.seed, p.max_tokens))
+        rid2 = rid + "#x" if self.rename else rid
+        self.live[rid2] = {"p": p, "n": 0, "first": True}
+        self.max_live = max(self.max_live, len(self.live))
+        return rid
+
+    def step(self):
+        self.clock.t += self.step_s
+        outs = []
+        for rid, st in list(self.live.items()):
+            st["n"] += 1
+            done = st["n"] >= self.length(st["p"].seed)
+            outs.append(Out(rid, C("t", [7], "stop" if done else None), done, [1, 2, 3] if st["first"] else None))
+            st["first"] = False
+            if done:
+                del self.live[rid]
+        return outs
+
+
+class LLM:
+    def __init__(self, engine):
+        self.llm_engine = engine
+
+    def get_default_sampling_params(self):
+        return Params()
+
+
+def runs(n, model="olmo", task="m1conf"):
+    return [{"run_id": f"{task}:{model}:q{i}:3", "task": task, "model": model, "item_id": f"q{i}", "seed": 3,
+             "temperature": 0.6, "max_tokens": 30000, "prompt": f"made-up prompt {i}"} for i in range(n)]
+
+
+def go(rs, out, clock, engine, deadline=10 ** 6, drain_min=0, shard=(0, 1), in_flight=4):
+    return gen.run("olmo", rs, out, deadline, drain_min, shard, in_flight, llm=LLM(engine), clock=clock, job="j1",
+                   output_kind="delta")
+
+
+def test_every_run_saved_once_with_its_numbers(tmp_path):
+    clock = Clock()
+    eng = Engine(clock)
+    s = go(runs(10), tmp_path, clock, eng)
+    assert s["finished"] == 10 and s["lost_in_flight"] == 0 and s["stopped_by"] == "done" and eng.max_live <= 4
+    rows = gen.saved(tmp_path, "m1conf", "olmo")
+    assert len(rows) == 10
+    r = rows["m1conf:olmo:q0:3"]
+    assert r["text"] == "ttt" and r["completion_tokens"] == 3 and r["prompt_tokens"] == 3
+    assert r["finish_reason"] == "stop" and r["top_p"] == 0.95 and r["seed"] == 3 and "prompt" not in r
+    assert json.loads((tmp_path / "job_j1_s0.json").read_text())["finished"] == 10
+
+
+def test_a_rerun_skips_saved_runs(tmp_path):
+    clock = Clock()
+    go(runs(6), tmp_path, clock, Engine(clock))
+    eng = Engine(clock)
+    s = go(runs(9), tmp_path, clock, eng)
+    assert s["saved_before"] == 6 and s["finished"] == 3 and len(eng.added) == 3
+    assert len(gen.saved(tmp_path, "m1conf", "olmo")) == 9
+
+
+def test_shards_split_the_runs_without_overlap(tmp_path):
+    rs = runs(40)
+    got = []
+    for i in range(3):
+        clock = Clock()
+        eng = Engine(clock)
+        go(rs, tmp_path / f"s{i}", clock, eng, shard=(i, 3))
+        got += [a[0] for a in eng.added]
+    assert sorted(got) == sorted(r["run_id"] for r in rs)
+
+
+def test_the_drain_admits_nothing_new_and_lets_runs_in_flight_finish(tmp_path):
+    clock = Clock(0.0)
+    eng = Engine(clock, length=lambda seed: 5)
+    # drain at 600 - 9 * 60 = 60 s; stop at 540 s: runs admitted before 60 s finish, the rest wait for the next job
+    s = go(runs(100), tmp_path, clock, eng, deadline=600, drain_min=9, in_flight=4)
+    assert s["stopped_by"] == "drain" and s["lost_in_flight"] == 0
+    assert s["finished"] == s["admitted"] < 100 and s["not_admitted"] == 100 - s["admitted"]
+    assert s["drain_began"] is not None and s["drain_began"] >= 60
+
+
+def test_the_deadline_stops_and_counts_the_runs_lost_in_flight(tmp_path):
+    clock = Clock(0.0)
+    eng = Engine(clock, length=lambda seed: 10 ** 6)                  # nothing finishes before the end
+    s = go(runs(8), tmp_path, clock, eng, deadline=gen.STOP_BEFORE_S + 30, drain_min=0, in_flight=4)
+    assert s["stopped_by"] == "deadline" and s["finished"] == 0 and s["lost_in_flight"] == 4
+    assert s["lost_tokens"] == 4 * 30 and s["not_admitted"] == 4
+    assert gen.saved(tmp_path, "m1conf", "olmo") == {}
+
+
+def test_a_run_cut_short_at_a_files_end_is_left_out(tmp_path):
+    clock = Clock()
+    go(runs(3), tmp_path, clock, Engine(clock))
+    f = next(tmp_path.glob("m1conf_olmo.*.jsonl.gz"))
+    f.write_bytes(f.read_bytes() + gzip.compress(b'{"run_id": "m1conf:olmo:q9:3"}\n')[:20])
+    assert len(gen.saved(tmp_path, "m1conf", "olmo")) == 3
+    eng = Engine(clock)
+    s = go(runs(4), tmp_path, clock, eng)
+    assert s["finished"] == 1 and [a[0] for a in eng.added] == ["m1conf:olmo:q3:3"]
+
+
+def test_outputs_it_did_not_add_stop_the_job(tmp_path):
+    clock = Clock()
+    with pytest.raises(RuntimeError):
+        go(runs(2), tmp_path, clock, Engine(clock, rename=True))
+    assert json.loads((tmp_path / "job_j1_s0.json").read_text())["unknown_outputs"] > 0
+
+
+def test_a_run_id_twice_in_the_tasks_is_refused(tmp_path):
+    p = tmp_path / "t.jsonl.gz"
+    gen.write_runs(p, runs(2) + runs(1))
+    with pytest.raises(ValueError):
+        gen.load_runs([p])
+
+
+def test_m1_confidence_runs_are_v1s_step_6(tmp_path, monkeypatch):
+    from tools.answer_key import STEPS
+    pool = tmp_path / "pool.jsonl"
+    pool.write_text("".join(json.dumps({"item_id": f"p{i}", "question": f"made-up question {i}\n(A) a\n(B) b"}) + "\n"
+                            for i in range(600)))
+    monkeypatch.setattr(gen, "POOL", pool)
+    seen = []
+
+    def render(msgs):
+        seen.append(msgs)
+        return "<rendered>" + msgs[-1]["content"]
+
+    olmo = gen.m1conf_runs("olmo", render=render, count=len)
+    assert len(olmo) == 530 * 5 and {r["seed"] for r in olmo} == {3, 4, 5, 6, 7}
+    assert {r["item_id"] for r in olmo} == {f"p{i}" for i in range(530)}           # the pool's first 530
+    assert seen[0] == [{"role": "user", "content": "made-up question 0\n(A) a\n(B) b\n\n" + STEPS}]
+    r = olmo[0]
+    assert r["max_tokens"] == gen.CAP_TOTAL - len(r["prompt"]) and r["temperature"] == 0.6
+    qwen = gen.m1conf_runs("qwen3-8b", n_questions=5, render=render, count=len)
+    assert len(qwen) == 5 * 8 and {r["seed"] for r in qwen} == set(range(8))
+    assert len({r["run_id"] for r in olmo + qwen}) == len(olmo) + len(qwen)
+
+
+def test_count_reports_numbers_only(tmp_path):
+    clock = Clock()
+    rs = runs(5)
+    go(rs[:2], tmp_path, clock, Engine(clock))
+    assert gen.count(rs, tmp_path) == {"m1conf_olmo": {"runs": 5, "saved": 2, "to_do": 3}}
+
+
+def test_the_job_script_runs_one_engine_a_gpu_one_job_a_task_at_a_time():
+    s = (CODE / "research_v2" / "sol" / "gen.sbatch").read_text()
+    assert "--dependency=singleton" in s and "-J v2-gen-<task>-<model>" in s
+    assert 'CUDA_VISIBLE_DEVICES=${GPU[$i]}' in s and '--shard "$i/$PROCS"' in s     # Slurm's GPUs, not 0..N-1
+    assert "squeue -h -j \"$SLURM_JOB_ID\" -o %e" in s                               # the deadline is the job's end
+    assert 'refused: $OUT is outside $V2' in s and "grp_hdavulcu" in s

@@ -137,10 +137,16 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 | 4 | Dec 17 – Dec 19 | Dec 19 – Dec 23 |
 | 5 | Dec 19 – Dec 24 | Dec 23 – Dec 29 |
 
-- **Phase 5 would end about Dec 24, and by Dec 29 in the slow case.** Reruns that used the whole margin (about 110
+- **Phase 5 would end about Dec 24, and by Dec 29 in the slow case, if the GPUs are kept busy (below).** Reruns that used the whole margin (about 110
   GPU-hours to 800) would add about a day and a half to the slow case, to about Dec 31.
 - **Assumed:**
-  - jobs are queued ahead (10 submitted, 2 running), so the GPUs stay busy overnight and between sessions;
+  - the GPUs are kept busy. `gate.py` allows 2 live jobs, running or pending (Ritik's cap), so jobs can't be queued
+    ahead: the next one goes in when one ends. A watcher in a running session does that, through `gate.py`, and only
+    after its chain's last job saved runs. Hours with no session leave the GPUs idle. At 16 hours of sessions a day,
+    the expected case's 3.8 GPUs at work fall to about 2.5, below the slow case's 2.9. Phase 5 would then end about
+    Dec 28, or Dec 31 with the slow case's waits.
+  - The QoS itself allows 10 submitted jobs. Letting pending jobs wait beyond the 2 (2 running, more queued) would
+    remove the idle hours. That is Ritik's decision (STATE's question 8);
   - the dry runs pass the first time;
   - no Sol outage.
 - **The CSE 598 allocation's end date isn't known.**

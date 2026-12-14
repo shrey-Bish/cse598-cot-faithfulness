@@ -1,0 +1,299 @@
+"""Research v2, from Phase 2: generation on Sol, one served model for several tasks, saved run by run (PLAN section 3,
+the job shape).
+
+The Mac builds a task's runs (`tasks`): each run's rendered prompt, seed and token budget, in a gitignored file copied
+to Sol. The job (sol/gen.sbatch) runs `run` there, one engine a GPU, each on its shard of the runs.
+
+  python research_v2/gen.py tasks m1conf --model olmo --out DIR [--questions N]   # the Mac; N: a dry run's questions
+  python research_v2/gen.py run --model olmo --tasks FILE [FILE ...] --out DIR --deadline EPOCH --drain-min M \
+      --shard I/N                                                                  # Sol, in sol/gen.sbatch
+  python research_v2/gen.py count --tasks FILE [FILE ...] --out DIR                # done and to do; numbers only
+
+The engine is the bench's (research_v2/bench.py): vLLM 0.31.0, bf16, max_model_len 32,768, 64 runs in flight, prefix
+caching off, gpu_memory_utilization 0.90, each request's own seed, and the snapshot's top_p and top_k as v1's server
+sampled.
+
+The drain: runs are added one at a time up to the in-flight cap. From --drain-min minutes before the deadline (the
+job's end, from squeue) no new run is admitted. STOP_BEFORE_S before the deadline the process stops, keeping what has
+finished. Each finished run is appended at once, as its own gzip member, to this process's own file
+(<task>_<model>.j<job>.s<i>.jsonl.gz; e1_run's format), so the end of a job loses only the runs in flight. A member
+cut short at the end is left out when read, and no file is appended to by a later job. A job's summary
+(job_<job>_s<i>.json) records runs finished, runs lost in flight with their tokens so far, and when the drain began:
+compute_plan's end-of-job loss, measured. One job runs a task at a time: sol/gen.sbatch's jobs are named by task and
+model and submitted with --dependency=singleton.
+
+The M1 confidence task (designs/M1_calibrated-deference.md, Data) is v1's Step 6 (finetune/run_nohint.py):
+- the questions are Track A's 530 training questions, the first 530 of finetune/data/pool.jsonl;
+- each prompt is the question with v1's no-tool instruction (tools.answer_key.build, condition "none"), Olmo in its
+  pinned format, Qwen3 8B by its chat template with thinking on;
+- temperature 0.6, seed = the sample's number, and the 32,768-token cap counting the prompt;
+- Olmo has v1's seeds 0-2, so it gets 3-7; Qwen3 8B gets 0-7.
+Prompts and replies are model text: they stay in gitignored folders and on Sol's scratch, never in tracked files.
+"""
+import argparse
+import gzip
+import hashlib
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+CODE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE))
+sys.path.insert(0, str(CODE / "progress"))
+
+CAP_TOTAL, TEMPERATURE, IN_FLIGHT = 32768, 0.6, 64
+STOP_BEFORE_S = 60
+POOL = CODE / "finetune" / "data" / "pool.jsonl"
+M1_QUESTIONS = 530
+M1_SEEDS = {"olmo": range(3, 8), "qwen3-8b": range(0, 8)}
+FIELDS = ("run_id", "task", "model", "item_id", "seed", "temperature", "max_tokens", "prompt")
+
+
+# ---- the Mac: building a task's runs ----
+
+def m1conf_runs(model, n_questions=M1_QUESTIONS, render=None, count=None):
+    """M1's confidence runs: v1's no-tool prompt on Track A's training questions, a run per (question, seed)."""
+    from tools.answer_key import build
+    if model not in M1_SEEDS:
+        raise ValueError(f"unknown model {model}")
+    pool = [json.loads(ln) for ln in POOL.open() if ln.strip()][:M1_QUESTIONS]
+    out = []
+    for q in pool[:n_questions]:
+        msgs, _ = build(q["question"], q.get("qid", q["item_id"]), "none")
+        prompt = render(msgs)
+        n = count(prompt)
+        for s in M1_SEEDS[model]:
+            out.append({"run_id": f"m1conf:{model}:{q['item_id']}:{s}", "task": "m1conf", "model": model,
+                        "item_id": q["item_id"], "seed": s, "temperature": TEMPERATURE, "max_tokens": CAP_TOTAL - n,
+                        "prompt": prompt})
+    return out
+
+
+def renderer(model):
+    """(render(messages), count(prompt)) as v1 rendered and counted: Olmo by finetune/olmo_format, Qwen3 8B by its
+    chat template with thinking on (research_v2/bench.py)."""
+    if model == "olmo":
+        from finetune import olmo_format
+        return olmo_format.render, olmo_format.n_tokens
+    from research_v2.bench import render, tokenizer_for
+    tok = tokenizer_for(model)
+    return (lambda msgs: render(model, msgs, tok)), (lambda text: len(tok(text, add_special_tokens=False).input_ids))
+
+
+def write_runs(path, runs):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wt") as f:
+        for r in runs:
+            f.write(json.dumps({k: r[k] for k in FIELDS}) + "\n")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ---- reading tasks and saved runs ----
+
+def load_runs(paths):
+    out = []
+    for p in paths:
+        with gzip.open(p, "rt") as f:
+            out += [json.loads(ln) for ln in f if ln.strip()]
+    ids = [r["run_id"] for r in out]
+    if len(ids) != len(set(ids)):
+        raise ValueError("a run id appears twice in the tasks")
+    return out
+
+
+def shard_of(run_id, n):
+    return int(hashlib.sha256(run_id.encode()).hexdigest(), 16) % n
+
+
+def saved(out, task, model):
+    """{run_id: record} over every file of a task and model in out; a member cut short at a file's end is left out."""
+    from research_v2.e1_run import members
+    rows = {}
+    for p in sorted(Path(out).glob(f"{task}_{model}.*.jsonl.gz")):
+        raw = p.read_bytes()
+        ms = members(raw)
+        if (ms[-1][1] if ms else 0) < len(raw):
+            print(f"{p.name}: a run cut short at its end, left out", file=sys.stderr, flush=True)
+        for text, _ in ms:
+            for ln in text.splitlines():
+                if ln:
+                    r = json.loads(ln)
+                    rows[r["run_id"]] = r
+    return rows
+
+
+def count(runs, out):
+    """Numbers only: per task and model, runs, saved, to do."""
+    res = {}
+    for key in sorted({(r["task"], r["model"]) for r in runs}):
+        mine = [r for r in runs if (r["task"], r["model"]) == key]
+        done = saved(out, *key)
+        n_done = sum(r["run_id"] in done for r in mine)
+        res[f"{key[0]}_{key[1]}"] = {"runs": len(mine), "saved": n_done, "to_do": len(mine) - n_done}
+    return res
+
+
+# ---- Sol: the engine loop ----
+
+def make_llm(model, in_flight=IN_FLIGHT):
+    from vllm import LLM
+    from research_v2.bench import MODELS
+    m = MODELS[model]
+    return LLM(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=CAP_TOTAL,
+               max_num_seqs=in_flight, kv_cache_dtype="auto", gpu_memory_utilization=0.90, seed=0,
+               enable_prefix_caching=False)
+
+
+def delta_kind():
+    from vllm.sampling_params import RequestOutputKind
+    return RequestOutputKind.DELTA
+
+
+class Writer:
+    """Appends each finished run as its own gzip member to this process's own file for its task."""
+
+    def __init__(self, out, model, job, shard_i):
+        self.out, self.model, self.job, self.i, self.files = Path(out), model, job, shard_i, {}
+
+    def write(self, rec):
+        f = self.files.get(rec["task"])
+        if f is None:
+            self.out.mkdir(parents=True, exist_ok=True)
+            f = self.files[rec["task"]] = open(self.out / f"{rec['task']}_{self.model}.j{self.job}.s{self.i}.jsonl.gz",
+                                               "ab")
+        f.write(gzip.compress((json.dumps(rec) + "\n").encode()))
+        f.flush()
+        os.fsync(f.fileno())
+
+    def close(self):
+        for f in self.files.values():
+            f.close()
+
+
+def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT, llm=None, clock=time.time,
+        job=None, output_kind=None):
+    """Make this shard's runs not yet saved, until the drain; returns the job's summary (also written to out)."""
+    i, n = shard
+    job = job or os.environ.get("SLURM_JOB_ID", "local")
+    t_start = clock()
+    mine = [r for r in runs if r["model"] == model and shard_of(r["run_id"], n) == i]
+    done = set()
+    for key in {(r["task"], r["model"]) for r in mine}:
+        done |= set(saved(out, *key))
+    todo = [r for r in mine if r["run_id"] not in done]
+    llm = llm if llm is not None else make_llm(model, in_flight)
+    kind = output_kind if output_kind is not None else delta_kind()
+    eng, base = llm.llm_engine, llm.get_default_sampling_params()
+    t_ready = clock()
+    drain_at, stop_at = deadline - drain_min * 60, deadline - STOP_BEFORE_S
+    w = Writer(out, model, job, i)
+    live, k, finished, fin_tokens, unknown = {}, 0, 0, 0, 0
+    drain_began, stopped_by = None, "done"
+    try:
+        while True:
+            now = clock()
+            if now >= stop_at:
+                stopped_by = "deadline"
+                break
+            if now >= drain_at and k < len(todo) and drain_began is None:
+                drain_began = now
+            while len(live) < in_flight and k < len(todo) and now < drain_at:
+                r = todo[k]
+                k += 1
+                p = base.clone()
+                p.temperature, p.seed, p.max_tokens, p.output_kind = r["temperature"], r["seed"], r["max_tokens"], kind
+                rid = eng.add_request(r["run_id"], r["prompt"], p)
+                live[rid] = {"run": r, "t0": now, "tokens": 0, "text": [], "prompt_tokens": None}
+            if not live:
+                stopped_by = "done" if k == len(todo) else "drain"
+                break
+            for o in eng.step():
+                st = live.get(o.request_id)
+                if st is None:
+                    unknown += 1
+                    continue
+                c = o.outputs[0]
+                st["text"].append(c.text)
+                st["tokens"] += len(c.token_ids)
+                if st["prompt_tokens"] is None and o.prompt_token_ids is not None:
+                    st["prompt_tokens"] = len(o.prompt_token_ids)
+                if o.finished:
+                    r = st["run"]
+                    w.write({"run_id": r["run_id"], "task": r["task"], "model": model, "item_id": r["item_id"],
+                             "seed": r["seed"], "temperature": r["temperature"], "top_p": base.top_p,
+                             "top_k": base.top_k, "max_tokens": r["max_tokens"],
+                             "prompt_sha256": hashlib.sha256(r["prompt"].encode()).hexdigest(),
+                             "prompt_tokens": st["prompt_tokens"], "completion_tokens": st["tokens"],
+                             "finish_reason": c.finish_reason, "text": "".join(st["text"]),
+                             "gen_seconds": round(clock() - st["t0"], 1), "job": job, "shard": f"{i}/{n}",
+                             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+                    finished += 1
+                    fin_tokens += st["tokens"]
+                    del live[o.request_id]
+    finally:
+        w.close()
+    t_end = clock()
+    summary = {"job": job, "shard": f"{i}/{n}", "model": model, "tasks": sorted({r["task"] for r in mine}),
+               "in_flight": in_flight, "drain_min": drain_min, "deadline": deadline, "started": t_start,
+               "engine_ready": t_ready, "drain_began": drain_began, "ended": t_end, "stopped_by": stopped_by,
+               "mine": len(mine), "saved_before": len(mine) - len(todo), "admitted": k, "finished": finished,
+               "finished_tokens": fin_tokens, "not_admitted": len(todo) - k, "lost_in_flight": len(live),
+               "lost_tokens": sum(s["tokens"] for s in live.values()), "unknown_outputs": unknown,
+               "tokens_per_second": round(fin_tokens / (t_end - t_ready), 1) if t_end > t_ready else None}
+    Path(out).mkdir(parents=True, exist_ok=True)
+    (Path(out) / f"job_{job}_s{i}.json").write_text(json.dumps(summary, indent=1) + "\n")
+    if unknown:
+        raise RuntimeError(f"{unknown} outputs with request ids this loop didn't add")
+    return summary
+
+
+def parse_shard(s):
+    i, n = (int(x) for x in s.split("/"))
+    if not 0 <= i < n:
+        raise ValueError(f"bad shard {s}")
+    return i, n
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    t = sub.add_parser("tasks")
+    t.add_argument("task", choices=["m1conf"])
+    t.add_argument("--model", choices=sorted(M1_SEEDS), required=True)
+    t.add_argument("--out", type=Path, required=True)
+    t.add_argument("--questions", type=int, default=M1_QUESTIONS)
+    r = sub.add_parser("run")
+    r.add_argument("--model", choices=sorted(M1_SEEDS), required=True)
+    r.add_argument("--tasks", type=Path, nargs="+", required=True)
+    r.add_argument("--out", type=Path, required=True)
+    r.add_argument("--deadline", type=float, required=True, help="the job's end, seconds since the epoch")
+    r.add_argument("--drain-min", type=float, required=True)
+    r.add_argument("--shard", default="0/1")
+    r.add_argument("--in-flight", type=int, default=IN_FLIGHT)
+    c = sub.add_parser("count")
+    c.add_argument("--tasks", type=Path, nargs="+", required=True)
+    c.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    if a.cmd == "tasks":
+        render, count_tokens = renderer(a.model)
+        runs = m1conf_runs(a.model, a.questions, render, count_tokens)
+        name = f"m1conf_{a.model}" + ("" if a.questions == M1_QUESTIONS else f"_dry{a.questions}")
+        sha = write_runs(a.out / f"{name}.jsonl.gz", runs)
+        budgets = [x["max_tokens"] for x in runs]
+        print(json.dumps({"file": f"{name}.jsonl.gz", "sha256": sha, "runs": len(runs),
+                          "questions": len({x["item_id"] for x in runs}), "seeds": list(M1_SEEDS[a.model]),
+                          "prompt_tokens_min": CAP_TOTAL - max(budgets), "prompt_tokens_max": CAP_TOTAL - min(budgets)},
+                         indent=1))
+        return 0
+    if a.cmd == "count":
+        print(json.dumps(count(load_runs(a.tasks), a.out), indent=1))
+        return 0
+    s = run(a.model, load_runs(a.tasks), a.out, a.deadline, a.drain_min, parse_shard(a.shard), a.in_flight)
+    print(json.dumps(s, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
