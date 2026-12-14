@@ -98,9 +98,11 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 
 ## Running
 
-- **3994383** `v2-startup-all4` (4 GPUs, 16 CPUs, 0:45; `startup.sbatch --packed --cache --tasks 3 --procs 4`, Qwen3
-  8B), on `class_cse59888883fall2026`, submitted 22:11, still pending at 23:24 (`squeue --start` 00:35). It measures a
-  4-GPU job's start. If it's still pending when Phase 2's first job is ready, it is cancelled (PLAN §3).
+- **Phase 2's dry runs** (M1's confidence runs, 5 questions a model; `gen.sbatch`, 2 GPUs, 0:45; line M1), on
+  `class_cse59888883fall2026`, submitted 23:40: **4009175** `v2-gen-m1dry-olmo` and **4009187**
+  `v2-gen-m1dry-qwen3-8b`. Output in `/scratch/ragarw68/cse598-v2/out/m1conf-dry`, with each job's summary
+  (`job_<id>_s<i>.json`).
+- **3994383** (`v2-startup-all4`) was cancelled while pending at 23:39 (87.8 minutes; PLAN §3's rule).
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
   - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 287 saved at 23:29.
@@ -160,9 +162,11 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
      planning rate, and a projected total over 800 is a stop condition.
    - **(f) Later:** Qwen3 30B (Voyager) and Gemma 4 26B-A4B (Sol, gated: Ritik's Hugging Face login).
 5. **Phase 2 (now; Ritik's go, Dec 13, 23:12):**
-   - first, the Sol generation runner: the packed environment, the warm cache, several tasks a served model, prefix
-     caching off, a drain before the limit, saved run by run and resumable, through `jobenv.sh` and `gate.py`;
-   - a dry run (5 items a cell) before each full run;
+   - ~~the Sol generation runner~~ (done 23:39: `research_v2/gen.py`, `sol/gen.sbatch`; tested). All 530 Olmo
+     prompts match v1's Step 6 prompts by sha256 and token count;
+   - the dry runs (5 questions a model), submitted 23:40 (4009175, 4009187). Next, read them: runs saved, tokens,
+     `prompt_tokens + max_tokens` within 32,768, no unknown outputs, the 2-GPU wait. Then the full runs at
+     2 GPUs × 4 h, Olmo 2,650 runs (about 20 GPU-hours) and Qwen3 8B 4,240 (about 9);
    - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8), at 2 GPUs × 4 h;
    - B3's Qwen3 8B training data;
    - the first jobs measure the end-of-job loss and the 2-GPU queue wait;

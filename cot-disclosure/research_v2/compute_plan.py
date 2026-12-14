@@ -363,14 +363,16 @@ def calendar(start, hours_by_phase, effective_gpus, code_scale=1.0, phases=("Pha
 
 
 def waits(path=None):
-    """{GPUs a job: [(minutes from submit to start, still pending)]} from research_v2/sol/waits.tsv."""
+    """{GPUs a job: [(minutes from submit to start, a lower bound)]} from research_v2/sol/waits.tsv: a job still
+    pending, or cancelled while pending, has waited at least its minutes so far."""
     import csv
     import pathlib
     p = pathlib.Path(path) if path else pathlib.Path(__file__).parent / "sol" / "waits.tsv"
     out = {}
     with p.open() as f:
         for row in csv.DictReader(f, delimiter="\t"):
-            out.setdefault(int(row["gpus"]), []).append((float(row["wait_min"]), row["start"] == "pending"))
+            out.setdefault(int(row["gpus"]), []).append((float(row["wait_min"]),
+                                                          row["start"] in ("pending", "cancelled")))
     return out
 
 

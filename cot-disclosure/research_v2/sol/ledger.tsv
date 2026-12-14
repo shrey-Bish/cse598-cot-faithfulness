@@ -10,3 +10,4 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-13	3990503	class_cse59888883fall2026	phase0	1	1033	0.287	COMPLETED (startup cache: 972 s)	
 2026-12-13	3992575	class_cse59888883fall2026	phase0	1	188	0.052	COMPLETED (startup all: 134.5 s)	
 2026-12-13	3994020	class_cse59888883fall2026	phase0	4	0	0.000	CANCELLED while pending (QOSMaxCpuPerJobLimit at -c 32), by Ritik's session	
+2026-12-13	3994383	class_cse59888883fall2026	phase0	4	0	0.000	CANCELLED while pending (87.8 min; PLAN section 3's rule)	3994020

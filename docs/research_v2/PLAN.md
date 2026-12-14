@@ -98,18 +98,18 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 | GPUs a job | Jobs | Median wait | Range |
 |---|---|---|---|
 | 1 | 10 | 0.25 minutes | 0 to 8.1 |
-| 4 | 1 (3994383, still pending) | at least 70 minutes (at 23:22) | |
+| 4 | 1 (3994383, cancelled while pending) | at least 87.8 minutes | |
 | 2 | none yet | between the two; the first Phase 2 jobs measure it | |
 
-- **3994383's** `squeue --start` moved from 23:40 to 00:14, then to 00:35, which would make its wait about 143
-  minutes. Its reason alternates between Resources and QOSMaxCpuPerJobLimit, though it asks for 16 CPUs, under the
+- **3994383's** `squeue --start` moved from 23:40 to 00:14, then to 00:35. It was cancelled at 23:39 while
+  still pending, by the rule below. Its reason alternates between Resources and QOSMaxCpuPerJobLimit, though it asks for 16 CPUs, under the
   QoS's 32. That isn't explained yet. 3994020, cancelled after 2.5 minutes at 32 CPUs, isn't counted.
 - **A wait isn't billed, but it is time.** The GPUs doing work on average are the GPUs at once × (1 − the share
   lost) × the job's length / (its length + the wait) (`shape`'s `effective_gpus`):
 
   | Shape, at the median wait of | Olmo | Qwen3 8B |
   |---|---|---|
-  | 4 × 2 h, the 4-GPU median (at least 70) | 4.49 | 4.82 |
+  | 4 × 2 h, the 4-GPU median (at least 70, at 23:22) | 4.49 | 4.82 |
   | 2 × 4 h, the 1-GPU median | 3.78 | 3.91 |
   | 2 × 4 h, the 4-GPU median | 2.92 | 3.02 |
   | 1 × 8 h, the 1-GPU median | 1.94 | 1.98 |
@@ -117,10 +117,11 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 - **Olmo stays at 2 × 4 h.** 4 × 2 h would have more GPUs at work, but it loses 11%: about 17 GPU-hours more, which
   takes the projection to 706.9, over 700 (§4).
 - **Qwen3 8B: 4 × 2 h while the 4-GPU median wait stays under about 115 minutes,** the break-even against 2 × 4 h at
-  the 1-GPU median. Otherwise it's 2 × 4 h, which loses less (2.2%; the projection would be 688.1). 3994383's
-  estimated start would put the median past 115, so Qwen3 8B's first jobs will likely be 2 × 4 h too.
-- **3994383 stays queued while it costs nothing.** If it is still pending when Phase 2's first job is ready, it is
-  cancelled (an own v2 job, through gate.py), and its wait is recorded as a lower bound.
+  the 1-GPU median. Otherwise it's 2 × 4 h, which loses less (2.2%; the projection would be 688.1). The one 4-GPU
+  job waited at least 87.8 minutes and never started, so Qwen3 8B's Phase 2 jobs run at 2 × 4 h. The 4-GPU shape is
+  tried again only if a later 4-GPU job's wait brings the median under 115.
+- **3994383 stayed queued while it cost nothing.** Still pending when Phase 2's first jobs were ready, it was
+  cancelled (an own v2 job, 23:39:44), and its wait recorded as a lower bound.
 
 **The calendar** (`compute_plan.py --start 2026-12-14`; `calendar`):
 - **Inputs:**

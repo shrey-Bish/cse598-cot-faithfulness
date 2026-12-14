@@ -39,7 +39,7 @@ stays well under its 150 before its verdict (M3c the most, about 67).
 **Queue waits** (from submit to start; [`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv), a row per
 v2 job, updated when a job starts):
 - **1-GPU jobs:** 10, median 0.25 minutes (0 to 8.1).
-- **4-GPU jobs:** 1, 3994383, still pending, at least 70 minutes at 23:22.
+- **4-GPU jobs:** 1, 3994383, cancelled while pending at 23:39 by PLAN §3's rule: at least 87.8 minutes.
 - **2-GPU jobs:** none yet.
 
 PLAN §3 uses the medians for the job shape and the calendar.
@@ -176,4 +176,6 @@ One row per job, retries included (at most 2 per job).
 | Dec 13 | 3990503 | class_cse59888883fall2026 | Phase 0, startup round 2, `cache` (`v2-startup-cache`, 0:45; the environment on /scratch, the caches `base` filled) | 1 | 0:17:13 | 0.29 | COMPLETED: startup 972 s (imports 524; compile 8.5 s from the warm cache, against 105 cold; the engine still 440) | |
 | Dec 13 | 3992575 | class_cse59888883fall2026 | Phase 0, startup round 2, `all` (`v2-startup-all`, 0:45; packed, warm cache, 3 tasks) | 1 | 0:03:08 | 0.05 | COMPLETED: startup 134.5 s (unpack 12, imports 6, the engine 116: weights 89, compile 1.2 from the warm cache); 3 tasks the same | |
 | Dec 13 | 3994020 | class_cse59888883fall2026 | Phase 0, startup, `all4` (4 engines, `--procs 4`; 4 GPUs, 32 CPUs, 266 GB) | 4 | 0 | 0 | CANCELLED at 22:11 while pending: its reason turned to `QOSMaxCpuPerJobLimit`, though 32 CPUs is the QoS's maximum; resubmitted with 16 | |
-| Dec 13 | 3994383 | class_cse59888883fall2026 | Phase 0, startup, `all4` (the same, 16 CPUs) | 4 | | | submitted 22:11; still pending at 23:22 (70 minutes): a 4-GPU job needs a whole free A100 node (4 GPUs, 48 CPUs, 515 GB). Its reason alternates between Resources and `QOSMaxCpuPerJobLimit` at 16 CPUs, not explained; `squeue --start` 23:40, then 00:14, then 00:35 | 3994020 |
+| Dec 13 | 3994383 | class_cse59888883fall2026 | Phase 0, startup, `all4` (the same, 16 CPUs) | 4 | 0 | 0 | CANCELLED at 23:39:44 while pending (87.8 minutes), by PLAN §3's rule, so that Phase 2's first jobs could go in. It waited for a whole free A100 node (4 GPUs, 48 CPUs, 515 GB); its reason alternated between Resources, `QOSMaxCpuPerJobLimit` at 16 CPUs (not explained) and nodes down, drained or reserved; `squeue --start` moved from 23:40 to 00:35. Not measured: a 4-GPU job's start | 3994020 |
+| Dec 13 | 4009175 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Olmo (`v2-gen-m1dry-olmo`: 5 questions × seeds 3–7, `gen.sbatch`, 2 engines, drain 10 min; limit 0:45, 16 CPUs, 138 GB) | 2 | | | submitted 23:40:11 | |
+| Dec 13 | 4009187 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`: 5 questions × seeds 0–7; the same shape) | 2 | | | submitted 23:40:16 | |

@@ -132,3 +132,34 @@ STATE.md.
 - **E1 at 23:29:**
   - Thinking 287, Instruct 392; 0 errors, each run saved once;
   - about 1.2 and 1.75 runs a minute.
+
+## 5. The idle hours, and Phase 2 begun (23:30-23:41)
+
+- **The calendar's assumption, corrected:**
+  - `gate.py` counts running and pending jobs against Ritik's cap of 2, so nothing can wait in the queue. The GPUs
+    stay busy only while a session submits the next job when one ends.
+  - At 16 hours of sessions a day, Phase 5 would end about Dec 28 (Dec 31 at the slow case's waits).
+  - PLAN §3 says so; STATE's question 8 asks Ritik whether jobs may wait in the queue beyond the 2 running.
+- **The runner** (`research_v2/gen.py`, `sol/gen.sbatch`; commit 07bd2c1, synced to Sol, `V2_COMMIT`):
+  - it serves one model for several tasks, adding runs one at a time up to 64 in flight, with prefix caching off and
+    the bench's engine settings;
+  - the drain: no new run from `--drain-min` before the job's end (squeue's), and a stop 60 s before it;
+  - each finished run is its own gzip member in the process's own file; shards by run id; resume from every saved file;
+  - a job's summary counts the runs lost in flight and their tokens: the end-of-job loss, measured;
+  - one job a task at a time (singleton);
+  - 11 tests with a fake engine and clock; research v2's 179 pass, 4 xfail.
+  - Its commit message says 23:41, but it was made at 23:39 (composed before `date` was read).
+- **M1's confidence tasks** (gitignored, `results/research_v2/gen/tasks/`; copied to `cse598-v2/in/m1conf/`, sha256
+  matching):
+  - Olmo: 2,650 runs (530 questions × seeds 3-7);
+  - Qwen3 8B: 4,240 (seeds 0-7);
+  - dry sets of 5 questions (25 and 40 runs).
+  - **All 530 Olmo prompts match v1's Step 6 prompts by sha256 and by token count.**
+- **3994383, cancelled** at 23:39:44, still pending (87.8 minutes; reason by then: nodes down, drained or reserved).
+  Its wait is in `waits.tsv` as a lower bound; the 4-GPU median is now at least 87.8. Qwen3 8B's Phase 2 jobs run at
+  2 × 4 h.
+- **The dry runs,** through `gate.py`, line M1, 2 GPUs × 0:45, drain 10 minutes:
+  - 4009175 `v2-gen-m1dry-olmo`, submitted 23:40:11;
+  - 4009187 `v2-gen-m1dry-qwen3-8b`, submitted 23:40:16.
+  - They also measure the first 2-GPU waits.
+- **B3's Qwen3 8B data** comes after the confidence runs: its pass 1 uses their samples that end on the key.
