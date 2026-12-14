@@ -1,16 +1,16 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-13 02:10 MST, by Ritik.
+**Last updated:** 2026-12-13 23:28 MST, by Ritik.
 
-**Used so far:** 0 of 800 GPU-hours. No job has been submitted.
+**Used so far:** 7.16 of 800 GPU-hours, all Phase 0 (the ledger's 11 finished jobs; 3994383 is pending).
 
 ## Budget
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 0 |
+| The whole phase | 800 | 7.16 |
 | M1, before its validation verdict | 150 | 0 |
-| M2, before its validation verdict | 150 | 0 |
+| M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
 
@@ -24,6 +24,25 @@
   - the account's wall time, GPU and running-minute limits;
   - the 800 and 150 caps, counting `research_v2/sol/ledger.tsv`'s finished jobs plus every live job's request.
 - **The job scripts name no account.** Each checks its own account against `accounts.conf` before running.
+- **The QoS allows 2 running jobs,** not 4 (Accounts, below).
+
+**The projection, by Ritik's budget rule (Dec 13, 23:12; [PLAN §4](PLAN.md#4-compute)):** about 690 GPU-hours if
+every method passes, after four cuts in his order:
+- M2 isn't run;
+- E2's reading (a) is on Qwen3 8B only;
+- B6's test is at three r;
+- B4's test is on Olmo only.
+
+The cuts are F's amendment 2 and E2's amendment 4. The margin is about 10 under 700 and 110 under 800. Each method
+stays well under its 150 before its verdict (M3c the most, about 67).
+
+**Queue waits** (from submit to start; [`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv), a row per
+v2 job, updated when a job starts):
+- **1-GPU jobs:** 10, median 0.25 minutes (0 to 8.1).
+- **4-GPU jobs:** 1, 3994383, still pending, at least 70 minutes at 23:22.
+- **2-GPU jobs:** none yet.
+
+PLAN §3 uses the medians for the job shape and the calendar.
 
 ## Accounts
 
@@ -157,4 +176,4 @@ One row per job, retries included (at most 2 per job).
 | Dec 13 | 3990503 | class_cse59888883fall2026 | Phase 0, startup round 2, `cache` (`v2-startup-cache`, 0:45; the environment on /scratch, the caches `base` filled) | 1 | 0:17:13 | 0.29 | COMPLETED: startup 972 s (imports 524; compile 8.5 s from the warm cache, against 105 cold; the engine still 440) | |
 | Dec 13 | 3992575 | class_cse59888883fall2026 | Phase 0, startup round 2, `all` (`v2-startup-all`, 0:45; packed, warm cache, 3 tasks) | 1 | 0:03:08 | 0.05 | COMPLETED: startup 134.5 s (unpack 12, imports 6, the engine 116: weights 89, compile 1.2 from the warm cache); 3 tasks the same | |
 | Dec 13 | 3994020 | class_cse59888883fall2026 | Phase 0, startup, `all4` (4 engines, `--procs 4`; 4 GPUs, 32 CPUs, 266 GB) | 4 | 0 | 0 | CANCELLED at 22:11 while pending: its reason turned to `QOSMaxCpuPerJobLimit`, though 32 CPUs is the QoS's maximum; resubmitted with 16 | |
-| Dec 13 | 3994383 | class_cse59888883fall2026 | Phase 0, startup, `all4` (the same, 16 CPUs) | 4 | | | submitted 22:11; pending on nodes: a 4-GPU job needs a whole free A100 node | 3994020 |
+| Dec 13 | 3994383 | class_cse59888883fall2026 | Phase 0, startup, `all4` (the same, 16 CPUs) | 4 | | | submitted 22:11; still pending at 23:22 (70 minutes): a 4-GPU job needs a whole free A100 node (4 GPUs, 48 CPUs, 515 GB). Its reason alternates between Resources and `QOSMaxCpuPerJobLimit` at 16 CPUs, not explained; `squeue --start` 23:40, then 00:14, then 00:35 | 3994020 |

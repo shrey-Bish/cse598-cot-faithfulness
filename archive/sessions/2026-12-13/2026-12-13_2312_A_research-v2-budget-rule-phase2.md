@@ -1,0 +1,134 @@
+# Session log: research v2, Ritik's budget rule (four cuts, about 690 GPU-hours), queue waits in the job shape, the calendar, then Phase 2 (2026-12-13 23:12 MST)
+
+**By:** Ritik.
+- **Branch:** `research-v2`.
+- **Daily:** [DAILY_2026-12-13](DAILY_2026-12-13.md).
+- **Previous log:** [2044](2026-12-13_2044_A_research-v2-caches-resume-startup.md).
+
+## 0. Input: Ritik's budget rule (23:12)
+
+The projection is approved if all of these hold. If any fails, apply the cut order (M2 first, keep M1, M3 and M4
+whole) until they do, then go:
+- the projected total, using the measured rates for both models, is at most 700 GPU-hours (leaving room for reruns
+  and failures);
+- the job shape accounts for queue wait as well as startup: record the waits seen so far for 1-GPU and 4-GPU jobs, and
+  use their medians;
+- the per-method cap of 150 GPU-hours before each validation verdict still holds;
+- the calendar estimate is written in PLAN, with the date Phase 5 would end.
+
+Report the final projection, what (if anything) was cut, and the expected end date, then start Phase 2. Continue from
+STATE.md.
+
+## 1. The projection and the cuts (23:12-23:25)
+
+- **`research_v2/compute_plan.py`:**
+  - `CUTS` and `ORDER`, Ritik's order: M2, then PLAN §4's list without M3c's test;
+  - `projection`: the lines with the cuts, Phase 0 at what it used, and the jobs' start and end (`job_overhead`: each
+    model's vLLM generation at its shape, `SHAPES`, with the measured start, 134.5 s, and half the estimated end
+    loss for the drain);
+  - `before_verdict`: each method's GPU-hours before its validation verdict;
+  - the CLI's `--cut` and `--phase0-used`.
+- **The inputs:**
+  - the bench's rates (Olmo 461.2, Qwen3 8B 965.3 tokens/s at 64 in flight);
+  - each model's pooled tokens a run (12,675 and 7,541);
+  - Phase 0 at about 7.7 (the ledger's 7.16 and the pending 4-GPU job).
+
+| Step | Projection | Saves |
+|---|---|---|
+| No cut | 895.2 | |
+| 1. M2 isn't run | 758.6 | 136.6 |
+| 2. E2's reading (a) on Qwen3 8B only | 713.3 | 45.4 |
+| 3. B6 on the test at r ∈ {0.1, 0.5, 0.9} only | 706.7 | 6.6 |
+| 4. B4's test on Qwen3 8B isn't run | **689.9** | 16.8 |
+
+- **Every cut was needed:** each step short of the fourth is over 700 (a test).
+- **Cut 2 on Olmo instead** would leave 711.9: about 22 more.
+- **M3c's test** (PLAN's cut 2) is skipped, since Ritik's order keeps M3 whole. It alone would save about 45.
+- **Each method before its verdict** (F §9's cap is 150):
+
+  | M1 | M3a | M3b | M3c | M4 |
+  |---|---|---|---|---|
+  | 64.0 | 12.5 | 27.1 | 67.4 | 6.3 |
+
+- **The amendments, dated before any run:**
+  - [F's amendment 2](../../../docs/research_v2/prereg/F_fix-study.md): M2 not run; B6's test at three r, its EA
+    reported at those three only (B6 isn't in H1's rule); B4's test on Olmo only; H3's average at r = 0.5 keeps B6, and
+    on Qwen3 8B has no B4.
+  - [E2's amendment 4](../../../docs/research_v2/prereg/E2_free-form-corrupted-returns.md): reading (a) on Qwen3 8B
+    only, for B1, B3 and the best method. "The best method" is the F method with the highest EA averaged over r on
+    F's test on Qwen3 8B. Reading (b) is unchanged.
+
+## 2. Queue waits (23:15-23:24)
+
+- **From `sacct`,** submit to start, every v2 job: `research_v2/sol/waits.tsv`, read by `compute_plan.waits` and
+  `median_wait`. A pending job's wait so far is a lower bound.
+  - **1-GPU:** 10 jobs, median 0.25 minutes (0 to 8.1).
+  - **4-GPU:** 1 job, 3994383, still pending, at least 70.4 minutes at 23:22. `squeue --start` moved from 23:40 to
+    00:14, then to 00:35.
+  - **2-GPU:** none yet.
+  - 3994020 (cancelled at 2.5 minutes) isn't counted.
+- **Why 4-GPU jobs wait:** an A100 node has 4 GPUs, 48 CPUs and 515 GB (`scontrol show node`, read-only). So a 4-GPU
+  job needs a whole free node.
+- **3994383's reason** alternates between Resources and `QOSMaxCpuPerJobLimit`, though it asks for 16 CPUs under the
+  QoS's 32. No `MaxMemPerCPU` is set (`scontrol show config`, the partition). The 1-GPU jobs at 74 GB got their 8
+  CPUs, not more. Not explained.
+- **`shape`'s `effective_gpus`:** the GPUs at once × (1 − the share lost) × the job's length / (its length + the wait).
+
+  | Shape, at the median wait of | Olmo | Qwen3 8B |
+  |---|---|---|
+  | 4 × 2 h, the 4-GPU median | 4.49 | 4.82 |
+  | 2 × 4 h, the 1-GPU median | 3.78 | 3.91 |
+  | 2 × 4 h, the 4-GPU median | 2.92 | 3.02 |
+  | 1 × 8 h, the 1-GPU median | 1.94 | 1.98 |
+
+- **Olmo stays 2 × 4 h:** 4 × 2 h loses 11%, about 17 GPU-hours more, which takes the projection to 706.9.
+- **Qwen3 8B: 4 × 2 h while the 4-GPU median wait stays under about 115 minutes;** otherwise 2 × 4 h (688.1). At
+  3994383's estimated start, the wait would be about 143 minutes.
+
+## 3. The calendar (23:20-23:27)
+
+- **`compute_plan`:**
+  - `phase_hours`: each phase's GPU-hours after the cuts, with the jobs' start and end;
+  - `calendar`: the phases in turn, each its days of code, dry runs and verdicts plus its GPU-hours at the GPUs at
+    work;
+  - the CLI's `--start`.
+- **The inputs:**
+  - each phase's GPU-hours: Phase 2 36, Phase 3 133 (E1's Sol part in it), Phase 4 130, Phase 5 383 (E2 in it);
+  - the days of code that the jobs don't overlap: 0.5, 1, 1, 0.5.
+
+| Phase | Expected (3.8 GPUs at work) | Slow (2.9; code twice as long) |
+|---|---|---|
+| 2 | Dec 14 | Dec 14 – Dec 15 |
+| 3 | Dec 14 – Dec 17 | Dec 15 – Dec 19 |
+| 4 | Dec 17 – Dec 19 | Dec 19 – Dec 23 |
+| 5 | Dec 19 – Dec 24 | Dec 23 – Dec 29 |
+
+- **Phase 5 would end about Dec 24 (by Dec 29 if slow; about Dec 31 if reruns use the whole margin).**
+- **The allocation's end date:**
+  - Sol doesn't show it: `sacctmgr show account` is refused, and `myaccounts` lists no dates.
+  - The spring 2026 CSE 579 class account is still among Ritik's associations, a sign that class accounts outlast
+    their semester.
+  - It's a question for Ritik (STATE's question 7).
+
+## 4. Tests and records
+
+- **Tests:** `tests/test_research_v2_compute_plan.py`, 9 more, covering:
+  - the rule's four cuts, each needed;
+  - the job overhead;
+  - 150 a method;
+  - a wait's effect;
+  - the median of a pending wait;
+  - the waits file;
+  - the calendar;
+  - phase hours summing to the projection;
+  - the CLI.
+
+  39 pass, 4 strict xfail. Research v2's tests: 168 pass, 4 xfail.
+- **PLAN:**
+  - §3: the targets, the queue waits, the shapes with them, the calendar, the allocation;
+  - §4: an "after the cuts" column, Ritik's rule and its result.
+- **COMPUTE:** its header (7.16 used, written at 02:10 as 0), the projection, the queue waits, and 3994383's row.
+- **STATE:** the phase, the running jobs, E1's counts, the next steps, question 7.
+- **E1 at 23:29:**
+  - Thinking 287, Instruct 392; 0 errors, each run saved once;
+  - about 1.2 and 1.75 runs a minute.

@@ -159,3 +159,109 @@ def test_end_of_job_loss_counts_like_startup():
     assert e == pytest.approx(64 * 0.75 * 12675 / 461.2 / 60)
     a, b = cp.shape(4, 2, 2.25, work_hours=300, end_min=e), cp.shape(4, 2, 2.25 + e, work_hours=300)
     assert a["startup_share"] == pytest.approx(b["startup_share"])
+
+
+def test_cuts_change_only_their_lines():
+    base = {x["line"]: x["hours"] for x in cp.lines()}
+    m2 = {x["line"]: x for x in cp.lines(cuts=["M2"])}
+    assert m2["Phase 4: M2 (GRPO; capped at 150 before its verdict)"]["hours"] == 0
+    assert "M2" not in m2["Phase 5: the methods that pass"]["part_hours"]
+    assert cp.total(cuts=["M2"]) == pytest.approx(cp.total() - 120 - line("Phase 5: the methods")["part_hours"]["M2"])
+    b6 = {x["line"]: x for x in cp.lines(cuts=["B6 three r"])}["Phase 5: the baselines on test"]["part_hours"]["B6"]
+    assert b6 == pytest.approx(line("Phase 5: the baselines")["part_hours"]["B6"] * 8 / 12)
+    key = next(k for k in base if k.startswith("v2's E2"))
+    for cut, kept in (("E2 (a) Qwen3 8B only", 6300 / (6300 + 12240)), ("E2 (a) Olmo only", 12240 / (6300 + 12240))):
+        e2 = {x["line"]: x["hours"] for x in cp.lines(cuts=[cut])}
+        assert base[key] - e2[key] == pytest.approx(cp.REMAINDER["E2"] * (1 - kept))
+    b4 = cp.total() - cp.total(cuts=["B4 test Qwen3 8B"])
+    assert b4 == pytest.approx(cp.hours_of(cp.gen("qwen3-8b-think", "hf", cp.QT * cp.PER_Q, ""), cp.RATES, cp.TOKENS))
+    for c in cp.ORDER:                                       # M1, M3 and M4 are never cut in Ritik's order
+        assert not c.startswith(("M1", "M3", "M4"))
+    with pytest.raises(ValueError):
+        cp.lines(cuts=["M1"])
+
+
+BENCH = [CODE.parent / "docs" / "research_v2" / "results" / f"bench_{m}.json" for m in ("olmo", "qwen3-8b")]
+POOLED = {"olmo": 12675, "qwen3-8b-think": 7541}               # PLAN section 4: each model's tokens a run, pooled
+
+
+def measured():
+    rates, tokens, _ = cp.from_bench(BENCH)
+    return rates, {**tokens, **POOLED}
+
+
+def test_ritiks_budget_rule_takes_all_four_cuts_in_order():
+    """Dec 13, 23:12: at most 700 with the measured rates; cut M2 first, then PLAN's order, keeping M3 whole."""
+    rates, tokens = measured()
+    steps = [cp.projection(rates, tokens, cp.ORDER[:i], phase0_used=7.7)["total"] for i in range(len(cp.ORDER) + 1)]
+    assert steps == sorted(steps, reverse=True)
+    assert all(s > 700 for s in steps[:-1]) and steps[-1] <= 700          # each cut was needed, and the last suffices
+    assert steps[0] == pytest.approx(895.2, abs=0.1) and steps[-1] == pytest.approx(689.9, abs=0.1)
+    olmo_kept = cp.projection(rates, tokens, ("M2", "E2 (a) Olmo only") + cp.ORDER[2:], phase0_used=7.7)["total"]
+    assert olmo_kept > 700 and olmo_kept - steps[-1] == pytest.approx(22.0, abs=0.1)
+
+
+def test_job_overhead_is_each_models_vllm_generation_at_its_shape():
+    rates, tokens = measured()
+    oh = cp.job_overhead(rates, tokens, cp.ORDER)
+    work = cp.generation_hours(rates, tokens, model="olmo", engine="vllm", cuts=cp.ORDER)
+    share = cp.shape_share("olmo", rates, tokens)
+    assert oh["olmo"] == pytest.approx(work * share / (1 - share))
+    assert share == pytest.approx((134.5 / 60 + 0.5 * cp.end_loss_minutes(461.2, 12675)) / 240)
+    assert cp.shape_share("qwen3-8b-think", rates, tokens) < share        # shorter runs lose less at the end
+
+
+def test_each_method_stays_under_150_before_its_verdict():
+    rates, tokens = measured()
+    bv = cp.before_verdict(rates, tokens, cp.ORDER)
+    assert bv["M2"] == 0 and all(v <= 150 for v in bv.values())
+    assert bv["M1"] == pytest.approx(29.4 + 34.5, abs=0.2) and bv["M3c"] == pytest.approx(67.4, abs=0.1)
+
+
+def test_a_queue_wait_lowers_the_gpus_doing_work():
+    s = cp.shape(2, 4.0, 2.0, wait_min=60)
+    assert s["effective_gpus"] == pytest.approx(4 * (1 - 2 / 240) * 240 / 300)
+    assert cp.shape(2, 4.0, 2.0)["effective_gpus"] > s["effective_gpus"]
+
+
+def test_median_wait_of_a_pending_job_is_a_lower_bound():
+    assert cp.median_wait([(1.0, False), (3.0, False), (2.0, False)]) == (2.0, False)
+    assert cp.median_wait([(1.0, False), (70.0, True)]) == (35.5, False)     # a pending wait above it can't lower it
+    assert cp.median_wait([(70.0, True)]) == (70.0, True)
+    assert cp.median_wait([(5.0, True), (9.0, False), (1.0, False)]) == (5.0, True)
+
+
+def test_waits_file_gives_the_medians_seen():
+    ws = cp.waits()
+    assert cp.median_wait(ws[1]) == (pytest.approx(0.25), False) and len(ws[1]) == 10
+
+
+def test_calendar_runs_the_phases_one_after_another():
+    import datetime
+    start = datetime.datetime(2026, 12, 14)
+    cal = cp.calendar(start, {"Phase 2": 24 * 4, "Phase 5": 0.0}, effective_gpus=4)
+    assert [p for p, _, _ in cal] == ["Phase 2", "Phase 3", "Phase 4", "Phase 5"]
+    assert cal[0][2] - start == datetime.timedelta(days=cp.CODE_DAYS["Phase 2"] + 1)
+    assert all(a[2] == b[1] for a, b in zip(cal, cal[1:]))
+    slow = cp.calendar(start, {"Phase 2": 24 * 4}, effective_gpus=4, code_scale=2)
+    assert slow[-1][2] - cal[-1][2] == datetime.timedelta(days=sum(cp.CODE_DAYS.values()))
+
+
+def test_phase_hours_add_up_to_the_projection():
+    rates, tokens = measured()
+    p = cp.projection(rates, tokens, cp.ORDER)
+    assert sum(cp.phase_hours(rates, tokens, cp.ORDER).values()) == pytest.approx(p["total"])
+    assert cp.phase_of("E1 (Sol's four settings and patching)") == "Phase 3"
+    assert cp.phase_of("v2's E2 (B0 as solver; B1, B3 and the best method)") == "Phase 5"
+
+
+def test_cli_prints_the_projection_and_calendar(capsys):
+    import json
+    cp.main(["--bench", str(BENCH[0]), "--bench", str(BENCH[1]), "--tokens", "olmo=12675",
+             "--tokens", "qwen3-8b-think=7541", "--phase0-used", "7.7", "--start", "2026-12-14"]
+            + [x for c in cp.ORDER for x in ("--cut", c)])
+    d = json.loads(capsys.readouterr().out)
+    assert d["projection"]["total"] == pytest.approx(689.9, abs=0.1)
+    cal = d["calendar"]
+    assert cal["expected"]["phases"]["Phase 5"][1] < cal["slow"]["phases"]["Phase 5"][1]
+    assert d["shapes"]["median_wait_min"]["1"]["median"] == pytest.approx(0.25)    # JSON keys are strings

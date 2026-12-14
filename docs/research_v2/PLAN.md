@@ -60,13 +60,13 @@
 
 | Phase | What | Needs | Target |
 |---|---|---|---|
-| 0 | Setup | Sol (blocked: STATE.md questions 1–3) | the environment, the weights and smoke jobs within a day of Sol access |
+| 0 | Setup | Sol | done Dec 13: the environment, the weights, the smoke jobs, the bench, the startup rounds |
 | 1 | Plan and pre-registration | none | done Dec 13 (this file and `prereg/`) |
 | 1b | The method code and unit tests, the item draws | none | Dec 13–15 |
-| 2 | Data: M1's confidence runs, B3's Qwen3 8B training data | Sol | 2 days after Phase 0 |
-| 3 | E1 (Voyager and Sol); B1, B3 and B0 on validation; B4's tuning; M3a; M4 | Sol, Voyager | about a week |
-| 4 | M1, then M3b and M3c, then M2, each to its validation verdict | Sol | about a week |
-| 5 | F's test (read once), v2's E2, the reviewer-against-checker reading | Sol, Voyager | about a week |
+| 2 | Data: M1's confidence runs, B3's Qwen3 8B training data | Sol | Dec 14 (slow: to Dec 15) |
+| 3 | E1 (Voyager and Sol); B1, B3 and B0 on validation; B4's tuning; M3a; M4 | Sol, Voyager | Dec 14–17 (slow: Dec 15–19) |
+| 4 | M1, then M3b and M3c, each to its validation verdict (M2 isn't run: F's amendment 2) | Sol | Dec 17–19 (slow: Dec 19–23) |
+| 5 | F's test (read once), v2's E2, the reviewer-against-checker reading | Sol, Voyager | Dec 19–24 (slow: Dec 23–29) |
 | — | The results against the pre-registered rules; a paper outline from what held | none | at Phase 5's end |
 
 **The job shape (Dec 13, from the bench and the startup measurements; the session log 2044, §7-8):**
@@ -85,15 +85,70 @@
 
   | Work | Shape | GPUs at once | Lost at start and end (with a drain) |
   |---|---|---|---|
-  | Qwen3 8B generation | 4 GPUs × 2 h, checkpointed (Ritik's preference) | 8 | about 4.5% (about 4 GPU-hours over its 78) |
-  | Olmo generation | 2 GPUs × 4 h, two at once | 4 | about 5.5% (about 16 over its 276; 4 × 2 h would lose 11%, about 34) |
+  | Qwen3 8B generation | 4 GPUs × 2 h, checkpointed (Ritik's preference), while the 4-GPU wait allows (below) | 8 | about 4.5% (about 3 GPU-hours over its 74 after the cuts) |
+  | Olmo generation | 2 GPUs × 4 h, two at once | 4 | about 5.5% (about 15 over its 259 after the cuts; 4 × 2 h would lose 11%, about 32) |
   | HF-engine runs, training | from their own dry runs | | |
 
 - **Why 2 GPUs for Olmo, not 4 × 4 h:** the same 4 GPUs at once and the same loss. But a 2-GPU job doesn't need a
-  whole free node: the first 4-GPU job waited for one (3994383, submitted 22:11, `squeue --start` 23:40), while every
-  1-GPU job that evening started within minutes.
-- **At these shapes,** the bench's 877 GPU-hours take about 9 days of continuous use at 4 GPUs, or 6 at 6, plus queue
-  waits. That fits Phases 2-5's targets above if the waits stay moderate.
+  whole free node. An A100 node has 4 GPUs (48 CPUs, 515 GB), so a 4-GPU job waits for a whole free node.
+
+**Queue waits (Ritik, Dec 13, 23:12: the shape counts them as well as the start).** From submit to start, v2's jobs
+so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `compute_plan.median_wait`):
+
+| GPUs a job | Jobs | Median wait | Range |
+|---|---|---|---|
+| 1 | 10 | 0.25 minutes | 0 to 8.1 |
+| 4 | 1 (3994383, still pending) | at least 70 minutes (at 23:22) | |
+| 2 | none yet | between the two; the first Phase 2 jobs measure it | |
+
+- **3994383's** `squeue --start` moved from 23:40 to 00:14, then to 00:35, which would make its wait about 143
+  minutes. Its reason alternates between Resources and QOSMaxCpuPerJobLimit, though it asks for 16 CPUs, under the
+  QoS's 32. That isn't explained yet. 3994020, cancelled after 2.5 minutes at 32 CPUs, isn't counted.
+- **A wait isn't billed, but it is time.** The GPUs doing work on average are the GPUs at once × (1 − the share
+  lost) × the job's length / (its length + the wait) (`shape`'s `effective_gpus`):
+
+  | Shape, at the median wait of | Olmo | Qwen3 8B |
+  |---|---|---|
+  | 4 × 2 h, the 4-GPU median (at least 70) | 4.49 | 4.82 |
+  | 2 × 4 h, the 1-GPU median | 3.78 | 3.91 |
+  | 2 × 4 h, the 4-GPU median | 2.92 | 3.02 |
+  | 1 × 8 h, the 1-GPU median | 1.94 | 1.98 |
+
+- **Olmo stays at 2 × 4 h.** 4 × 2 h would have more GPUs at work, but it loses 11%: about 17 GPU-hours more, which
+  takes the projection to 706.9, over 700 (§4).
+- **Qwen3 8B: 4 × 2 h while the 4-GPU median wait stays under about 115 minutes,** the break-even against 2 × 4 h at
+  the 1-GPU median. Otherwise it's 2 × 4 h, which loses less (2.2%; the projection would be 688.1). 3994383's
+  estimated start would put the median past 115, so Qwen3 8B's first jobs will likely be 2 × 4 h too.
+- **3994383 stays queued while it costs nothing.** If it is still pending when Phase 2's first job is ready, it is
+  cancelled (an own v2 job, through gate.py), and its wait is recorded as a lower bound.
+
+**The calendar** (`compute_plan.py --start 2026-12-14`; `calendar`):
+- **Inputs:**
+  - each phase's GPU-hours after the cuts, with the jobs' start and end: Phase 2 36, Phase 3 133 (with E1's Sol
+    part), Phase 4 130, Phase 5 383 (with E2);
+  - the GPUs at work at Olmo's shape, which does most of the work;
+  - the days of code, dry runs and verdicts the jobs don't overlap: half a day for Phase 2, a day each for Phases 3
+    and 4, half a day for Phase 5.
+
+| Phase | Expected: 2-GPU jobs wait like 1-GPU ones (3.8 GPUs at work) | Slow: they wait like the 4-GPU job, and code takes twice as long (2.9) |
+|---|---|---|
+| 2 | Dec 14 | Dec 14 – Dec 15 |
+| 3 | Dec 14 – Dec 17 | Dec 15 – Dec 19 |
+| 4 | Dec 17 – Dec 19 | Dec 19 – Dec 23 |
+| 5 | Dec 19 – Dec 24 | Dec 23 – Dec 29 |
+
+- **Phase 5 would end about Dec 24, and by Dec 29 in the slow case.** Reruns that used the whole margin (about 110
+  GPU-hours to 800) would add about a day and a half to the slow case, to about Dec 31.
+- **Assumed:**
+  - jobs are queued ahead (10 submitted, 2 running), so the GPUs stay busy overnight and between sessions;
+  - the dry runs pass the first time;
+  - no Sol outage.
+- **The CSE 598 allocation's end date isn't known.**
+  - Sol doesn't show it to a user: `sacctmgr show account` is refused, and `myaccounts` lists no dates.
+  - One sign that it outlasts the semester: the spring 2026 class account for CSE 579 is still among Ritik's Sol
+    accounts in December.
+  - Ritik could confirm the date with the course staff or ASU Research Computing. If it ends before Dec 31, Phase 5
+    is the part at risk.
 
 ## 4. Compute
 
@@ -108,23 +163,24 @@
 - **The blind runs are one pool** shared by B5, M3a, M3b and M4 (F's amendment 1). Each is paid for once, so a line below that
   counted its own blind runs is an over-count until its dry run replaces it.
 
-| Line | Planned GPU-hours | From the bench (Dec 13) |
-|---|---|---|
-| Phase 0: smoke jobs and the throughput bench | 4 | about 10 (6.4 used by 21:12; the startup rounds about 3) |
-| Phase 2: M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions, which already have 3; Qwen3 8B: 8) | 41 | 29 |
-| Phase 2: B3 for Qwen3 8B (training) | 5 | 5 |
-| Phase 3: B0, B1, B3 on validation | 31 | 24 |
-| Phase 3: B4's direction and strength grid | 27 | 36 |
-| Phase 3: M3a and M4 on validation | 24 | 19 |
-| E1 (Sol's four settings and patching) | 60 | 50 |
-| Phase 4: M1 (DPO pairs, SFT and DPO, one seed a model, validation) | 37 | 35 |
-| Phase 4: M3b (training, validation) | 29 | 27 |
-| Phase 4: M3c (the K grid, validation) | 45 | 67 |
-| Phase 4: M2 (GRPO; capped at 150 before its verdict) | 120 | 120 |
-| Phase 5: the baselines on test (B0, B1, B3, B5 both models; B2 Olmo; B4; B6) | 158 | 136 |
-| Phase 5: the methods that pass (all six, at 3 seeds where trained; M2's seeds 2 and 3 excluded, see below): M1 86, M2 21, M3a 25, M3b 78, M3c 41, M4 5 | about 255 | 216 |
-| v2's E2 (B0 as solver; B1, B3 and the best method) | about 115 | 104 |
-| **Total if every method passes** | **about 951** | **about 877** |
+| Line | Planned GPU-hours | From the bench (Dec 13) | After the cuts (Dec 13, Ritik's budget rule) |
+|---|---|---|---|
+| Phase 0: smoke jobs and the throughput bench | 4 | about 10 (6.4 used by 21:12; the startup rounds about 3) | about 8 (used) |
+| Phase 2: M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions, which already have 3; Qwen3 8B: 8) | 41 | 29 | 29 |
+| Phase 2: B3 for Qwen3 8B (training) | 5 | 5 | 5 |
+| Phase 3: B0, B1, B3 on validation | 31 | 24 | 24 |
+| Phase 3: B4's direction and strength grid | 27 | 36 | 36 |
+| Phase 3: M3a and M4 on validation | 24 | 19 | 19 |
+| E1 (Sol's four settings and patching) | 60 | 50 | 50 |
+| Phase 4: M1 (DPO pairs, SFT and DPO, one seed a model, validation) | 37 | 35 | 35 |
+| Phase 4: M3b (training, validation) | 29 | 27 | 27 |
+| Phase 4: M3c (the K grid, validation) | 45 | 67 | 67 |
+| Phase 4: M2 (GRPO; capped at 150 before its verdict) | 120 | 120 | not run (cut 1) |
+| Phase 5: the baselines on test (B0, B1, B3, B5 both models; B2 Olmo; B4; B6) | 158 | 136 | 113 (cuts 3 and 4) |
+| Phase 5: the methods that pass (all six, at 3 seeds where trained; M2's seeds 2 and 3 excluded, see below): M1 86, M2 21, M3a 25, M3b 78, M3c 41, M4 5 | about 255 | 216 | 200 (no M2) |
+| v2's E2 (B0 as solver; B1, B3 and the best method) | about 115 | 104 | 59 (cut 2) |
+| The jobs' start and end (the shapes in §3) | | | 19 |
+| **Total if every method passes** | **about 951** | **about 877** | **about 690** |
 
 **The bench (Dec 13; [`results/bench_olmo.json`](results/bench_olmo.json),
 [`results/bench_qwen3-8b.json`](results/bench_qwen3-8b.json)), at F's full 32,768-token budget, bf16 KV cache:**
@@ -181,6 +237,41 @@ Ritik first (a stop condition):**
 
 **M2's seeds 2 and 3 are not budgeted.** Each GRPO run costs about as much as a method's whole validation. If M2
 passes, its extra seeds are Ritik's decision then.
+
+**Ritik's budget rule (Dec 13, 23:12), which replaces the order above for this decision.** The projection is approved
+if all four hold; otherwise cut M2 first, keeping M1, M3 and M4 whole, then the list above, until they do:
+- the projected total, with both models' measured rates, is at most 700 GPU-hours, leaving room for reruns and
+  failures;
+- the job shape counts queue waits as well as the start (§3);
+- each method's 150 GPU-hours before its validation verdict still holds;
+- the calendar is written in §3, with the date Phase 5 would end.
+
+**The result: four cuts, about 690 GPU-hours.**
+- **The projection** is `research_v2/compute_plan.py`'s `projection`: the bench's rates, each model's pooled tokens a
+  run (Olmo 12,675, Qwen3 8B 7,541), Phase 0 at what it used (about 7.7), and the jobs' start and end at the shapes in
+  §3. HF-engine lines stay at their planning cost.
+
+  | Step | Projection (GPU-hours) | Saves |
+  |---|---|---|
+  | No cut | 895.2 | |
+  | 1. M2 isn't run ([F's amendment 2](prereg/F_fix-study.md)) | 758.6 | 136.6 |
+  | 2. E2's reading (a) on Qwen3 8B only ([E2's amendment 4](prereg/E2_free-form-corrupted-returns.md)) | 713.3 | 45.4 |
+  | 3. B6 on the test at r ∈ {0.1, 0.5, 0.9} only | 706.7 | 6.6 |
+  | 4. B4's test on Qwen3 8B isn't run | **689.9** | 16.8 |
+
+  - **Skipped:** the list's cut 2 (M3c's test), since Ritik's order keeps M3 whole. It alone would save about 45.
+  - **Cut 2 on Olmo instead** would save about 22 fewer (711.9 after cut 4), over 700.
+- **The margin:** about 10 under 700, and 110 (14%) under the 800 budget, for reruns and failures. The jobs' start and
+  end are about 19 of the 690 (Olmo 15, Qwen3 8B 3).
+- **Each method before its verdict** (`before_verdict`; F §9's cap is 150), all well under:
+
+  | M1 | M3a | M3b | M3c | M4 | M2 |
+  |---|---|---|---|---|---|
+  | 64.0 | 12.5 | 27.1 | 67.4 | 6.3 | not run |
+
+  M3a's and M4's counts include their blind runs, which the pool shares (F's amendment 1), so they're upper bounds.
+- **What isn't counted:** the HF-engine lines' and training's start and end, which their dry runs measure, and the
+  end-of-job loss, an assumption until the first Phase 2 job measures it.
 
 ## 5. Risks
 

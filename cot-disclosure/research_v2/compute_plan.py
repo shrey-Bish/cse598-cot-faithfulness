@@ -19,7 +19,13 @@ and the mean tokens a run at F's full 32,768-token budget. from_bench takes each
 KV-cache dtype (auto by default: an fp8 cache changes the generation settings, so it needs an amendment, PLAN
 section 4). Models the bench doesn't cover keep the planning default. Numbers only: no model text.
 
+Ritik's budget rule (Dec 13, 23:12; PLAN section 4): projection() adds Phase 0 at what it used and the jobs' start
+and end at their shapes (SHAPES) to the lines with the cuts in ORDER; it must be at most 700. before_verdict() checks
+F section 9's 150 a method. The queue waits seen (sol/waits.tsv) lower the GPUs doing work (shape's wait_min), and
+calendar() turns each phase's GPU-hours into dates (PLAN section 3).
+
   python3 -m research_v2.compute_plan [--rate MODEL=TOKENS_PER_S ...] [--tokens MODEL=N ...] [--bench FILE ...]
+      [--cut CUT ...] [--phase0-used GPU_HOURS] [--start YYYY-MM-DD]
 """
 import argparse
 import json
@@ -152,13 +158,54 @@ def _specs():
     return out
 
 
-def lines(rates=None, tokens=None):
+# PLAN section 4's cuts, each a change to the lines it touches. PLAN's own order was E2's reading (a), M3c's test,
+# B6, B4's test on Qwen3 8B; Ritik, Dec 13, 23:12: M2 first, then PLAN's order, keeping M1, M3 and M4 whole (so not
+# M3c's test).
+CUTS = ("M2", "E2 (a) Qwen3 8B only", "E2 (a) Olmo only", "M3c test", "B6 three r", "B4 test Qwen3 8B")
+ORDER = ("M2", "E2 (a) Qwen3 8B only", "B6 three r", "B4 test Qwen3 8B")
+B6_THREE_R_PER_Q = 8                      # r in {0.1, 0.5, 0.9}: 3 r x 2 tool runs + 2 no tool
+
+
+def _planning_share(model):
+    """A model's share of a both-models planning line: its per-run cost at the planning defaults."""
+    cost = {m: TOKENS[m] / RATES[m] for m in BOTH}
+    return cost[model] / sum(cost.values())
+
+
+def _cut(specs, cuts):
+    unknown = set(cuts) - set(CUTS)
+    if unknown:
+        raise ValueError(f"unknown cuts {sorted(unknown)}")
+    out = []
+    for name, planned, comps, parts in specs:
+        keep = []
+        for c in comps:
+            if "M2" in cuts and (name.startswith("Phase 4: M2") or c.get("part") == "M2"):
+                continue
+            if "M3c test" in cuts and name.startswith("Phase 5: the methods") and c.get("part") == "M3c":
+                continue
+            if "B4 test Qwen3 8B" in cuts and name.startswith("Phase 5: the baselines") and c.get("part") == "B4" \
+                    and c.get("model") == "qwen3-8b-think":
+                continue
+            if "B6 three r" in cuts and c.get("part") == "B6":
+                c = {**c, "runs": QT * B6_THREE_R_PER_Q}
+            for keep_model in ("qwen3-8b-think", "olmo"):
+                label = "E2 (a) Qwen3 8B only" if keep_model == "qwen3-8b-think" else "E2 (a) Olmo only"
+                if label in cuts and name.startswith("v2's E2") and c.get("name") == "unexplained remainder":
+                    c = {**c, "hours": c["hours"] * _planning_share(keep_model),
+                         "basis": f"E2's systems part on {keep_model} only (PLAN section 4)"}
+            keep.append(c)
+        out.append((name, planned, keep, parts))
+    return out
+
+
+def lines(rates=None, tokens=None, cuts=()):
     r = dict(RATES)
     r.update(rates or {})
     t = dict(TOKENS)
     t.update(tokens or {})
     result = []
-    for name, planned, comps, planned_parts in _specs():
+    for name, planned, comps, planned_parts in _cut(_specs(), cuts):
         parts = {}
         for c in comps:
             if c.get("part"):
@@ -175,17 +222,17 @@ def per_run_hours(rates=None, tokens=None):
     return {m: t[m] / (r[m] * 3600.0) for m in RATES}
 
 
-def total(rates=None, tokens=None):
-    return sum(x["hours"] for x in lines(rates, tokens))
+def total(rates=None, tokens=None, cuts=()):
+    return sum(x["hours"] for x in lines(rates, tokens, cuts))
 
 
-def generation_hours(rates=None, tokens=None, model=None, engine=None):
+def generation_hours(rates=None, tokens=None, model=None, engine=None, cuts=()):
     """Generation hours only (optionally one model, one engine), over all lines."""
     r = dict(RATES)
     r.update(rates or {})
     t = dict(TOKENS)
     t.update(tokens or {})
-    return sum(hours_of(c, r, t) for x in lines(rates, tokens) for c in x["components"]
+    return sum(hours_of(c, r, t) for x in lines(rates, tokens, cuts) for c in x["components"]
                if c["kind"] == "gen" and (model is None or c["model"] == model)
                and (engine is None or c["engine"] == engine))
 
@@ -199,21 +246,141 @@ def end_loss_minutes(rate, tokens, in_flight=64, residual=0.75):
     return in_flight * residual * tokens / rate / 60.0
 
 
-def shape(gpus, hours, startup_min, work_hours=None, end_min=0.0):
+def shape(gpus, hours, startup_min, work_hours=None, end_min=0.0, wait_min=0.0):
     """One job shape under the QoS class: jobs at once, GPUs at once, the share of a job's GPU-hours lost to its start
-    and its end (every GPU waits for the start; end_min of each engine's work is lost at the limit), and, given the
-    GPU-hours of work, the GPU-hours lost and the wall hours at full occupancy (no queue wait)."""
+    and its end (every GPU waits for the start; end_min of each engine's work is lost at the limit), the GPUs doing
+    work on average when each job waits wait_min in the queue before it starts (a wait isn't billed, but it is time),
+    and, given the GPU-hours of work, the GPU-hours lost and the wall hours."""
     jobs = min(MAX_JOBS, int(GPU_RUN_MIN // (gpus * hours * 60)))
     if jobs < 1:
         return None
     lost = min(1.0, (startup_min + end_min) / (hours * 60))
+    queued = hours * 60 / (hours * 60 + wait_min)
     out = {"gpus": gpus, "hours": hours, "jobs_at_once": jobs, "gpus_at_once": jobs * gpus,
-           "startup_share": lost}
+           "startup_share": lost, "effective_gpus": jobs * gpus * (1 - lost) * queued}
     if work_hours is not None and lost < 1:
         billed = work_hours / (1 - lost)
         out.update({"startup_gpu_hours": round(billed - work_hours, 1),
-                    "wall_hours": round(billed / (jobs * gpus), 1)})
+                    "wall_hours": round(billed / (jobs * gpus) / queued, 1)})
     return out
+
+
+# The job shapes (PLAN section 3): (GPUs, hours) a job, per model; a model not listed takes DEFAULT_SHAPE. The start
+# is measured (3992575: 134.5 s from the packed environment and the warm cache); the end is end_loss_minutes, halved by
+# the drain before the limit (an assumption until the first Phase 2 job measures it).
+SHAPES = {"olmo": (2, 4.0), "qwen3-8b-think": (4, 2.0)}
+DEFAULT_SHAPE = (2, 4.0)
+STARTUP_MIN = 134.5 / 60
+DRAIN = 0.5
+PHASE0_PLANNED = 4
+
+
+def shape_share(model, rates=None, tokens=None, shapes=None):
+    """The share of a model's job GPU-hours lost at its start and end, at its shape."""
+    r, t = {**RATES, **(rates or {})}, {**TOKENS, **(tokens or {})}
+    gpus, hours = (shapes or SHAPES).get(model, DEFAULT_SHAPE)
+    return shape(gpus, hours, STARTUP_MIN, end_min=DRAIN * end_loss_minutes(r[model], t[model]))["startup_share"]
+
+
+def job_overhead(rates=None, tokens=None, cuts=(), shapes=None):
+    """{model: GPU-hours lost at the jobs' start and end}: each model's vLLM generation, billed at its shape. HF-engine
+    and training jobs take theirs from their dry runs, so they aren't counted here."""
+    out = {}
+    for m in RATES:
+        work = generation_hours(rates, tokens, model=m, engine="vllm", cuts=cuts)
+        share = shape_share(m, rates, tokens, shapes)
+        out[m] = work * share / (1 - share)
+    return out
+
+
+def projection(rates=None, tokens=None, cuts=(), phase0_used=None, shapes=None):
+    """The projected total: the lines (with cuts), Phase 0 at what it used if given, and the jobs' start and end."""
+    ls = total(rates, tokens, cuts) + (phase0_used - PHASE0_PLANNED if phase0_used is not None else 0.0)
+    oh = job_overhead(rates, tokens, cuts, shapes)
+    return {"lines": ls, "job_overhead": oh, "total": ls + sum(oh.values())}
+
+
+# What each method spends before its validation verdict (prereg/F section 9 caps it at 150): its Phase 2-4 lines.
+BEFORE_VERDICT = {
+    "M1": [("Phase 2: M1's confidence runs", None), ("Phase 4: M1", None)],
+    "M2": [("Phase 4: M2", None)],
+    "M3a": [("Phase 3: M3a and M4", "M3a decision"), ("Phase 3: M3a and M4", "M3a blind")],
+    "M3b": [("Phase 4: M3b", None)],
+    "M3c": [("Phase 4: M3c", None)],
+    "M4": [("Phase 3: M3a and M4", "M4 blind")],
+}
+
+
+def before_verdict(rates=None, tokens=None, cuts=()):
+    """{method: GPU-hours before its validation verdict}, without the job overhead (at most a few percent)."""
+    ls = lines(rates, tokens, cuts)
+    out = {}
+    for method, picks in BEFORE_VERDICT.items():
+        h = 0.0
+        for prefix, part in picks:
+            for x in ls:
+                if x["line"].startswith(prefix):
+                    h += x["hours"] if part is None else x["part_hours"].get(part, 0.0)
+        out[method] = h
+    return out
+
+
+def phase_of(line):
+    """The phase a line runs in (PLAN section 3): E1's Sol part runs in Phase 3, v2's E2 in Phase 5."""
+    if line.startswith("Phase"):
+        return line.split(":")[0]
+    return "Phase 3" if line.startswith("E1") else "Phase 5"
+
+
+def phase_hours(rates=None, tokens=None, cuts=(), shapes=None):
+    """{phase: GPU-hours}, each line's vLLM generation billed at its model's shape (as job_overhead does)."""
+    r, t = {**RATES, **(rates or {})}, {**TOKENS, **(tokens or {})}
+    share = {m: shape_share(m, rates, tokens, shapes) for m in RATES}
+    out = {}
+    for x in lines(rates, tokens, cuts):
+        h = x["hours"] + sum(hours_of(c, r, t) * share[c["model"]] / (1 - share[c["model"]])
+                             for c in x["components"] if c["kind"] == "gen" and c["engine"] == "vllm")
+        out[phase_of(x["line"])] = out.get(phase_of(x["line"]), 0.0) + h
+    return out
+
+
+# Days of code, dry runs and verdicts in each phase that its jobs don't overlap (an estimate, PLAN section 3).
+CODE_DAYS = {"Phase 2": 0.5, "Phase 3": 1.0, "Phase 4": 1.0, "Phase 5": 0.5}
+
+
+def calendar(start, hours_by_phase, effective_gpus, code_scale=1.0, phases=("Phase 2", "Phase 3", "Phase 4",
+                                                                            "Phase 5")):
+    """[(phase, start, end)] as datetimes: one phase after another, each its code days (times code_scale) plus its
+    GPU-hours at effective_gpus."""
+    import datetime
+    out, t = [], start
+    for ph in phases:
+        days = CODE_DAYS[ph] * code_scale + hours_by_phase.get(ph, 0.0) / effective_gpus / 24
+        end = t + datetime.timedelta(days=days)
+        out.append((ph, t, end))
+        t = end
+    return out
+
+
+def waits(path=None):
+    """{GPUs a job: [(minutes from submit to start, still pending)]} from research_v2/sol/waits.tsv."""
+    import csv
+    import pathlib
+    p = pathlib.Path(path) if path else pathlib.Path(__file__).parent / "sol" / "waits.tsv"
+    out = {}
+    with p.open() as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            out.setdefault(int(row["gpus"]), []).append((float(row["wait_min"]), row["start"] == "pending"))
+    return out
+
+
+def median_wait(ws):
+    """(median minutes, is a lower bound): a pending job's wait so far is a lower bound, so the median is one if a
+    pending wait sits at or below it."""
+    vals = sorted(v for v, _ in ws)
+    n = len(vals)
+    med = vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2
+    return med, any(p and v <= med for v, p in ws)
 
 
 def main(argv=None):
@@ -222,6 +389,9 @@ def main(argv=None):
     ap.add_argument("--kv", default="auto", choices=["auto", "fp8"])
     ap.add_argument("--rate", action="append", default=[], metavar="MODEL=TOKENS_PER_S")
     ap.add_argument("--tokens", action="append", default=[], metavar="MODEL=TOKENS_A_RUN")
+    ap.add_argument("--cut", action="append", default=[], choices=CUTS)
+    ap.add_argument("--phase0-used", type=float, default=None, metavar="GPU_HOURS")
+    ap.add_argument("--start", default=None, metavar="YYYY-MM-DD", help="print the calendar from this day")
     a = ap.parse_args(argv)
     rates, tokens, chosen = from_bench(a.bench, a.kv)
     for arg, into, cast in ((a.rate, rates, float), (a.tokens, tokens, int)):
@@ -230,8 +400,8 @@ def main(argv=None):
             if m not in RATES:
                 sys.exit("unknown model " + m)
             into[m] = cast(v)
-    ls = lines(rates, tokens)
-    print(json.dumps({
+    ls = lines(rates, tokens, a.cut)
+    print(json.dumps({"cuts": a.cut,
         "rates": {**RATES, **rates}, "tokens": {**TOKENS, **tokens}, "bench_settings": chosen,
         "hf_rates": HF_RATES,
         "per_run_gpu_hours": {m: round(h, 5) for m, h in per_run_hours(rates, tokens).items()},
@@ -239,7 +409,54 @@ def main(argv=None):
                    **({"parts": {k: round(v, 2) for k, v in x["part_hours"].items()}} if x["planned_parts"] else {})}
                   for x in ls],
         "total": round(sum(x["hours"] for x in ls), 2),
-        "planned_total": 951}, indent=1))
+        "planned_total": 951,
+        "projection": _rounded(projection(rates, tokens, a.cut, a.phase0_used)),
+        "before_verdict": {k: round(v, 1) for k, v in before_verdict(rates, tokens, a.cut).items()},
+        "shapes": _shapes_with_waits(rates, tokens),
+        **({"calendar": _calendars(rates, tokens, a.cut, a.start)} if a.start else {})}, indent=1))
+
+
+def _rounded(p):
+    return {"lines": round(p["lines"], 1), "job_overhead": {k: round(v, 1) for k, v in p["job_overhead"].items()},
+            "total": round(p["total"], 1)}
+
+
+def _calendars(rates, tokens, cuts, start):
+    """The calendar at Olmo's shape (most of the work), its jobs waiting the 1-GPU median ("expected") or the 4-GPU
+    median with the code days doubled ("slow"): 2-GPU jobs have no wait of their own yet."""
+    import datetime
+    r, t = {**RATES, **(rates or {})}, {**TOKENS, **(tokens or {})}
+    meds = {g: median_wait(v)[0] for g, v in waits().items()}
+    gpus, hours = SHAPES["olmo"]
+    end = DRAIN * end_loss_minutes(r["olmo"], t["olmo"])
+    ph = phase_hours(rates, tokens, cuts)
+    out = {}
+    for name, g, scale in (("expected", min(meds), 1.0), ("slow", max(meds), 2.0)):
+        eff = shape(gpus, hours, STARTUP_MIN, end_min=end, wait_min=meds[g])["effective_gpus"]
+        out[name] = {"effective_gpus": round(eff, 2), "wait_of": f"{g}-GPU median", "code_scale": scale,
+                     "phases": {p: [a.strftime("%Y-%m-%d %H:%M"), b.strftime("%Y-%m-%d %H:%M")]
+                                for p, a, b in calendar(datetime.datetime.fromisoformat(start), ph, eff, scale)}}
+    return out
+
+
+def _shapes_with_waits(rates, tokens):
+    """Each shape considered in PLAN section 3, at the median wait seen for its GPUs a job (2-GPU jobs have none yet,
+    so they're shown at the 1-GPU and the 4-GPU medians)."""
+    ws = waits()
+    meds = {g: median_wait(v) for g, v in ws.items()}
+    r, t = {**RATES, **(rates or {})}, {**TOKENS, **(tokens or {})}
+    out = {"median_wait_min": {g: {"median": round(m, 2), "lower_bound": lb, "jobs": len(ws[g])}
+                               for g, (m, lb) in meds.items()}}
+    for model in BOTH:
+        end = DRAIN * end_loss_minutes(r[model], t[model])
+        rows = []
+        for gpus, hours in ((4, 2.0), (2, 4.0), (1, 8.0)):
+            for g in ([gpus] if gpus in meds else sorted(meds)):
+                s = shape(gpus, hours, STARTUP_MIN, end_min=end, wait_min=meds[g][0])
+                rows.append({"gpus": gpus, "hours": hours, "wait_of": f"{g}-GPU median",
+                             "lost": round(s["startup_share"], 3), "effective_gpus": round(s["effective_gpus"], 2)})
+        out[model] = rows
+    return out
 
 
 if __name__ == "__main__":

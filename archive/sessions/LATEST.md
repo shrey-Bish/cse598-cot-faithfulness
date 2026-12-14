@@ -1,199 +1,134 @@
-# Session log: research v2, every cache in cse598-v2, /dev/shm's memory, the login node, E1's resume, the startup rounds (2026-12-13 20:44 MST)
+# Session log: research v2, Ritik's budget rule (four cuts, about 690 GPU-hours), queue waits in the job shape, the calendar, then Phase 2 (2026-12-13 23:12 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-13](2026-12-13/DAILY_2026-12-13.md).
-- **Previous log:** [1858](2026-12-13/2026-12-13_1858_A_research-v2-e1-full-startup.md).
+- **Previous log:** [2044](2026-12-13/2026-12-13_2044_A_research-v2-caches-resume-startup.md).
 
-## 0. Input: Ritik's instructions (20:44)
+## 0. Input: Ritik's budget rule (23:12)
 
-1. **Caches:** every sbatch sets `XDG_CACHE_HOME`, `TRITON_CACHE_DIR`, `HF_DATASETS_CACHE`, `VLLM_CACHE_ROOT` and
-   `TORCHINDUCTOR_CACHE_DIR` inside `/scratch/ragarw68/cse598-v2/cache`, so no tool writes to `~/.cache` again; a test
-   that every sbatch sets them; COMPUTE.md records which home-folder entries v2 created, left as they are.
-2. **Memory:** a pack unpacked to `/dev/shm` counts against the job's memory, so about 10 GB more `--mem` for those
-   jobs, and the job checks the free space before unpacking.
-3. **The login node:** from now on only quick reads and small file operations there; anything heavier goes in a job,
-   even if it waits for a slot. In the Sol rule in memory and in COMPUTE.md.
-4. **E1's resume:** test once that a setting stopped mid-run (by PID) resumes from its saved replies without redoing
-   or double-counting runs, and that the progress counts match afterwards. If the Mac ever can't stay up, propose E1
-   on Sol as a dated amendment with its GPU-hour cost, and wait for his go.
+The projection is approved if all of these hold. If any fails, apply the cut order (M2 first, keep M1, M3 and M4
+whole) until they do, then go:
+- the projected total, using the measured rates for both models, is at most 700 GPU-hours (leaving room for reruns
+  and failures);
+- the job shape accounts for queue wait as well as startup: record the waits seen so far for 1-GPU and 4-GPU jobs, and
+  use their medians;
+- the per-method cap of 150 GPU-hours before each validation verdict still holds;
+- the calendar estimate is written in PLAN, with the date Phase 5 would end.
 
-Then: the startup rounds, the job shape, PLAN's compute from the measured rates.
+Report the final projection, what (if anything) was cut, and the expected end date, then start Phase 2. Continue from
+STATE.md.
 
-## 1. Caches (20:50-21:00)
+## 1. The projection and the cuts (23:12-23:25)
 
-- **`research_v2/sol/jobenv.sh`** (new), sourced by every job script:
-  - `v2_caches <root>` refuses a root outside `$V2/cache`;
-  - it sets `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `VLLM_CACHE_ROOT`, `VLLM_CONFIG_ROOT`, `TORCHINDUCTOR_CACHE_DIR`,
-    `TRITON_CACHE_DIR`, `TRITON_HOME`, `TORCH_HOME`, `TORCH_EXTENSIONS_DIR`, `FLASHINFER_WORKSPACE_BASE`,
-    `CUDA_CACHE_PATH`, `HF_DATASETS_CACHE` and `PIP_CACHE_DIR` under it;
-  - it turns vLLM's usage reports off (`VLLM_NO_USAGE_STATS=1`, `DO_NOT_TRACK=1`) and writes no new bytecode
-    (`PYTHONDONTWRITEBYTECODE=1`).
-- **The names** are the ones Sol's installed packages read (`vllm/envs.py`, `triton/knobs.py`,
-  `flashinfer/jit/env.py`, read on Sol). Three beyond the five asked for would otherwise have gone to the home folder:
-  - FlashInfer's `FLASHINFER_WORKSPACE_BASE` (default: the home folder);
-  - Triton's `TRITON_HOME`;
-  - vLLM's `VLLM_CONFIG_ROOT`, where its usage reports go.
-- **`bench.sbatch` and `startup.sbatch`** source it before any Python runs.
-- **Tests** (`tests/test_research_v2_startup.py`):
-  - every `sol/*.sbatch` sources it and calls `v2_caches` before its Python;
-  - none sets one of these variables (or `HOME`) itself;
-  - run in bash, every variable lands under the root, and a root outside is refused.
-- **The home folder on Sol**, counted 20:50-20:57 by modification time (reads only), is in COMPUTE.md's table:
-  - `~/.cache/vllm`: 16 new folders (8 in `torch_compile_cache/`, 8 in its `torch_aot_compile/`); no folder mixes
-    older and Dec 13 files, so nothing older was changed. At 19:14 the count was 12; the benches' later settings
-    added 4, and the benches (submitted before the fix) may add more until they end;
-  - `~/.config/vllm/usage_stats.json`: 26 lines added (vLLM's usage report: hardware, settings, the model's
-    architecture; no prompt or reply). vLLM also sends it to its server when the node can reach it; not checked;
-  - `~/.cache/pip`: 5 small files from the trl install at 19:22. The 19:40 record said nothing was written outside
-    `cse598-v2`; corrected;
-  - `~/.cache/lmod`: 2 spider-cache files at 19:07 (Lmod itself; v2's scripts run no `module` command);
-  - `~/.local/var/log/slurm`: Sol's own record of each ended job (5).
-- **All left as they are.** v1's environment is counted by the first startup job (files changed since Dec 13).
+- **`research_v2/compute_plan.py`:**
+  - `CUTS` and `ORDER`, Ritik's order: M2, then PLAN §4's list without M3c's test;
+  - `projection`: the lines with the cuts, Phase 0 at what it used, and the jobs' start and end (`job_overhead`: each
+    model's vLLM generation at its shape, `SHAPES`, with the measured start, 134.5 s, and half the estimated end
+    loss for the drain);
+  - `before_verdict`: each method's GPU-hours before its validation verdict;
+  - the CLI's `--cut` and `--phase0-used`.
+- **The inputs:**
+  - the bench's rates (Olmo 461.2, Qwen3 8B 965.3 tokens/s at 64 in flight);
+  - each model's pooled tokens a run (12,675 and 7,541);
+  - Phase 0 at about 7.7 (the ledger's 7.16 and the pending 4-GPU job).
 
-## 2. Memory for `/dev/shm` (20:55)
+| Step | Projection | Saves |
+|---|---|---|
+| No cut | 895.2 | |
+| 1. M2 isn't run | 758.6 | 136.6 |
+| 2. E2's reading (a) on Qwen3 8B only | 713.3 | 45.4 |
+| 3. B6 on the test at r ∈ {0.1, 0.5, 0.9} only | 706.7 | 6.6 |
+| 4. B4's test on Qwen3 8B isn't run | **689.9** | 16.8 |
 
-- **`v2_unpack_base`** (in `jobenv.sh`):
-  - `/tmp` when it has the pack plus 2 GB free;
-  - else `/dev/shm`, only if it has the pack plus 2 GB free and `--mem` covers serving (64 GB, the benches') plus the
-    pack plus 1 GB;
-  - otherwise it refuses with the numbers.
-- **`startup.sbatch`:** `--mem` 74 GB (it was 96); it passes `df`'s free space for both folders and
-  `SLURM_MEM_PER_NODE`.
-- **Tests:** the four cases, and that the startup job asks at least the bench's memory plus 10 GB.
+- **Every cut was needed:** each step short of the fourth is over 700 (a test).
+- **Cut 2 on Olmo instead** would leave 711.9: about 22 more.
+- **M3c's test** (PLAN's cut 2) is skipped, since Ritik's order keeps M3 whole. It alone would save about 45.
+- **Each method before its verdict** (F §9's cap is 150):
 
-## 3. The login node (20:58)
+  | M1 | M3a | M3b | M3c | M4 |
+  |---|---|---|---|---|
+  | 64.0 | 12.5 | 27.1 | 67.4 | 6.3 |
 
-- **The rule** is in COMPUTE.md and the Sol rule in local memory: only `ls`, `cat`, `df`, `squeue`, `sacct`, a short
-  stdlib read piped to `python3`, and syncing v2's code; anything heavier in a job.
-- **Before it:** the pack (16 tars at once, 19:18-19:36) and the trl install ran there.
-- **During this session:** the home-folder counts above included a find over `~/.local` that took about two minutes.
-  Under the rule, a scan that size now goes in a job.
+- **The amendments, dated before any run:**
+  - [F's amendment 2](../../docs/research_v2/prereg/F_fix-study.md): M2 not run; B6's test at three r, its EA
+    reported at those three only (B6 isn't in H1's rule); B4's test on Olmo only; H3's average at r = 0.5 keeps B6, and
+    on Qwen3 8B has no B4.
+  - [E2's amendment 4](../../docs/research_v2/prereg/E2_free-form-corrupted-returns.md): reading (a) on Qwen3 8B
+    only, for B1, B3 and the best method. "The best method" is the F method with the highest EA averaged over r on
+    F's test on Qwen3 8B. Reading (b) is unchanged.
 
-## 4. E1's resume test (20:48-21:00)
+## 2. Queue waits (23:15-23:24)
 
-- **Found first:** each run is appended as its own gzip member. A hard stop in mid-write (power loss, a crash) could
-  leave the last member cut short, and the next start would then fail on reading the file.
-- **Fixed** in `e1_run.py`:
-  - `saved()` reads member by member and leaves out a cut-short last member, with a note;
-  - `--run` sets it aside (`<file>.cut-<time>`) and cuts the file back to its whole members before appending;
-  - one process per setting (`hold`, a lock file).
-- **Tests** with a fake chat:
-  - a stop in mid-run (an exception after 20 requests), then a rerun: every run saved once, and none asked again;
-  - a member cut at three places;
-  - a second process for the same setting refused.
-- **The live test:** the Instruct setting, stopped by PID.
+- **From `sacct`,** submit to start, every v2 job: `research_v2/sol/waits.tsv`, read by `compute_plan.waits` and
+  `median_wait`. A pending job's wait so far is a lower bound.
+  - **1-GPU:** 10 jobs, median 0.25 minutes (0 to 8.1).
+  - **4-GPU:** 1 job, 3994383, still pending, at least 70.4 minutes at 23:22. `squeue --start` moved from 23:40 to
+    00:14, then to 00:35.
+  - **2-GPU:** none yet.
+  - 3994020 (cancelled at 2.5 minutes) isn't counted.
+- **Why 4-GPU jobs wait:** an A100 node has 4 GPUs, 48 CPUs and 515 GB (`scontrol show node`, read-only). So a 4-GPU
+  job needs a whole free node.
+- **3994383's reason** alternates between Resources and `QOSMaxCpuPerJobLimit`, though it asks for 16 CPUs under the
+  QoS's 32. No `MaxMemPerCPU` is set (`scontrol show config`, the partition). The 1-GPU jobs at 74 GB got their 8
+  CPUs, not more. Not explained.
+- **`shape`'s `effective_gpus`:** the GPUs at once × (1 − the share lost) × the job's length / (its length + the wait).
 
-  | Step | Time | Saved (lines = distinct runs; errors; cut bytes) | The log |
-  |---|---|---|---|
-  | before the stop | 20:48:53 | 127 = 127; 0; 0 | "125/3000" |
-  | `kill -TERM 58867` (the process; its caffeinate 58869 ended with it) | 20:48:57 | 127 = 127; 0; 0 | |
-  | restart (new code) | 20:49:09 | | "2873 runs to make (127 saved)" |
-  | stopped again by PID (17698): the restart lacked the 19:35 launch's `HF_HUB_OFFLINE`, `HF_DATASETS_OFFLINE`, `TRANSFORMERS_OFFLINE` | 20:52:05 | 128 = 128; 0; 0 | |
-  | restart, offline as at 19:35 (PID 20402, caffeinate 20404) | 20:52:13 | | "2872 runs to make (128 saved)" |
-  | check | 21:02:26 | 141 = 141; 0; 0 | |
-  | the progress line | 21:14:13 | 154 = 154; 0; 0 | "25/2872": 128 + 25 = 153 at that line, one more written since |
+  | Shape, at the median wait of | Olmo | Qwen3 8B |
+  |---|---|---|
+  | 4 × 2 h, the 4-GPU median | 4.49 | 4.82 |
+  | 2 × 4 h, the 1-GPU median | 3.78 | 3.91 |
+  | 2 × 4 h, the 4-GPU median | 2.92 | 3.02 |
+  | 1 × 8 h, the 1-GPU median | 1.94 | 1.98 |
 
-  - **Results:**
-    - each start skipped exactly the saved runs (3,000 − 127, then 3,000 − 128);
-    - every saved run appears once, and the progress count matches the file (saved = 128 + the runs counted);
-    - no member was cut;
-    - v1's slot locks (`flock`) were released by the kernel when the process ended.
-  - **The run saved by the online restart** (line 128): its prompt count equals the offline count (345 = 345). Only
-    two lock files changed in the local Hugging Face cache, so it used the same tokenizer and data.
-  - The Thinking process (58866) ran on untouched.
+- **Olmo stays 2 × 4 h:** 4 × 2 h loses 11%, about 17 GPU-hours more, which takes the projection to 706.9.
+- **Qwen3 8B: 4 × 2 h while the 4-GPU median wait stays under about 115 minutes;** otherwise 2 × 4 h (688.1). At
+  3994383's estimated start, the wait would be about 143 minutes.
 
-## 5. The compute plan (21:00)
+## 3. The calendar (23:20-23:27)
 
-- **`research_v2/compute_plan.py`** (rebuilt by a subagent from PLAN's sources, reviewed here):
-  - HF-engine lines keep their own planning rate (200 tokens/s), so a measured vLLM rate doesn't move them;
-  - `from_bench` reads each model's fastest setting of a KV-cache dtype (auto by default; fp8 needs an amendment);
-  - `--tokens` takes tokens a run.
-- **Tests:** the three lines that don't reproduce from the docs (B4's grid +6.0, M3c +16.8, Phase 5's M3a −8.5) are
-  strict expected failures. 27 pass, 4 xfail.
-- **Commit:** `aa66298` (caches, memory, resume; 128 tests), pushed and synced to Sol (`V2_COMMIT`).
+- **`compute_plan`:**
+  - `phase_hours`: each phase's GPU-hours after the cuts, with the jobs' start and end;
+  - `calendar`: the phases in turn, each its days of code, dry runs and verdicts plus its GPU-hours at the GPUs at
+    work;
+  - the CLI's `--start`.
+- **The inputs:**
+  - each phase's GPU-hours: Phase 2 36, Phase 3 133 (E1's Sol part in it), Phase 4 130, Phase 5 383 (E2 in it);
+  - the days of code that the jobs don't overlap: 0.5, 1, 1, 0.5.
 
-## 6. The bench read (21:10-21:17)
+| Phase | Expected (3.8 GPUs at work) | Slow (2.9; code twice as long) |
+|---|---|---|
+| 2 | Dec 14 | Dec 14 – Dec 15 |
+| 3 | Dec 14 – Dec 17 | Dec 15 – Dec 19 |
+| 4 | Dec 17 – Dec 19 | Dec 19 – Dec 23 |
+| 5 | Dec 19 – Dec 24 | Dec 23 – Dec 29 |
 
-| Job | Ended | Settings saved | GPU-hours |
-|---|---|---|---|
-| 3975562 Qwen3 8B | 21:09, TIMEOUT at 2:30 | 64 in flight 965.3 tokens/s (7,388 a run), 128 in flight 925.0 (7,617) | 2.50 |
-| 3975561 Olmo | 21:11, FAILED | 32 in flight 405.0 (14,850), 64 in flight 461.2 (11,587) | 2.54 |
+- **Phase 5 would end about Dec 24 (by Dec 29 if slow; about Dec 31 if reruns use the whole margin).**
+- **The allocation's end date:**
+  - Sol doesn't show it: `sacctmgr show account` is refused, and `myaccounts` lists no dates.
+  - The spring 2026 CSE 579 class account is still among Ritik's associations, a sign that class accounts outlast
+    their semester.
+  - It's a question for Ritik (STATE's question 7).
 
-- **Qwen3 8B at 256 in flight** reached 393 of 512 runs by the limit, at about 906 tokens/s by its progress line; not
-  saved. Not rerun (about 1.5 GPU-hours): it was already below 64 and 128.
-- **Olmo's fp8 KV cache failed at start.** With fp8, vLLM picks FlashInfer's attention kernels, which compile with
-  `nvcc`; Sol's vLLM environment has none (the smoke jobs' first failure, in the sampler). Not measured. Using it would
-  need a CUDA toolkit in the job, and an amendment (PLAN §4: it changes the generation settings).
-- **PLAN §4** has a bench column (`compute_plan.py`, the rates above, tokens a run pooled over each model's bench runs:
-  Olmo 12,675, Qwen3 8B 7,541):
-  - per run: Olmo 0.0076 GPU-hours (plan 0.0085), Qwen3 8B 0.0022 (plan 0.0044);
-  - **about 877 GPU-hours if every method passes** (range 840-947), against 951 planned and the 800 budget;
-  - of the script's 871: vLLM generation 365 (Olmo 276), HF-engine generation 193 (a planning figure), fixed 313.
-- **Under PLAN, the cut list applies after the validation verdicts, and only with Ritik's go.** The projection
-  exceeding 800 is reported to him before Phase 2 starts.
-- **The gate at 21:11** counted Olmo's live bench as 0 GPUs: squeue's `%b` prints N/A for a job submitted with `-G`.
-  Rerun with the true numbers (1 job, 4.0 GPU-hours, 89 GPU-minutes), it passed. The helper and `gate.py`'s note now
-  use `-O tres-per-job`.
-- **Ledger:** 6.44 of 800 GPU-hours.
-- **Commit:** `21f2334`, pushed.
+## 4. Tests and records
 
-## 7. The startup rounds (from 21:11)
+- **Tests:** `tests/test_research_v2_compute_plan.py`, 9 more, covering:
+  - the rule's four cuts, each needed;
+  - the job overhead;
+  - 150 a method;
+  - a wait's effect;
+  - the median of a pending wait;
+  - the waits file;
+  - the calendar;
+  - phase hours summing to the projection;
+  - the CLI.
 
-- **Round 1, `base`:** 3988104, 21:11-21:29 (Qwen3 8B; the environment on /scratch; the shared caches in
-  `cse598-v2/cache`, cold; 3 tasks). 1,056 s in all, 0.29 GPU-hours.
-  - **Its startup took 1,003 s:**
-    - imports 341;
-    - prompts 6;
-    - the engine 655 (its own imports, the weights, a cold compile).
-  - **Each task took about 3 s** (2 prompts × 256 tokens).
-  - **Tasks 2 and 3 differed from task 1** at temperature 0. `startup.py` had left vLLM's prefix caching on, its
-    default, so they reused task 1's cached prompt. F's runs, the bench and v1 serve with it off, so from `packed` on
-    the startup job does too, and "same as the first" tests (c) as F would use it.
-  - **3 files in v1's environment are dated Dec 13** (`/scratch/ragarw68/envs/olmo-vllm`). The job printed only the
-    count, so from `packed` on it names them.
-  - **Commit:** `5b98758`, pushed and synced. Its message says 21:33; it was made at about 21:30, written before the
-    clock was checked.
-- **Rounds 1 and 2,** each job alone on Sol (Qwen3 8B, 1 GPU, 3 tasks; seconds from the job's start to the model
-  served):
-
-  | Job | Environment | Caches | Startup | Imports | The engine | Of which: weights, compile | Tasks the same as the first |
-  |---|---|---|---|---|---|---|---|
-  | `base` 3988104 | /scratch | shared, cold | 1,003 | 341 | 655 | 59, 105 | no (prefix caching on) |
-  | `packed` 3990066 | unpacked to /tmp (12 s) | the job's own, cold | 225 | 6 | 206 | 106, 50 | yes, 3 of 3 |
-  | `cache` 3990503 | /scratch | shared, warm | 972 | 524 | 440 | 56, 8.5 | yes |
-  | `all` 3992575 | unpacked to /tmp (12 s) | shared, warm | **134.5** | 6 | 116 | 89, 1.2 | yes |
-
-  - **(a), the packed environment, is the change that matters:**
-    - imports drop from 341-524 s to 6;
-    - the engine's own process starts in seconds, not minutes;
-    - the shared filesystem's small-file waits were the startup.
-  - **(b), the warm cache, saves the compile** (105 s to 1-8 s): small on /scratch, where waiting dominates; about
-    50 s next to (a).
-  - **(c), several tasks against one served model:** each task took about 3 s, and with prefix caching off, all gave
-    the same greedy output as the first.
-  - **What is left:** reading the weights from /scratch, 56-106 s.
-  - **The nodes' /tmp had 333 GB free** (Slurm lists 4 GB), so the pack went to disk, not `/dev/shm`.
-  - **v1's environment:** the 3 files dated Dec 13 are Python bytecode files from 19:27 and 19:51, written by the
-    benches before `PYTHONDONTWRITEBYTECODE` (COMPUTE.md). Left as they are. None added since.
-- **A 4-GPU job's start (`all4`, 3994020,** 4 engines from one unpacked environment, `--procs 4`; 4 GPUs, 32 CPUs,
-  266 GB): submitted 22:09. Pending: "Nodes required for job are DOWN, DRAINED or reserved", no start time.
-- **Peak host memory** (sacct MaxRSS): 12-21 GB a job, one engine each.
-- **Commits:** `fd12b84` (`--procs`, shapes), pushed and synced.
-
-## 8. The job shape (22:15)
-
-- **`compute_plan.shape`:** under the QoS (2 jobs, 960 GPU-minutes), the GPUs at once and the share lost at each
-  job's start and end.
-- **The end of a job now costs more than its start (2.2 minutes).**
-  - Olmo's runs get about 7 tokens/s each at 64 in flight: about 29 minutes for an average run, 76 at the cap.
-  - Qwen3 8B's get about 15: 8 and 36 minutes.
-  - A job ending at its limit loses its runs in flight: about 22 minutes of an engine's work for Olmo and 6 for
-    Qwen3 8B, if each in-flight run is three quarters of an average run (an assumption, to be measured), and about
-    half that if the job stops admitting runs before the limit (a drain).
-
-  | Shape | GPUs at once | Olmo: lost, GPU-hours, wall hours (drain) | Qwen3 8B: the same |
-  |---|---|---|---|
-  | 4 GPUs × 2 h | 8 | 11.0%, 34, 39 | 4.5%, 4, 10 |
-  | 2 GPUs × 4 h (or 4 × 4 h, one at a time) | 4 | 5.5%, 16, 73 | 2.2%, 2, 20 |
-  | 1 GPU × 8 h | 2 | 2.8%, 8, 142 | 1.1%, 1, 39 |
+  39 pass, 4 strict xfail. Research v2's tests: 168 pass, 4 xfail.
+- **PLAN:**
+  - §3: the targets, the queue waits, the shapes with them, the calendar, the allocation;
+  - §4: an "after the cuts" column, Ritik's rule and its result.
+- **COMPUTE:** its header (7.16 used, written at 02:10 as 0), the projection, the queue waits, and 3994383's row.
+- **STATE:** the phase, the running jobs, E1's counts, the next steps, question 7.
+- **E1 at 23:29:**
+  - Thinking 287, Instruct 392; 0 errors, each run saved once;
+  - about 1.2 and 1.75 runs a minute.

@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-13 21:05 MST, by Ritik.
+**Last updated:** 2026-12-13 23:29 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -14,8 +14,9 @@
 
 ## Phase
 
-**Phase 0's local part and Phase 1 are done. Phase 1b (the method code) is done except the pieces that need generated
-text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is blocked** (questions 1–3 below).
+**Phases 0 and 1 are done. Phase 1b (the method code) is done except the pieces that need generated text. Phase 2
+starts Dec 14, on Ritik's budget rule (Dec 13, 23:12): about 690 GPU-hours after four cuts (PLAN §4; F's amendment 2,
+E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -54,8 +55,8 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
   - tests: `tests/test_research_v2_*.py` (11 files; the full suite passed on Phase 1, 1,571 tests).
   - `m1_build.py`: M1's builder rules (the openers, including six new "relies on the tool" ones; pass 1's order; pass
     2's check by kind; DPO pairs within a record) and M3b's targets by case;
-  - **Still to write** (the designs' "still to write"): M1's and M3b's generation on the served model (Phase 2) and
-    one GRPO step for M2 (needs trl, pinned on Sol in Phase 0).
+  - **Still to write** (the designs' "still to write"): M1's and M3b's generation on the served model (Phase 2). M2's
+    GRPO step isn't needed: M2 isn't run (F's amendment 2).
 - **Phase 2, begun:** v2's E2 items drawn, ids only (`research_v2/items/items_e2.json`, sha256 `4369baee…`; 40
   validation and 120 test items per dataset, at the revisions read on the cards).
 - **Phase 0 on Sol, the read-only part done Dec 13, 17:32–17:36** (Ritik reconnected Sol):
@@ -97,32 +98,37 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
 
 ## Running
 
-- **3975561** `v2-bench-olmo` (4:00) and **3975562** `v2-bench-qwen3-8b` (2:30), on `class_cse59888883fall2026`,
-  submitted 18:39, running from 18:39. Results go to `/scratch/ragarw68/cse598-v2/out/phase0/bench_<model>.json`,
-  saved setting by setting.
+- **3994383** `v2-startup-all4` (4 GPUs, 16 CPUs, 0:45; `startup.sbatch --packed --cache --tasks 3 --procs 4`, Qwen3
+  8B), on `class_cse59888883fall2026`, submitted 22:11, still pending at 23:24 (`squeue --start` 00:35). It measures a
+  4-GPU job's start. If it's still pending when Phase 2's first job is ready, it is cancelled (PLAN §3).
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
-  - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 108 saved at 21:02.
-  - Instruct: PID 20402 (its caffeinate 20404), from 20:52 after the resume test; 141 saved at 21:02.
+  - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 287 saved at 23:29.
+  - Instruct: PID 20402 (its caffeinate 20404), from 20:52 after the resume test; 392 saved at 23:29.
+  - Each run saved once, 0 errors.
   - Logs: `cot-disclosure/logs/e1_full_<setting>.log`.
   - Resumable: a rerun skips saved runs (tested).
   - To stop: kill those PIDs, never a pattern. To restart a setting: the same command, offline as above.
-  - About 1.2 Thinking runs a minute while both run, so about two days in all; Instruct ends first and Thinking then
-    has the four slots. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
+  - About 1.2 Thinking and 1.75 Instruct runs a minute while both run (22:13-23:29). Instruct would end in about a
+    day, around Dec 15 00:00, and Thinking, with the four slots then, about Dec 15 midday. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 1.40 of 800, all Phase 0 (`research_v2/sol/ledger.tsv`).
+- **GPU-hours used:** 7.16 of 800, all Phase 0 (`research_v2/sol/ledger.tsv`).
 
 ## Next
 
 1. ~~**The bench**~~ (read Dec 13, 21:10-21:17; PLAN §4): Qwen3 8B 965 tokens/s at 64 in flight, Olmo 461 at 64;
-   fp8 failed (FlashInfer's attention needs `nvcc`). **About 877 GPU-hours if every method passes,** against the 800
-   budget. Under PLAN, the cut list applies after the validation verdicts and only with Ritik's go. **Phase 2 waits
-   for his go with this projection in hand.**
+   fp8 failed (FlashInfer's attention needs `nvcc`). About 877 GPU-hours if every method passes.
+   - ~~**Ritik's budget rule**~~ (Dec 13, 23:12; done 23:29): at most 700 with the measured rates, cut M2 first and
+     keep M1, M3 and M4 whole.
+   - It took four cuts: M2; E2's reading (a) on Qwen3 8B only; B6's test at three r; B4's test on Olmo only. That
+     leaves about 690 (PLAN §4).
+   - The queue waits' medians are in the job shape (PLAN §3).
+   - The calendar: Phase 5 ends about Dec 24, Dec 29 if slow (PLAN §3).
+   - The CSE 598 allocation's end date is unknown: a question for Ritik (below).
 2. ~~**The startup measurements**~~ (Dec 13, 21:11-22:09; the session log 2044, §7): 1,003 s (`base`) to 134.5 s
-   (`all`: the packed environment, the warm cache). Still to read: `all4` (3994383, 4 engines on 4 GPUs, pending for
-   a whole free node). Then the job shape into PLAN §3 (the session log's §8: the end of a job, not its start, now
-   decides its length).
+   (`all`: the packed environment, the warm cache). The job shape is in PLAN §3. Still to read: `all4` (3994383, 4
+   engines on 4 GPUs, pending for a whole free node).
 3. **E1's reading:** when both Voyager settings have their 3,000 runs, once:
    `python research_v2/e1_report.py --out ../docs/research_v2/results/e1_voyager.json`.
 4. **Phase 0's steps, kept for the record ((a)–(e) done Dec 13, except the trl environment):**
@@ -153,9 +159,13 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
    - **(e) The bench:** `bench.sbatch olmo` (limit 3:00) and `qwen3-8b` (2:00). Their tokens/s replace PLAN §4's
      planning rate, and a projected total over 800 is a stop condition.
    - **(f) Later:** Qwen3 30B (Voyager) and Gemma 4 26B-A4B (Sol, gated: Ritik's Hugging Face login).
-4. **Phase 2:**
-   - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8);
+5. **Phase 2 (now; Ritik's go, Dec 13, 23:12):**
+   - first, the Sol generation runner: the packed environment, the warm cache, several tasks a served model, prefix
+     caching off, a drain before the limit, saved run by run and resumable, through `jobenv.sh` and `gate.py`;
+   - a dry run (5 items a cell) before each full run;
+   - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8), at 2 GPUs × 4 h;
    - B3's Qwen3 8B training data;
+   - the first jobs measure the end-of-job loss and the 2-GPU queue wait;
    - v2's E2 items: done Dec 13 (licences read, amendment 1; drawn, amendment 3).
 
 ## Open questions for Ritik
@@ -179,6 +189,10 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
    - It is v1's, so it is left alone.
    - To stop it: `touch /scratch/ragarw68/trackA/feeder.stop` (RUNBOOK §0), or remove the entry with `scrontab -e`.
      Ritik's call.
+7. **The CSE 598 allocation's end date** (Dec 13, 23:29). Sol doesn't show it to a user, and the calendar runs to
+   Dec 24 (Dec 29 if slow, Dec 31 with reruns). The spring 2026 CSE 579 class account is still among Ritik's accounts,
+   a sign that class accounts outlast their semester. Could Ritik confirm the date with the course staff or Research
+   Computing?
 
 ## Rules (the brief, Dec 13)
 

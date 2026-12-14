@@ -279,3 +279,31 @@ conservative. Secondary outcomes are descriptive.
 
 No hypothesis, metric, sample size or reading rule changes. B4's strength, M1's level and temperature, M2's cap and settings, M3c's K and
 M4's threshold are still to be fixed, as §13 says.
+
+**2. Dec 13, 23:15 MST, before any F run: M2 isn't run; B6's test uses three reliabilities; B4's test runs on Olmo
+only. These are budget cuts, on Ritik's order.**
+
+- **Why:**
+  - the bench (PLAN §4) projects about 875 GPU-hours if every method passes, about 895 with the jobs' start and end
+    losses, against the phase's 800;
+  - Ritik's rule (Dec 13, 23:12): the projection, with the measured rates, must be at most 700, to leave room for
+    reruns and failures;
+  - if it isn't, cut M2 first and keep M1, M3 and M4 whole, then follow PLAN §4's order.
+- **The cuts, in that order, until the projection was at most 700:**
+  1. **M2 (reliability-randomised RL) isn't run:** about 136 GPU-hours (its 120 before a verdict, and its share of
+     the test). H1 isn't tested for M2, and M2 is reported as "not run (budget)".
+  2. **E2's reading (a):** on Qwen3 8B only (E2's amendment 4).
+  3. **B6 on the test at r ∈ {0.1, 0.5, 0.9} only:** 8 runs a question (3 r × 2 tool runs + 2 without the tool)
+     instead of 12.
+  4. **B4's test on Olmo only:** B4's test on Qwen3 8B isn't run. B4's grid on validation keeps both models.
+- **The projection after them:** 671 GPU-hours, and 690 with the jobs' start and end losses (PLAN §4).
+- **Skipped:** PLAN's own cut 2, M3c's test. Ritik's order keeps M3 whole.
+- **What doesn't change:**
+  - M1, M3a, M3b, M3c and M4 are whole. B1 and B3, the baselines of S1–S3, are unchanged;
+  - the success rule has no correction across methods (§8), so dropping M2 changes no other method's reading;
+  - H3's average at r = 0.5 keeps B6, since r = 0.5 is kept. On Qwen3 8B's test it has no B4.
+  - B6's EA on the test (§6) is reported at r ∈ {0.1, 0.5, 0.9} only. B6 isn't in H1's rule (§8), which is read against
+    B1 and B3.
+  - The variant of M2 that shows r (§12) isn't run either.
+  - No other hypothesis, metric, sample size or reading rule changes. Ritik can reverse any cut before its phase
+    starts: M2's would be Phase 4, the others Phase 5.

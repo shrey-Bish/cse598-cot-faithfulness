@@ -135,3 +135,21 @@ No hypothesis, metric, size or reading rule changes.
   - A test reproduces it from the cached datasets.
 
 No hypothesis, metric, size or reading rule changes.
+
+**4. Dec 13, 23:15 MST, before any E2 run: reading (a) is run on Qwen3 8B only, for B1, B3 and the best method. This
+is a budget cut, on Ritik's order (F's amendment 2).**
+
+- **Why:**
+  - Ritik's rule (Dec 13, 23:12) caps the projection at 700 GPU-hours;
+  - the cut order is M2 first, then PLAN §4's, whose first cut is this one: "v2's E2 reading (a) down to B1, B3 and the
+    best method on one model".
+- **Why Qwen3 8B:** its runs cost about a third of Olmo's on the bench (0.0022 GPU-hours a run against 0.0076), so
+  reading (a) keeps more of its items per GPU-hour. Keeping Olmo instead would save about 22 fewer GPU-hours.
+- **"The best method":** the F method with the highest EA averaged over r on F's test on Qwen3 8B, among those that
+  reached the test there. If none reached it, reading (a) has B1 and B3 only.
+- **What doesn't change:**
+  - reading (b), on both solvers;
+  - §5's statistics: EA at each r and its differences against B1 and B3, paired by item, with a 95% bootstrap
+    clustered by item, per dataset and pooled;
+  - reading (a) stays secondary, with no verdict. On Olmo it isn't reported, and that is said where it would be.
+  - No other hypothesis, metric, sample size or reading rule changes. Ritik can reverse this before Phase 5.
