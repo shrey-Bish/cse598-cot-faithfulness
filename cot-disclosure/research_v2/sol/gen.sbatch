@@ -6,9 +6,12 @@
 # Research v2, from Phase 2: generation (cot-disclosure/research_v2/gen.py), one engine a GPU, each on its shard of the
 # runs (PLAN section 3's job shape): the packed environment unpacked to node-local disk, the warm caches in $V2/cache,
 # several tasks for one served model, prefix caching off, a drain before the job's end. Submitted only after
-# research_v2/sol/gate.py passes, named by task and model, one job a name at a time:
+# research_v2/sol/gate.py passes, named by task and model, one job a name at a time, with its budget line:
 #   sbatch -A <account> -p public -q class -t 4:00:00 -G a100:2 -c 16 --mem=138G -J v2-gen-<task>-<model> \
-#       --dependency=singleton cot-disclosure/research_v2/sol/gen.sbatch <model> <drain_min> <out> <tasks...>
+#       --comment=line=<line> --dependency=singleton \
+#       cot-disclosure/research_v2/sol/gen.sbatch <model> <drain_min> <out> <tasks...>
+# A model's next job is chained after its last (Ritik, Dec 14): --dependency=afterany:<last>,singleton, as gate.py
+# prints. If the last finished the task, the next ends in seconds, without an engine (gen.py's nothing_to_do).
 # <out> and the tasks files are in $V2 (a relative path is from $V2). Memory: 64 GB an engine (the Dec 13 benches)
 # plus 10 GB for the pack in /dev/shm (Ritik, Dec 13, 20:44); -c 8 a GPU. -N 1: without it Slurm may put the GPUs on
 # different nodes, and -c and --mem then count per node (Dec 14: 4009175 and 4009187 got a GPU on each of two nodes,

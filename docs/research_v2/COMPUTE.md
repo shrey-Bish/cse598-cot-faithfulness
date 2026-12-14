@@ -1,16 +1,16 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-14 02:17 MST, by Ritik.
+**Last updated:** 2026-12-14 09:07 MST, by Ritik.
 
-**Used so far:** 10.43 of 800 GPU-hours: Phase 0 7.16, and 3.27 on line M1 for Phase 2's dry runs, of which 3.02
-saved nothing (the ledger's 16 rows; 4033876 and 4033879 are live).
+**Used so far:** 18.37 of 800 GPU-hours: Phase 0 7.16, and 11.22 on line M1 (Phase 2's dry runs 3.37, of which 3.02
+saved nothing, and Olmo's first M1 job 7.84) (the ledger's 18 rows).
 
 ## Budget
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 10.43 |
-| M1, before its validation verdict | 150 | 3.27 (the dry runs; 3.02 of it failed) |
+| The whole phase | 800 | 18.37 |
+| M1, before its validation verdict | 150 | 11.22 (the dry runs 3.37, 3.02 of it failed; Olmo's job 1, 7.84) |
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
@@ -19,11 +19,18 @@ saved nothing (the ledger's 16 rows; 4033876 and 4033879 are live).
 - **GPU-hours per job** come from `sacct -j <id> -X -P -o JobID,Account,ElapsedRaw,AllocTRES`: elapsed seconds × GPUs ÷
   3,600.
 - **Before submitting:** a job that would push a line past its cap is not submitted. Ritik is asked instead.
-- **The gate:** `cot-disclosure/research_v2/sol/gate.py` runs before every sbatch and checks:
+- **The gate:** `cot-disclosure/research_v2/sol/gate.py` runs before every sbatch. It reads the live jobs from squeue's
+  own listing (its header required, so an ssh that read nothing is refused) and checks:
   - the account against `research_v2/sol/accounts.conf`; `grp_hdavulcu` is refused always;
-  - at most 4 live GPU jobs;
-  - the account's wall time, GPU and running-minute limits;
-  - the 800 and 150 caps, counting `research_v2/sol/ledger.tsv`'s finished jobs plus every live job's request.
+  - at most 4 jobs submitted, running or pending (Ritik, Dec 14); the QoS runs 2 of them and holds the rest;
+  - the account's max_submit, wall time and GPUs, and that the job's own GPU-minutes fit the running cap (running and
+    queued jobs together may pass it: the QoS keeps a job pending until it fits);
+  - the 800 and 150 caps, counting `research_v2/sol/ledger.tsv`'s ended jobs plus every live job, running or queued,
+    at its full time limit, before the job is submitted. A live job's line is its sbatch comment (`line=M1`); a live
+    job without one counts against every line;
+  - each model's next job chained after its newest live one (`--dependency=afterany:<newest>,singleton`).
+  The usage is in its docstring: `squeue ... | gate.py ... --squeue - [--after JOBID]`, then sbatch with the
+  `--comment` and `--dependency` it prints.
 - **The job scripts name no account.** Each checks its own account against `accounts.conf` before running.
 - **The QoS allows 2 running jobs,** not 4 (Accounts, below).
 
@@ -42,8 +49,8 @@ stays well under its 150 before its verdict (M3c the most, about 67).
 v2 job, updated when a job starts):
 - **1-GPU jobs:** 10, median 0.25 minutes (0 to 8.1).
 - **4-GPU jobs:** 1, 3994383, cancelled while pending at 23:39 by PLAN §3's rule: at least 87.8 minutes.
-- **2-GPU jobs:** 4, median 36.1 minutes (7.7 to 55.1). The first two (4009175, 4009187) had no `-N 1` and took any
-  two GPUs, one on each of two nodes; the next two, on one node, waited 35.3 and 37.0.
+- **2-GPU jobs:** 6, median 21.5 minutes (2.7 to 55.1). The first two (4009175, 4009187) had no `-N 1` and took any
+  two GPUs, one on each of two nodes; the next four, on one node, waited 35.3, 37.0, 2.7 and 5.6.
 
 PLAN §3 uses the medians for the job shape and the calendar.
 
@@ -66,6 +73,10 @@ record says only what is true.
 - **CSE 572's and CSE 579's accounts:** not confirmed. They come out of `accounts.conf`, so `gate.py` refuses them.
   They would add no capacity anyway, because the limits below are per user.
 - **What ran:** only `class_cse59888883fall2026`.
+- **Until when:** the CSE 598 allocation's end date isn't known; Ritik is asking (Dec 14). Until it is, the plan
+  assumes it holds through Dec 31. So that a sudden end loses at most the jobs then running: `gen.py` appends and
+  syncs each run to disk as it finishes, and each ended job's outputs are copied to the Mac
+  (`cot-disclosure/results/research_v2/sol_out/`, gitignored).
 
 **The QoS `class`'s limits apply per user, across all four course accounts:**
 - 2 running jobs (`MaxJobsPU`), counting any job in the QoS, CPU-only ones included;
@@ -90,15 +101,20 @@ record says only what is true.
 - **After:** `scrontab -l` reads "no crontab for ragarw68", and sacct shows 460080 as `CANCELLED` at 17:43:11.
 - Both of v2's running slots are now free.
 
-**The rules for research v2's jobs (Ritik, Dec 13):**
-- at most 2 jobs at once, the QoS's running limit (`gate.py`'s cap);
-- every job named `v2-...`;
+**The rules for research v2's jobs (Ritik, Dec 13; the cap changed Dec 14):**
+- at most 4 jobs submitted at once, running or pending, of which the QoS runs 2 (Ritik, Dec 14; from Dec 13 it was 2
+  submitted, so the GPUs sat idle between a job's end and the next session's submission);
+- each model's next job chained after its last with `--dependency=afterany:<last>,singleton`, so it starts as the
+  last ends, between sessions too (Ritik, Dec 14). A chained job that finds its task done ends in seconds, without
+  loading a model (`gen.py`'s `nothing_to_do`);
+- every job named `v2-...`, with its budget line as its comment (`--comment=line=<line>`);
 - every job through `gate.py`, which checks:
   - the account;
-  - the cap;
+  - the cap of 4;
   - the name;
-  - the account's limits, with the live jobs' running GPU-minutes;
-  - the 800 and 150 budgets;
+  - the account's limits;
+  - the 800 and 150 budgets, with every queued job's GPU-hours counted before it is submitted;
+  - the chain;
 - research v2 submits and cancels only its own jobs, and writes only in `/scratch/ragarw68/cse598-v2`;
 - processes are killed by PID, never by pattern.
 
@@ -184,5 +200,5 @@ One row per job, retries included (at most 2 per job).
 | Dec 13 | 4009187 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`: 5 questions × seeds 0–7; the same shape) | 2 | 45:09 | 1.505 | TIMEOUT, nothing saved, for the same reason. Started 00:35:24 (wait 55.1 min, 2.4 min after 4009175 ended, on the same two nodes); engine ready 00:38:17. MaxRSS 22.0 GB | |
 | Dec 14 | 4027367 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Olmo (`v2-gen-m1dry-olmo`; 426151d: runs matched by the id passed in, a stop on an unknown output or an empty engine, `-N 1`) | 2 | 7:50 | 0.261 | COMPLETED on sg009 (wait 35.3 min). 25 of 25 saved, each once, by 2 engines (9 and 16 runs, 322 and 315 tokens/s at that load); vLLM's prompt tokens equal the Mac's for every run; prompt hashes match; none over 32,768; all "stop"; completion tokens 4,217-18,326 (mean 6,973); 0 unknown, 0 lost. MaxRSS 19.4 GB | 4009175 |
 | Dec 14 | 4027395 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; the same) | 2 | 0:11 | 0.006 | FAILED on sg041 (wait 37.0 min) at the unpack: 3 of the 27 parallel tars, "Cannot mkdir: No such file or directory", on site-packages' children. The parts share parents no part holds, and GNU tar 1.30 can give up when another tar makes a missing parent first (a Sol test: 37 of 40 parallel extractions failed, 0 of 40 with the parents made first). Fixed in 44cea84 (`jobenv.sh`'s `v2_unpack`) | 4009187 |
-| Dec 14 | 4033876 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run, third try, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; 44cea84) | 2 | | | submitted 02:16:19 | 4027395 |
-| Dec 14 | 4033879 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, job 1 (`v2-gen-m1conf-olmo`: 2,650 runs, 530 questions × seeds 3–7; 2 engines; drain 30 min; limit 4:00, 16 CPUs, 138 GB; out `out/m1conf`) | 2 | | | submitted 02:16:20 | |
+| Dec 14 | 4033876 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run, third try, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; 44cea84) | 2 | 2:53 | 0.096 | COMPLETED on sg002 (wait 2.7 min). 40 of 40 saved, each once (22 and 18 by 2 engines, 873 and 670 tokens/s at that load); vLLM's prompt tokens equal the Mac's for every run; prompt hashes match; none over 32,768; seeds 0–7, 8 a question; temperature 0.6, top_p 0.95, top_k 20 (the snapshot's); all "stop"; completion tokens 1,850–6,640 (mean 3,561); 0 unknown, 0 lost. MaxRSS 21.3 GB | 4027395 |
+| Dec 14 | 4033879 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, job 1 (`v2-gen-m1conf-olmo`: 2,650 runs, 530 questions × seeds 3–7; 2 engines; drain 30 min; limit 4:00, 16 CPUs, 138 GB; out `out/m1conf`) | 2 | 3:55:15 | 7.842 | COMPLETED on sg002 (wait 5.6 min; it started as 4033876 ended). 1,686 of 2,650 saved (847 and 839), stopped by the drain with 964 not admitted, 0 lost in flight, 0 unknown; prompt tokens, hashes and the cap as above; 1,659 "stop" and 27 at the token cap ("length"); completion tokens 529–32,540 (mean 8,633, against the plan's 12,240); about 555 tokens/s an engine at full load (the bench: 461). The engines were ready 88 s after `gen.py` started. **The end-of-job loss, measured:** the drain's tail ran 20.9 and 25.1 minutes, worth 13.2 and 13.9 minutes of an engine's full-rate work, against compute_plan's assumed 12.2. MaxRSS 23.3 GB | |

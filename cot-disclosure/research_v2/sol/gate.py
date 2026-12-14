@@ -1,33 +1,41 @@
-"""Research v2's submission gate (docs/research_v2/COMPUTE.md), stdlib only, run before every sbatch, on the Mac or
-on Sol. It refuses, naming every reason:
+"""Research v2's submission gate (docs/research_v2/COMPUTE.md), stdlib only (Python 3.6 on Sol), run before every
+sbatch, on the Mac or on Sol. It reads the user's live jobs from squeue's own listing and refuses, naming every reason:
   - an account not in research_v2/sol/accounts.conf, and grp_hdavulcu always (the lab account);
-  - a third job (running or pending): Ritik's cap, Dec 13, the QoS class's 2 running jobs per user;
+  - a fifth job submitted (running or pending): Ritik, Dec 14 (it was 2 from Dec 13). The QoS class runs at most 2
+    of a user's jobs (max_jobs) and holds the rest pending, so up to 2 wait in the queue and start as others end;
   - a job name that doesn't start with "v2-" (research v2 submits and cancels only its own jobs);
-  - more than the account's max_jobs, or the running GPU-minutes (live jobs' GPUs x time left, plus this one's) over
-    the account's cap;
-  - a time limit over the account's max wall time, or GPUs over its max;
+  - more than the account's max_submit; a time limit over its max wall time; GPUs over its max; a job whose own
+    GPU-minutes are over the account's running cap (it could never start). Running and queued jobs together may pass
+    that cap: the QoS keeps a job pending until it fits, which is what a queued job is for;
   - a request that would take the phase past 800 GPU-hours, or a method's line past its 150 before its validation
-    verdict, counting the ledger's finished jobs plus every live job's requested GPU-hours plus this one's.
+    verdict, counting the ledger's ended jobs, plus every live job (running or queued) at its full time limit, plus
+    this one. A live job's line is its sbatch comment ("line=M1"); a live job without one counts against every line;
+  - a job named as a live one that isn't chained after the newest live job of that name: each model's jobs on a task
+    run one after another, --dependency=afterany:<newest>,singleton (Ritik, Dec 14), so the next starts as the last
+    ends, between sessions too.
 
-  python research_v2/sol/gate.py --account A --name v2-m1-sft --line M1 --gpus 1 --hours 6 --live-jobs 1 \
-      --live-gpu-hours 3.5 --live-gpu-run-min 180
-  (the live numbers come from `squeue -u $USER -h -t R,PD -O "tres-per-job:60 ,timelimit:20 ,timeleft:20"` over the
-  shared connection; every job of the user's in the QoS counts, on any account. Not `-o "%b"`: for a job submitted
-  with -G it prints N/A, so the 21:11 check on Dec 13 counted Olmo's live bench as 0 GPUs; rerun with the true
-  numbers, it passed)
+  ssh <sol> 'squeue -u $USER -t R,PD -O "jobid:12 ,name:40 ,state:10 ,tres-per-job:40 ,timelimit:14 ,timeleft:14 ,comment:40"' \
+      | python research_v2/sol/gate.py --account A --name v2-gen-m1conf-olmo --line M1 --gpus 2 --hours 4 \
+          --squeue - [--after JOBID]
+  then sbatch with the flags it prints (--comment=line=<line> and the dependency). squeue's header is required, so an
+  ssh that read nothing is refused rather than read as no live jobs. Not `-o "%b"`: for a job submitted with -G it
+  prints N/A (Dec 13, 21:11).
 """
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ACCOUNTS, LEDGER = HERE / "accounts.conf", HERE / "ledger.tsv"
 NEVER = {"grp_hdavulcu", "grp_davalcu"}
-TOTAL_CAP, METHOD_CAP, MAX_LIVE_JOBS = 800.0, 150.0, 2     # 2: Ritik, Dec 13 (the QoS class's running jobs)
+TOTAL_CAP, METHOD_CAP = 800.0, 150.0
+MAX_SUBMITTED = 4      # Ritik, Dec 14: running + pending. The QoS's max_jobs (2) keeps the rest pending.
 PREFIX = "v2-"
 METHOD_LINES = {"M1", "M2", "M3", "M4"}        # capped before their validation verdicts
 COLUMNS = ("account", "partition", "qos", "gpu_run_min", "max_jobs", "max_submit", "max_wall_h", "max_gpus")
+SQUEUE_HEADER = ("JOBID", "NAME", "STATE", "TRES_PER_JOB", "TIME_LIMIT", "TIME_LEFT", "COMMENT")
 
 
 def load_accounts(path=ACCOUNTS):
@@ -55,8 +63,41 @@ def used(ledger, line=None):
     return sum(float(r["gpu_hours"] or 0) for r in ledger if line is None or r["line"] == line)
 
 
-def refusals(account, line, gpus, hours, live_jobs, live_gpu_hours, accounts, ledger, verdict_done=False,
-             live_gpu_run_min=0.0, name=None):
+def hours_of(s):
+    """Slurm's time: [D-]HH:MM:SS, MM:SS or MM; anything else (UNLIMITED, INVALID, NOT_SET) can't be counted."""
+    days, _, rest = s.rpartition("-")
+    parts = rest.split(":")
+    if not all(p.isdigit() for p in parts + ([days] if days else [])) or len(parts) > 3:
+        raise ValueError(f"a time squeue gave that can't be counted: {s!r}")
+    if days:
+        parts += ["0"] * (3 - len(parts))                  # D-HH[:MM[:SS]]
+    else:
+        parts = ["0"] * (3 - len(parts)) + parts if len(parts) > 1 else ["0", parts[0], "0"]
+    h, m, sec = (int(p) for p in parts)
+    return (int(days or 0) * 24 * 3600 + h * 3600 + m * 60 + sec) / 3600
+
+
+def gpus_of(tres):
+    return sum(int(n) for n in re.findall(r"gpu(?::[^:,=]+)?[:=](\d+)", tres))
+
+
+def parse_squeue(text):
+    """The live jobs from squeue's listing (the -O columns in the docstring, header included)."""
+    rows = [ln.split() for ln in text.splitlines() if ln.strip()]
+    if not rows or tuple(rows[0]) != SQUEUE_HEADER:
+        raise ValueError(f"squeue's header {' '.join(SQUEUE_HEADER)!r} wasn't read: nothing is assumed about the "
+                         "live jobs")
+    jobs = []
+    for f in rows[1:]:
+        if len(f) not in (6, 7):
+            raise ValueError(f"a squeue row that can't be read: {' '.join(f)!r}")
+        comment = f[6] if len(f) == 7 else ""
+        jobs.append({"id": int(f[0]), "name": f[1], "state": f[2], "gpus": gpus_of(f[3]), "hours": hours_of(f[4]),
+                     "line": comment[5:] if comment.startswith("line=") and len(comment) > 5 else None})
+    return jobs
+
+
+def refusals(account, line, gpus, hours, live, accounts, ledger, verdict_done=False, name=None, after=None):
     why = []
     if account in NEVER:
         why.append(f"{account} is never used")
@@ -65,26 +106,32 @@ def refusals(account, line, gpus, hours, live_jobs, live_gpu_hours, accounts, le
     acc = accounts.get(account)
     if name is not None and not name.startswith(PREFIX):
         why.append(f"the job name {name!r} doesn't start with {PREFIX!r}")
-    if live_jobs + 1 > MAX_LIVE_JOBS:
-        why.append(f"a third job ({live_jobs} live; at most {MAX_LIVE_JOBS})")
+    n = len(live)
+    if n + 1 > MAX_SUBMITTED:
+        why.append(f"a fifth job submitted ({n} live, running or pending; at most {MAX_SUBMITTED})")
     if acc:
-        if live_jobs + 1 > acc["max_jobs"]:
-            why.append(f"over {account}'s max_jobs ({acc['max_jobs']:g})")
+        if n + 1 > acc["max_submit"]:
+            why.append(f"over {account}'s max_submit ({acc['max_submit']:g})")
         if hours > acc["max_wall_h"]:
             why.append(f"{hours:g} h is over {account}'s max wall time ({acc['max_wall_h']:g} h)")
         if gpus > acc["max_gpus"]:
             why.append(f"{gpus} GPUs is over {account}'s max ({acc['max_gpus']:g})")
-        run_min = live_gpu_run_min + gpus * hours * 60
-        if run_min > acc["gpu_run_min"]:
-            why.append(f"{run_min:g} running GPU-minutes is over {account}'s running cap ({acc['gpu_run_min']:g})")
+        if gpus * hours * 60 > acc["gpu_run_min"]:
+            why.append(f"{gpus * hours * 60:g} GPU-minutes alone is over {account}'s running cap "
+                       f"({acc['gpu_run_min']:g}): it could never start")
     request = gpus * hours
-    total = used(ledger) + live_gpu_hours + request
+    live_h = sum(j["gpus"] * j["hours"] for j in live)
+    total = used(ledger) + live_h + request
     if total > TOTAL_CAP:
         why.append(f"the phase would reach {total:.1f} GPU-hours, over {TOTAL_CAP:g}")
     if line in METHOD_LINES and not verdict_done:
-        mine = used(ledger, line) + request
+        mine = used(ledger, line) + sum(j["gpus"] * j["hours"] for j in live if j["line"] in (line, None)) + request
         if mine > METHOD_CAP:
             why.append(f"{line} would reach {mine:.1f} GPU-hours before its validation verdict, over {METHOD_CAP:g}")
+    same = [j["id"] for j in live if name is not None and j["name"] == name]
+    if same and after != max(same):
+        why.append(f"{name} is live ({', '.join(map(str, sorted(same)))}): chain this one after the newest, "
+                   f"--after {max(same)} and --dependency=afterany:{max(same)},singleton")
     return why
 
 
@@ -95,17 +142,26 @@ def main(argv=None):
     ap.add_argument("--line", required=True, help="the budget line: M1-M4, or another line's name from COMPUTE.md")
     ap.add_argument("--gpus", type=int, required=True)
     ap.add_argument("--hours", type=float, required=True, help="the job's time limit")
-    ap.add_argument("--live-jobs", type=int, required=True)
-    ap.add_argument("--live-gpu-hours", type=float, required=True)
-    ap.add_argument("--live-gpu-run-min", type=float, default=0.0, help="live jobs' GPUs x time left, in minutes")
+    ap.add_argument("--squeue", required=True, help="squeue's listing (the docstring's columns), or - for stdin")
+    ap.add_argument("--after", type=int, help="the live job this one is chained after (afterany)")
     ap.add_argument("--verdict-done", action="store_true", help="the line's validation verdict is recorded")
     a = ap.parse_args(argv)
-    why = refusals(a.account, a.line, a.gpus, a.hours, a.live_jobs, a.live_gpu_hours, load_accounts(), load_ledger(),
-                   a.verdict_done, a.live_gpu_run_min, a.name)
+    text = sys.stdin.read() if a.squeue == "-" else Path(a.squeue).read_text()
+    try:
+        live = parse_squeue(text)
+    except ValueError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 1
+    why = refusals(a.account, a.line, a.gpus, a.hours, live, load_accounts(), load_ledger(), a.verdict_done, a.name,
+                   a.after)
     if why:
         print("refused: " + "; ".join(why), file=sys.stderr)
         return 1
-    print("ok: nothing submitted by this check")
+    dep = f"afterany:{a.after},singleton" if a.after else "singleton"
+    running = sum(j["state"] == "RUNNING" for j in live)
+    print(f"ok: nothing submitted by this check. Live: {len(live)} ({running} running), "
+          f"{sum(j['gpus'] * j['hours'] for j in live):g} GPU-hours requested. "
+          f"sbatch with --comment=line={a.line} --dependency={dep}")
     return 0
 
 

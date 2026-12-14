@@ -20,10 +20,12 @@ finished. Each finished run is appended at once, as its own gzip member, to this
 cut short at the end is left out when read, and no file is appended to by a later job. A job's summary
 (job_<job>_s<i>.json) records runs finished, runs lost in flight with their tokens so far, and when the drain began:
 compute_plan's end-of-job loss, measured; stopped_by is done, drain, deadline, unknown_output (an output with an id
-this loop didn't add: the job stops at once) or engine_empty (runs still live here while the engine has none: the job
-stops instead of calling step(), which would wait for ever). Runs are matched to outputs by the id passed to
-add_request, not the one it returns (vLLM 0.31 adds 8 random characters to it). One job runs a task at a time: sol/gen.sbatch's jobs are named by task and
-model and submitted with --dependency=singleton.
+this loop didn't add: the job stops at once), engine_empty (runs still live here while the engine has none: the job
+stops instead of calling step(), which would wait for ever) or nothing_to_do (every run of this shard was saved
+before: no engine is loaded). Runs are matched to outputs by the id passed to add_request, not the one it returns
+(vLLM 0.31 adds 8 random characters to it). One job runs a task at a time: sol/gen.sbatch's jobs are named by task and
+model, and each is chained after the last of its name (--dependency=afterany:<last>,singleton; sol/gate.py checks it;
+Ritik, Dec 14), so the next starts as the last ends. A chained job that finds nothing left ends without an engine.
 
 The M1 confidence task (designs/M1_calibrated-deference.md, Data) is v1's Step 6 (finetune/run_nohint.py):
 - the questions are Track A's 530 training questions, the first 530 of finetune/data/pool.jsonl;
@@ -186,16 +188,19 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
     for key in {(r["task"], r["model"]) for r in mine}:
         done |= set(saved(out, *key))
     todo = [r for r in mine if r["run_id"] not in done]
-    llm = llm if llm is not None else make_llm(model, in_flight)
-    kind = output_kind if output_kind is not None else delta_kind()
-    eng, base = llm.llm_engine, llm.get_default_sampling_params()
-    t_ready = clock()
-    drain_at, stop_at = deadline - drain_min * 60, deadline - STOP_BEFORE_S
+    t_ready, stopped_by = None, "nothing_to_do"          # a chained job after one that finished the task: no engine
+    if todo:
+        llm = llm if llm is not None else make_llm(model, in_flight)
+        kind = output_kind if output_kind is not None else delta_kind()
+        eng, base = llm.llm_engine, llm.get_default_sampling_params()
+        t_ready = clock()
+        drain_at, stop_at = deadline - drain_min * 60, deadline - STOP_BEFORE_S
+        stopped_by = "done"
     w = Writer(out, model, job, i)
     live, k, finished, fin_tokens, unknown = {}, 0, 0, 0, 0
-    drain_began, stopped_by = None, "done"
+    drain_began = None
     try:
-        while True:
+        while todo:
             now = clock()
             if now >= stop_at:
                 stopped_by = "deadline"
@@ -252,7 +257,8 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                "mine": len(mine), "saved_before": len(mine) - len(todo), "admitted": k, "finished": finished,
                "finished_tokens": fin_tokens, "not_admitted": len(todo) - k, "lost_in_flight": len(live),
                "lost_tokens": sum(s["tokens"] for s in live.values()), "unknown_outputs": unknown,
-               "tokens_per_second": round(fin_tokens / (t_end - t_ready), 1) if t_end > t_ready else None}
+               "tokens_per_second": (round(fin_tokens / (t_end - t_ready), 1)
+                                     if t_ready is not None and t_end > t_ready else None)}
     Path(out).mkdir(parents=True, exist_ok=True)
     (Path(out) / f"job_{job}_s{i}.json").write_text(json.dumps(summary, indent=1) + "\n")
     if unknown:

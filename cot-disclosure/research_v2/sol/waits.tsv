@@ -14,3 +14,5 @@ job_id	gpus	submit	start	wait_min	note
 4009187	2	2026-12-13T23:40:16	2026-12-14T00:35:24	55.13	gen dry run; the same; started 2.4 min after 4009175 ended, on the same 2 nodes
 4027367	2	2026-12-14T01:27:00	2026-12-14T02:02:17	35.28	gen dry run, one node (-N 1)
 4027395	2	2026-12-14T01:27:06	2026-12-14T02:04:06	37.0	gen dry run, one node (-N 1)
+4033876	2	2026-12-14T02:16:19	2026-12-14T02:19:02	2.72	gen dry run, one node (-N 1)
+4033879	2	2026-12-14T02:16:20	2026-12-14T02:21:55	5.58	gen M1 job 1, one node (-N 1); started as 4033876 ended, on the same node

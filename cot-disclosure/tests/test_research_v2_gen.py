@@ -190,6 +190,22 @@ def test_an_engine_with_nothing_unfinished_is_never_stepped(tmp_path):
     assert s["stopped_by"] == "engine_empty" and s["lost_in_flight"] == 2 and eng.steps == 0
 
 
+def test_a_chained_job_with_nothing_left_starts_no_engine(tmp_path, monkeypatch):
+    """Ritik, Dec 14: each model's next job is chained after its last (afterany). If the last finished the task, the
+    next ends at once: no engine is loaded, nothing is written but its summary."""
+    clock = Clock()
+    go(runs(5), tmp_path, clock, Engine(clock))
+    files = sorted(p.name for p in tmp_path.iterdir())
+
+    def no_engine(*a, **k):
+        raise AssertionError("an engine was loaded with nothing to do")
+    monkeypatch.setattr(gen, "make_llm", no_engine)
+    s = gen.run("olmo", runs(5), tmp_path, 10 ** 6, 0, (0, 1), 4, clock=clock, job="j2", output_kind="delta")
+    assert s["stopped_by"] == "nothing_to_do" and s["saved_before"] == 5 and s["finished"] == 0
+    assert s["engine_ready"] is None and s["tokens_per_second"] is None
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(files + ["job_j2_s0.json"])
+
+
 def test_a_run_id_twice_in_the_tasks_is_refused(tmp_path):
     p = tmp_path / "t.jsonl.gz"
     gen.write_runs(p, runs(2) + runs(1))
