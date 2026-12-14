@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 13:48 MST, by Ritik.
+**Last updated:** 2026-12-14 14:10 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -144,6 +144,19 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     44cea84: `jobenv.sh`'s `v2_unpack`.
   - 4033876 (Qwen3 8B, third try) **passed** (above).
 - **3994383** (`v2-startup-all4`) was cancelled while pending at 23:39 (87.8 minutes; PLAN §3's rule).
+- **B3 for Qwen3 8B, pass 2 on Sol** (the design's "The port", fixed 13:56; `research_v2/b3_build.py`, 2b45cbe):
+  - the plan: 348 of the 530 questions sure (seeds 0-2 all on the key), 316 after set A (284 train, 32
+    validation); 1,425 records; 9 records (2 questions) with no seeds 3-7 sample on the key; 49 records share a
+    reasoning; plan sha256 `e7494957…`;
+  - pass 2's tasks: 5,664 (1,416 records × seeds 0-3), none over the cap, sha256 `1aed914b…`; a dry run of the first
+    3 questions' 13 records (52 tasks, all six channel and hint kinds), sha256 `ede20592…`; both in
+    `in/b3/` on Sol, sha256 matching the Mac's;
+  - **4106070** `v2-gen-b3p2dry-qwen3-8b` (1 GPU, 0:30, out `out/b3p2-dry`), submitted 14:05, `squeue --start` 14:38;
+  - **4106838** `v2-gen-b3p2-qwen3-8b` (1 GPU, 3:00, drain 10, out `out/b3p2`), chained after it (afterany) to save a
+    queue wait; cancelled if the dry run's read shows a fault;
+  - then: the assembly (`b3_build.py assemble`, which writes the tracked `research_v2/sol/b3_qwen3-8b_inputs.json`),
+    the set copied to Sol, and the training (`research_v2/train_lora.py`, `sol/train.sbatch`, dfc1c0b: v1's loop at
+    its a40 settings with Qwen3 8B's own text; tested end to end on a tiny Qwen3 on CPU), a short job first.
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
   - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 461 saved at 01:30 (Dec 14).
@@ -212,7 +225,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
      its chained 4061613 ended in 16 s with nothing to do). Each was read (its summary and a check of its runs,
      numbers only), entered in the ledger, waits and COMPUTE, and copied to the Mac. So ~~M1's confidence runs~~
      (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8) are done, Dec 14, 13:41;
-   - **B3's Qwen3 8B training data: next;**
+   - **B3's Qwen3 8B training data: in progress** (Running, above): the port fixed and built; pass 2 on Sol;
    - ~~the first jobs measure the end-of-job loss and the 2-GPU queue wait~~ (done: PLAN §3);
    - v2's E2 items: done Dec 13 (licences read, amendment 1; drawn, amendment 3).
 

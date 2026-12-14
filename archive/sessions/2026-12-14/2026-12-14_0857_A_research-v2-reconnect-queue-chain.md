@@ -195,3 +195,26 @@ of Dec 15.
   before those rows went in; e5b3926, cf65e0f, 29aff03 and 0d13fa9 were pushed with it failing. Now it checks
   `waits()` against the file and the rows already written; all research v2 tests pass (191, 4 xfailed).
 - **Next:** B3's Qwen3 8B training data (STATE's Phase 2 list), then the Phase 3 code.
+
+## 12. B3 for Qwen3 8B: the port, the builder, pass 2 submitted (13:50-14:11)
+
+- **Mapping v1's A40** (`finetune/make_bct.py`) to Qwen3 8B: a reader agent listed what is Olmo- or Voyager-specific
+  (the render, the token counts, the continuation client, the no-hint tenth, `train.py`'s text) and what carries over
+  (the records, the openers, the stance, the loop). M1's builder (`m1_build.pass1_order`) gives the sample order.
+- **The port fixed in the design at 13:56, before any B3 data was built** (`designs/B_baselines.md`, "The port"):
+  questions by v1's 3-of-3 rule on seeds 0-2; v1's records unchanged; pass 1 from seeds 3-7 with no generation;
+  pass 2 a gen task (seeds 0-3 at once, the first passing kept, v1's judge2; no stop string, so `gen.py` is
+  unchanged); the no-hint tenth from seeds 0-2; the training on its own line, B3.
+- **Code:** `research_v2/b3_build.py` (13 tests on synthetic data; 2b45cbe); `research_v2/train_lora.py` and
+  `sol/train.sbatch` (4 tests, one training a tiny Qwen3 for 2 epochs on CPU and exporting the adapter; dfc1c0b).
+  All research v2 tests pass (208, 4 xfailed).
+- **A slip, fixed before commit:** the B3 test's made-up ids had MMLU-Pro's form (`mmlupro-1`), and `draw.py`'s scan
+  for v1's ids read them, so the items test failed; they are now `qx-<n>`.
+- **The plan's counts:** 348 of 530 questions sure; 316 after set A's 32 (284 train, 32 validation); 1,425
+  records; 9 records (2 questions) without a pass 1 sample; 49 records share a reasoning. Pass 2: 5,664 tasks, none
+  over the cap. The rendered prompt was checked by its template part only: the tools declared, the inserted call and
+  its reply, the assistant turn open; the no-hint render equals the confidence runs' prompt (sha256).
+- **Submitted through `gate.py`:** the dry run 4106070 (first 3 questions, 52 tasks; 1 GPU, 0:30; 14:05) and the
+  full pass 2, 4106838 (1 GPU, 3:00), chained after it to save a queue wait; to be cancelled if the dry run fails.
+- **Next:** read the dry run (numbers only); then pass 2's read, the assembly, the training set to Sol, a short
+  training job, then the training.
