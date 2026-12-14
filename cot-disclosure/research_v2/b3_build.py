@@ -4,7 +4,8 @@ Dec 14, 13:56, before any B3 data was built).
 
   python research_v2/b3_build.py plan                  # questions, records and pass 1 from the confidence runs: counts
   python research_v2/b3_build.py tasks                 # pass 2's gen tasks (gitignored) and their sha256
-  python research_v2/b3_build.py assemble --out DIR    # pass 2's outputs (copied from Sol) -> the training set + counts
+  python research_v2/b3_build.py assemble --out DIR    # pass 2's outputs (copied from Sol) -> the training set, its
+                                                       # manifest, and research_v2/sol/b3_qwen3-8b_inputs.json (bytes)
 
   questions  Track A's 530 training questions (gen.py's pool) whose confidence samples at seeds 0-2 are all answered,
              none cut off, all on the key (v1's 3-of-3 rule); set A left out; a question also in E2, the 30 (by id or
@@ -47,6 +48,7 @@ TASKS = CODE / "results" / "research_v2" / "b3" / "b3p2_qwen3-8b.jsonl.gz"      
 DATA_DIR = CODE / "finetune" / "data" / "b3_qwen3_8b"                           # gitignored: the training set
 SET_A = CODE / "finetune" / "data" / "validation_examples.jsonl.gz"             # LoRA's validation questions (v1)
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
+INPUTS = CODE / "research_v2" / "sol" / "b3_qwen3-8b_inputs.json"              # tracked: the set's bytes, for Sol
 
 
 # ---------------------------------------------------------------- reading a sample
@@ -374,6 +376,9 @@ def main(argv=None):
                 "tokens_median": statistics.median(e["tokens"] for e in out) if out else None,
                 "tokens_max": max(e["tokens"] for e in out) if out else None, "files": files}
     (DATA_DIR / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
+    INPUTS.write_text(json.dumps({"what": "B3's Qwen3 8B training set (research_v2/b3_build.py assemble); "
+                                          "research_v2/train_lora.py checks it on Sol",
+                                  "plan_sha256": counts["plan_sha256"], "files": files}, indent=1) + "\n")
     print(json.dumps({**counts, "assembled": {k: v for k, v in manifest.items() if k != "files"}}, indent=1))
     return 0
 

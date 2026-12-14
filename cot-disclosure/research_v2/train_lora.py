@@ -1,0 +1,116 @@
+"""Research v2: LoRA fine-tuning of Qwen3 8B at v1's settings (finetune/train.py's version "a40": rank 16, alpha 32,
+dropout 0.05, every projection of every layer, learning rate 2e-4, 2 epochs of 8 examples a step, 3% warm-up then
+linear decay, the loss on the reply's tokens only, the epoch with the lower validation loss exported as a PEFT
+adapter). v1's loop, checkpoints, resume (SIGUSR1/SIGTERM save and stop), epoch choice and export are used as they
+are; only the text is Qwen3 8B's: the prompt by its chat template with the tools and thinking on (sol_hf.render, as
+pass 2's prompts and the evaluation's), then the target and "<|im_end|>", the token Qwen3 8B ends a turn with.
+
+  python research_v2/train_lora.py --data finetune/data/b3_qwen3_8b --inputs research_v2/sol/b3_qwen3-8b_inputs.json \
+      --out <dir> [--model <snapshot dir>] [--max-steps N] [--dry-run]      # --data, --inputs: from cot-disclosure/
+
+On Sol (research_v2/sol/train.sbatch), the training set's bytes are checked against the tracked inputs file (paths,
+sizes and sha256 only) before anything is loaded. The training set itself is model text: gitignored, copied to Sol.
+"""
+import argparse
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+CODE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE))
+sys.path.insert(0, str(CODE / "progress"))
+
+REPO, REVISION = "Qwen/Qwen3-8B", "b968826d9c46dd6066d109eabc6255188de91218"     # bench.MODELS["qwen3-8b"]
+VERSION = "a40"                       # finetune/train.py's LoRA on every projection of every layer (LORA_ALL)
+EOT = "<|im_end|>"
+
+
+def texts(ex, render):
+    """(prompt, full text): the conversation by Qwen3 8B's template, then the target and EOT. Built by
+    concatenation, so the target stays byte for byte as generated (the template would re-render a reasoning)."""
+    prompt = render(ex["messages"], ex.get("tools"))
+    return prompt, prompt + ex["target_raw"] + EOT
+
+
+def encode(tokenizer, ex, render):
+    """finetune/train.encode's fields, the prompt and the reply tokenized apart (as at generation): labels -100 on
+    the prompt. Source tags are unused by a LoRA version (no tag or gate parameters): all 0."""
+    prompt, full = texts(ex, render)
+    p_ids = list(tokenizer(prompt, add_special_tokens=False)["input_ids"])
+    r_ids = list(tokenizer(full[len(prompt):], add_special_tokens=False)["input_ids"])
+    return {"record_id": ex["record_id"], "ids": p_ids + r_ids, "src": [0] * (len(p_ids) + len(r_ids)),
+            "labels": [-100] * len(p_ids) + r_ids, "n_target": len(r_ids)}
+
+
+def renderer(tokenizer):
+    from providers.sol_hf import render
+    return lambda messages, tools: render(tokenizer, None, messages, tools, thinking=True)
+
+
+def check_inputs(inputs, code=CODE):
+    """Problems (empty if none) of the training set's files against the tracked inputs file."""
+    spec = json.loads(Path(inputs).read_text())
+    bad = []
+    for f in spec["files"]:
+        p = Path(code) / f["path"]
+        if not p.exists():
+            bad.append(f"{f['path']} missing")
+        elif p.stat().st_size != f["bytes"] or hashlib.sha256(p.read_bytes()).hexdigest() != f["sha256"]:
+            bad.append(f"{f['path']} differs")
+    return bad
+
+
+def snapshot():
+    from huggingface_hub import snapshot_download
+    return snapshot_download(REPO, revision=REVISION, local_files_only=True)
+
+
+def main(argv=None):
+    from finetune import train as tr
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", required=True, help="the folder with train_examples.jsonl.gz and validation_examples...")
+    ap.add_argument("--inputs", required=True, help="the tracked inputs file the data's bytes are checked against")
+    ap.add_argument("--out")
+    ap.add_argument("--model")
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--max-steps", type=int)
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    inputs = Path(a.inputs) if Path(a.inputs).is_absolute() else CODE / a.inputs
+    bad = check_inputs(inputs)
+    if bad:
+        sys.exit("the training set isn't the Mac's: " + "; ".join(bad))
+    data = Path(a.data) if Path(a.data).is_absolute() else CODE / a.data
+    raw_train = tr.load_examples(data / "train_examples.jsonl.gz")
+    raw_val = tr.load_examples(data / "validation_examples.jsonl.gz")
+    per_epoch = math.ceil(len(raw_train) / tr.ACCUM)
+    print(f"{len(raw_train)} training and {len(raw_val)} validation examples; {tr.EPOCHS} epochs of {per_epoch} "
+          f"optimizer steps ({tr.ACCUM} examples each); rank {tr.RANK}, alpha {tr.ALPHA}, lr {tr.LR_LORA}", flush=True)
+    if a.dry_run:
+        return 0
+    if not a.out:
+        sys.exit("--out is required")
+    model_path = a.model or snapshot()
+    from transformers import AutoTokenizer
+    tok = AutoTokenizer.from_pretrained(model_path)
+    render = renderer(tok)
+    train_set = tr.usable(encode(tok, x, render) for x in raw_train)
+    val_set = tr.usable(encode(tok, x, render) for x in raw_val)
+    lm = tr.build(VERSION, model_path, device=a.device)
+    meta = {"version": f"research_v2 {VERSION} on Qwen3 8B", "model": str(model_path), "data": str(data),
+            "inputs": str(inputs), "train_examples": len(train_set), "validation_examples": len(val_set)}
+    pos = tr.train(lm, train_set, val_set, a.out, a.device, max_steps=a.max_steps, meta=meta)
+    print(json.dumps({"stopped_at": pos, "chosen": tr.choose(a.out)}), flush=True)
+    if pos["epoch"] >= tr.EPOCHS:
+        import torch
+        del lm
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        print(tr.export(VERSION, model_path, a.out, a.device), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
