@@ -1,6 +1,5 @@
-"""Research v2's submission gate (research_v2/sol/gate.py): accounts, concurrency, the account's limits and the
-budget. The tracked accounts.conf lists no account until Ritik notes a permission, so the real gate refuses
-everything."""
+"""Research v2's submission gate (research_v2/sol/gate.py): accounts, concurrency (2, Ritik's cap), the job name,
+the account's limits (with live running GPU-minutes) and the budget."""
 import sys
 from pathlib import Path
 
@@ -17,11 +16,15 @@ def led(*rows):
     return [{"line": line, "gpu_hours": str(h)} for line, h in rows]
 
 
-def test_tracked_accounts_list_is_empty_and_refuses_everything():
-    assert gate.load_accounts() == {}
-    assert gate.load_ledger() == []
-    assert gate.main(["--account", "class_cse59888883fall2026", "--line", "smoke", "--gpus", "1", "--hours", "0.5",
-                      "--live-jobs", "0", "--live-gpu-hours", "0"]) == 1
+def test_tracked_accounts_are_the_four_course_accounts():
+    acc = gate.load_accounts()
+    assert set(acc) == {"class_cse59888883fall2026", "class_cse598fall2026", "class_cse57268549fall2026",
+                        "class_cse579spring2026"}
+    assert all(a["max_jobs"] == 2 and a["gpu_run_min"] == 960 and a["max_gpus"] == 4 for a in acc.values())
+    base = ["--line", "smoke", "--gpus", "1", "--hours", "0.5", "--live-jobs", "0", "--live-gpu-hours", "0"]
+    assert gate.main(["--account", "class_cse59888883fall2026", "--name", "v2-smoke-olmo", *base]) == 0
+    assert gate.main(["--account", "grp_hdavulcu", "--name", "v2-smoke-olmo", *base]) == 1
+    assert gate.main(["--account", "class_cse59888883fall2026", "--name", "trackA-feeder", *base]) == 1
 
 
 def test_lab_account_is_never_used_even_if_listed():
@@ -35,7 +38,12 @@ def test_a_listed_account_within_every_limit_passes():
 
 
 def test_concurrency_and_account_limits():
-    assert any("fifth" in w for w in gate.refusals("class_x", "smoke", 1, 1, 4, 4, ACC, []))
+    assert any("third" in w for w in gate.refusals("class_x", "smoke", 1, 1, 2, 2, ACC, []))
+    assert gate.refusals("class_x", "smoke", 1, 1, 1, 1, ACC, []) == []
+    assert any("running cap" in w for w in gate.refusals("class_x", "smoke", 4, 2, 1, 4, ACC, [], live_gpu_run_min=481))
+    assert gate.refusals("class_x", "smoke", 4, 2, 1, 4, ACC, [], live_gpu_run_min=480) == []         # 960, the cap
+    assert gate.refusals("class_x", "smoke", 4, 1, 1, 4, ACC, [], live_gpu_run_min=480) == []         # 720
+    assert any("doesn't start" in w for w in gate.refusals("class_x", "smoke", 1, 1, 0, 0, ACC, [], name="bench"))
     assert any("max wall" in w for w in gate.refusals("class_x", "smoke", 1, 30, 0, 0, ACC, []))
     assert any("max (4)" in w for w in gate.refusals("class_x", "smoke", 8, 1, 0, 0, ACC, []))
     assert any("running cap" in w for w in gate.refusals("class_x", "smoke", 4, 5, 0, 0, ACC, []))   # 1,200 > 960

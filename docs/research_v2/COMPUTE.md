@@ -32,10 +32,10 @@ associations. The four course accounts all use the QoS `class`, and none has lim
 
 | Account | Partition | QoS | Permission (noted by Ritik: who, when, scope, until) | May submit |
 |---|---|---|---|---|
-| `class_cse59888883fall2026` | public | class | the CSE 598 course allocation, used by v1. Research use after the semester: **not yet noted** | not until noted |
-| `class_cse598fall2026` | public | class | **not yet noted** | not until noted |
-| `class_cse57268549fall2026` | public | class | **not yet noted** | not until noted |
-| `class_cse579spring2026` | public | class | **not yet noted** | not until noted |
+| `class_cse59888883fall2026` | public | class | the CSE 598 course allocation, used by v1. Ritik, Dec 13, 17:42, in session: "rest all granted" (every course account; never `grp_hdavulcu`). Grantor and end date not stated | yes; used first |
+| `class_cse598fall2026` | public | class | Ritik, Dec 13, 17:42, in session: "rest all granted" (every course account; never `grp_hdavulcu`). Grantor and end date not stated | yes |
+| `class_cse57268549fall2026` | public | class | Ritik, Dec 13, 17:42, in session: "rest all granted" (every course account; never `grp_hdavulcu`). Grantor and end date not stated | yes |
+| `class_cse579spring2026` | public | class | Ritik, Dec 13, 17:42, in session: "rest all granted" (every course account; never `grp_hdavulcu`). Grantor and end date not stated | yes |
 | `grp_hdavulcu` | debug, private, public | — | the lab account. **Never submitted to.** The brief's "grp_davalcu" is read as this one | **never** |
 
 **The QoS `class`'s limits apply per user, across all four course accounts:**
@@ -52,10 +52,29 @@ associations. The four course accounts all use the QoS `class`, and none has lim
   GPUs could go faster.
 - **This bears on PLAN's schedule:** the bench should measure the per-job rate at 1 and at 4 GPUs.
 
-**A job already in the queue (not research v2's):** 460080 `trackA-feeder`.
-- Account `class_cse59888883fall2026`; 1 CPU, 2 GB, 10 minutes, no GPU.
-- Submitted Dec 13 at 17:30:28, to begin at 17:35 (`BeginTime`); no command recorded.
-- When it runs, it takes one of the 2 running slots. It is left to Ritik.
+**v1's feeder was stopped on Dec 13 at 17:43, on Ritik's order.**
+- **Before:** its scrontab entry (since Nov 4) ran `sol_feeder.py --once` every 5 minutes, as job 460080 (1 CPU, 10
+  minutes), and its log showed "0 submitted" at every tick.
+- **The steps:**
+  1. `touch /scratch/ragarw68/trackA/feeder.stop`;
+  2. `scrontab -r`. The entry was the crontab's only one, so this removed exactly that entry.
+- **After:** `scrontab -l` reads "no crontab for ragarw68", and sacct shows 460080 as `CANCELLED` at 17:43:11.
+- Both of v2's running slots are now free.
+
+**The rules for research v2's jobs (Ritik, Dec 13):**
+- at most 2 jobs at once, the QoS's running limit (`gate.py`'s cap);
+- every job named `v2-...`;
+- every job through `gate.py`, which checks:
+  - the account;
+  - the cap;
+  - the name;
+  - the account's limits, with the live jobs' running GPU-minutes;
+  - the 800 and 150 budgets;
+- research v2 submits and cancels only its own jobs, and writes only in `/scratch/ragarw68/cse598-v2`;
+- processes are killed by PID, never by pattern.
+
+**The job shape:** if the bench confirms it, prefer short (about 2 h), checkpointed 4-GPU jobs. Under the
+960-minute cap, two of them hold 8 GPUs at once, where two 1-GPU jobs hold 2.
 
 ## Jobs
 
