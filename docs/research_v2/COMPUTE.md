@@ -84,3 +84,7 @@ One row per job, retries included (at most 2 per job).
 |---|---|---|---|---|---|---|---|---|
 | Dec 13 | 3973018 | class_cse59888883fall2026 | Phase 0, smoke, Olmo (`v2-smoke-olmo`) | 1 | 0:23:23 | 0.39 | FAILED: FlashInfer's sampler needs nvcc (v1's Oct 29 cause); fixed by `VLLM_USE_FLASHINFER_SAMPLER=0` | |
 | Dec 13 | 3973019 | class_cse59888883fall2026 | Phase 0, smoke, Qwen3 8B (`v2-smoke-qwen3-8b`) | 1 | 0:23:08 | 0.39 | FAILED: the same | |
+| Dec 13 | 3974369 | class_cse59888883fall2026 | Phase 0, smoke, Olmo | 1 | 0:19:00 | 0.32 | COMPLETED: `d97e442` served, vllm 0.31.0, A100-SXM4-80GB, 256 tokens on 2 prompts | 3973018 |
+| Dec 13 | 3974370 | class_cse59888883fall2026 | Phase 0, smoke, Qwen3 8B | 1 | 0:18:02 | 0.30 | COMPLETED: `b968826` served, the same | 3973019 |
+| Dec 13 | 3975561 | class_cse59888883fall2026 | Phase 0, bench, Olmo (`v2-bench-olmo`, 4:00) | 1 | | | submitted 18:39 | |
+| Dec 13 | 3975562 | class_cse59888883fall2026 | Phase 0, bench, Qwen3 8B (`v2-bench-qwen3-8b`, 2:30) | 1 | | | submitted 18:39 | |

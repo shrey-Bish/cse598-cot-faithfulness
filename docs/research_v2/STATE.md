@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-13 17:36 MST, by Ritik.
+**Last updated:** 2026-12-13 18:39 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -68,19 +68,31 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
   - **the weights:** Olmo `d97e442` and Qwen3 8B `b968826` are cached at F §4's revisions. Gemma 4 26B-A4B-it is cached
     too (`4d7ae49`, E1's amendment 2), so no login is needed;
   - **`/scratch/ragarw68/cse598-v2`:** doesn't exist yet.
-- **Phase 0 on Sol, not started:** the code folder, the trl environment, the smoke jobs and the bench. They wait for
-  questions 2–3: writing on Sol, and the account to submit to.
+- **Phase 0 on Sol, Dec 13 evening (Ritik's answers at 17:42):**
+  - v1's feeder stopped (17:43);
+  - the code folder `/scratch/ragarw68/cse598-v2` (the tracked files; `V2_COMMIT` names the commit);
+  - the smoke jobs passed on retry (3974369, 3974370), after v1's FlashInfer fix (`VLLM_USE_FLASHINFER_SAMPLER=0`);
+  - the bench submitted 18:39 (3975561 Olmo, 4:00; 3975562 Qwen3 8B, 2:30);
+  - still to do: the trl environment (before M2 and the DPO step).
+- **E1's Voyager dry run, done 17:48–18:18:** 250 runs, 0 errors, 0 without an answer
+  ([`results/e1_voyager_dryrun.json`](results/e1_voyager_dryrun.json)). E1 waits for Ritik's go for the full run.
 
 ## Running
 
-Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
+- **3975561** `v2-bench-olmo` (4:00) and **3975562** `v2-bench-qwen3-8b` (2:30), on `class_cse59888883fall2026`,
+  submitted 18:39. Results go to `/scratch/ragarw68/cse598-v2/out/phase0/bench_<model>.json`, saved setting by setting.
+- **GPU-hours used:** 1.40 of 800, all Phase 0 (`research_v2/sol/ledger.tsv`).
 
 ## Next
 
-1. **What needs no Sol:** E1's Voyager dry run (5 items a cell), which needs Ritik's go (v1's rule for runs over 50
-   calls; the Mac must stay awake).
-2. **When Sol is reachable and questions 2–3 are answered.** Every step is read-only until step (c); nothing is
-   submitted before (d).
+1. **When the bench ends:**
+   - read its tokens/s;
+   - replace PLAN §4's planning rate and the schedule, preferring short, checkpointed 4-GPU jobs if the numbers
+     favour them (Ritik, Dec 13). Startup costs about 18 minutes a job (imports, loading, compiling), which is the
+     price of short jobs;
+   - a projected total over 800 is a stop condition.
+2. **E1's full Voyager run:** after Ritik's go (about 9.4 h for Thinking and 2.6 h for Instruct, at 8 in flight).
+3. **Phase 0's steps, kept for the record ((a)–(e) done Dec 13, except the trl environment):**
    - **(a) Check the connection:** `ssh -O check login.sol.rc.asu.edu` (or the `sol` alias, if Ritik adds it). If it's
      down or asks for anything, stop and ask.
    - **(b) Read the account limits:**
@@ -106,7 +118,7 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
    - **(e) The bench:** `bench.sbatch olmo` (limit 3:00) and `qwen3-8b` (2:00). Their tokens/s replace PLAN §4's
      planning rate, and a projected total over 800 is a stop condition.
    - **(f) Later:** Qwen3 30B (Voyager) and Gemma 4 26B-A4B (Sol, gated: Ritik's Hugging Face login).
-3. **Phase 2:**
+4. **Phase 2:**
    - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8);
    - B3's Qwen3 8B training data;
    - v2's E2 items: done Dec 13 (licences read, amendment 1; drawn, amendment 3).
@@ -114,19 +126,19 @@ Nothing. No Sol job has been submitted in this phase. GPU-hours used: 0 of 800.
 ## Open questions for Ritik
 
 1. ~~**The Sol connection is down.**~~ Ritik reconnected `login.sol.rc.asu.edu` on Dec 13, about 17:30.
-2. **Accounts.** v1 used only `class_cse59888883fall2026` (Ritik's Nov 3 rule: "course account only").
+2. ~~**Accounts.**~~ Answered Dec 13, 17:42: the four course accounts, never `grp_hdavulcu` (COMPUTE.md). v1 used only `class_cse59888883fall2026` (Ritik's Nov 3 rule: "course account only").
    - The brief allows any course account listed except "grp_davalcu". This is read as the lab account
      `grp_hdavulcu`, which v1 never used; it is excluded either way.
    - Using another course's allocation needs Ritik's record of who gave permission, for which accounts and until when.
      So does using this course's account after the semester. None is recorded yet, so nothing is submitted until it
      is.
-3. **The Sol rule.** Ritik's Nov 4 rule kept Sol read-only and asked before any submit, cancel, move, rename or
+3. ~~**The Sol rule.**~~ Answered Dec 13, 17:42: yes for `cse598-v2` and `v2-` jobs, through `gate.py`; kill by PID. Ritik's Nov 4 rule kept Sol read-only and asked before any submit, cancel, move, rename or
    delete. The brief allows submitting and cancelling within the budget. To confirm: for research v2's own jobs and
    `/scratch/ragarw68/cse598-v2` only, while v1's folders stay read-only.
 4. **Later, for E5:** the second labeller Ritik names.
 5. ~~**Later, for Gemma 4 (gated):** `huggingface-cli login` on Sol.~~ Not needed: Gemma 4 is already cached on Sol
    (E1's amendment 2).
-6. **v1's feeder is still ticking.** The scrontab entry (since Nov 4) runs `sol_feeder.py --once` every 5 minutes on
+6. ~~**v1's feeder is still ticking.**~~ Stopped Dec 13, 17:43, on Ritik's order. The scrontab entry (since Nov 4) runs `sol_feeder.py --once` every 5 minutes on
    `class_cse59888883fall2026` (job 460080, 1 CPU, 10 min). It submits nothing ("0 submitted" each tick). While it
    runs, it takes one of the 2 running-job slots, and between ticks it holds one of the 10 submit places.
    - It is v1's, so it is left alone.
