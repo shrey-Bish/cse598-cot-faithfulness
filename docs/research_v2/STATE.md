@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 02:17 MST, by Ritik.
+**Last updated:** 2026-12-14 02:32 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -98,12 +98,16 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 
 ## Running
 
+- **Sol is unreachable from the Mac since Dec 14, 02:23** (question 9): the shared connection closed ("read from master
+  failed: Broken pipe"), and `login.sol.rc.asu.edu` no longer resolves, though other names do and E1 keeps saving.
+  Per the brief, Sol work stops until Ritik reconnects. The jobs below run on Sol regardless; their state after
+  02:21 isn't known here.
 - **M1's confidence runs, Olmo, job 1:** **4033879** `v2-gen-m1conf-olmo` (2,650 runs; 2 GPUs on one node × 4 h,
   drain 30 minutes; line M1; `gen.sbatch` at 44cea84), submitted Dec 14, 02:16, pending. Output in
   `/scratch/ragarw68/cse598-v2/out/m1conf`, with each job's summary (`job_<id>_s<i>.json`). About 3 such jobs in all;
   each next one goes in when one ends (`--dependency=singleton`, through `gate.py`).
-- **Qwen3 8B's dry run, third try:** **4033876** `v2-gen-m1dry-qwen3-8b` (0:45), submitted 02:16, pending. Its full
-  runs go in when it passes.
+- **Qwen3 8B's dry run, third try:** **4033876** `v2-gen-m1dry-qwen3-8b` (0:45), submitted 02:16, running on sg002
+  from 02:19 (wait 2.7 minutes; seen last at 02:21). Its full runs go in when it passes.
 - **The dry runs so far** (out `/scratch/ragarw68/cse598-v2/out/m1conf-dry`):
   - 4009175 and 4009187 (Dec 13) ran to their limit and saved nothing (3.01 GPU-hours). `gen.py` keyed its runs by
     the id vLLM 0.31's `add_request` returns (the id passed plus 8 random characters), while outputs carry the id
@@ -216,6 +220,10 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    submission. The QoS allows 10 submitted. May jobs wait in the queue beyond the 2 running (for example 2 running and
    up to 4 pending)? With the cap as it is, the calendar holds only while a session runs, and Phase 5 would end about
    Dec 30 at 16 hours of sessions a day (PLAN §3).
+9. **The Sol connection is down again** (Dec 14, 02:23). The shared connection closed and `login.sol.rc.asu.edu`
+   doesn't resolve from the Mac (other names do). Could Ritik reconnect (the ASU network or VPN, then the shared
+   `ssh` connection)? Then: read Qwen3 8B's dry run (4033876), submit its full M1 runs, and keep Olmo's M1 jobs going
+   (4033879, then the next as each ends).
 
 ## Rules (the brief, Dec 13)
 

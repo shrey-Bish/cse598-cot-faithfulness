@@ -243,3 +243,15 @@ STATE.md.
 - **GPU-hours:** 10.43 of 800 (line M1 3.27, of which 3.02 saved nothing).
 - **Slips:** COMPUTE's header time was typed before `date` was read again (02:18 → 02:17), and the slow case's
   16-hour end was first worked at the wrong shape (4 × 2 h); both were corrected before anything was committed.
+
+## 8. Sol unreachable (Dec 14, 02:23-02:33)
+
+- The watcher saw 4033876 (Qwen3 8B's dry run, third try) **running on sg002 from 02:19** (wait 2.7 minutes) and
+  4033879 (Olmo's first full M1 job) pending, last at 02:21.
+- At 02:23 the shared connection closed ("mux_client_request_session: read from master failed: Broken pipe"). From
+  then `login.sol.rc.asu.edu` doesn't resolve on the Mac ("nodename nor servname provided"). `asu.edu` and
+  `github.com` resolve, and E1 keeps saving (Thinking 523, Instruct 670 at 02:32, 0 errors; last saves 02:31-02:32),
+  so the Mac's internet is up and only Sol's login host is out of reach. The watcher gave up after 10 tries (02:32).
+- **Stopped, per the brief:** Sol work waits until Ritik reconnects; nothing was tried beyond one `ssh -o BatchMode=yes`
+  check. STATE's question 9 asks for the reconnection. The jobs on Sol run regardless: the dry run ends by its
+  45-minute limit (03:04 at the latest); Olmo's job runs 4 hours from its start (`squeue --start` said 03:17).
