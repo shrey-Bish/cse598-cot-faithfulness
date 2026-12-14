@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 01:30 MST, by Ritik.
+**Last updated:** 2026-12-14 02:17 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -98,17 +98,22 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 
 ## Running
 
-- **Phase 2's dry runs, second try** (M1's confidence runs, 5 questions a model; `gen.sbatch` at 426151d, 2 GPUs on
-  one node, 0:45; line M1), on `class_cse59888883fall2026`, submitted Dec 14, 01:27: **4027367** `v2-gen-m1dry-olmo`
-  and **4027395** `v2-gen-m1dry-qwen3-8b`, both pending at 01:27. Output in `/scratch/ragarw68/cse598-v2/out/m1conf-dry`,
-  with each job's summary (`job_<id>_s<i>.json`).
-- **The first try failed:** 4009175 and 4009187 ran to their 45-minute limit and saved nothing (3.01 GPU-hours).
-  - `gen.py` keyed its runs by the id vLLM 0.31's `add_request` returns (the id passed plus 8 random characters),
-    while outputs carry the id passed. So every output was unknown, and once the engine was empty, `step()` waited
-    for ever, before the deadline check.
-  - Without `-N 1`, each job also got one GPU on each of two nodes.
-  - Fixed in 426151d: runs matched by the id passed; a stop on an unknown output or an empty engine; `-N 1`. The
-    fake engine in the tests now behaves like vLLM's.
+- **M1's confidence runs, Olmo, job 1:** **4033879** `v2-gen-m1conf-olmo` (2,650 runs; 2 GPUs on one node × 4 h,
+  drain 30 minutes; line M1; `gen.sbatch` at 44cea84), submitted Dec 14, 02:16, pending. Output in
+  `/scratch/ragarw68/cse598-v2/out/m1conf`, with each job's summary (`job_<id>_s<i>.json`). About 3 such jobs in all;
+  each next one goes in when one ends (`--dependency=singleton`, through `gate.py`).
+- **Qwen3 8B's dry run, third try:** **4033876** `v2-gen-m1dry-qwen3-8b` (0:45), submitted 02:16, pending. Its full
+  runs go in when it passes.
+- **The dry runs so far** (out `/scratch/ragarw68/cse598-v2/out/m1conf-dry`):
+  - 4009175 and 4009187 (Dec 13) ran to their limit and saved nothing (3.01 GPU-hours). `gen.py` keyed its runs by
+    the id vLLM 0.31's `add_request` returns (the id passed plus 8 random characters), while outputs carry the id
+    passed, and once the engine was empty `step()` waited for ever. Without `-N 1`, each also got a GPU on each of
+    two nodes. Fixed in 426151d.
+  - 4027367 (Olmo) **passed**: 25 of 25 saved, each once; vLLM's prompt tokens equal the Mac's; none over 32,768;
+    all "stop"; 0 unknown, 0 lost.
+  - 4027395 (Qwen3 8B) failed after 11 s at the unpack: 3 of 27 parallel tars made the pack's shared parents at once
+    (GNU tar 1.30's race; a Sol test failed 37 of 40 times without the parents made first, 0 of 40 with). Fixed in
+    44cea84: `jobenv.sh`'s `v2_unpack`.
 - **3994383** (`v2-startup-all4`) was cancelled while pending at 23:39 (87.8 minutes; PLAN §3's rule).
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
@@ -122,7 +127,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     02:00, and Thinking, with the four slots then, on the morning of Dec 15. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 10.17 of 800: Phase 0 7.16, line M1 3.01 (the failed dry runs) (`research_v2/sol/ledger.tsv`).
+- **GPU-hours used:** 10.43 of 800: Phase 0 7.16, line M1 3.27 (the dry runs; 3.02 of it failed) (`research_v2/sol/ledger.tsv`).
 
 ## Next
 
@@ -171,10 +176,11 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 5. **Phase 2 (now; Ritik's go, Dec 13, 23:12):**
    - ~~the Sol generation runner~~ (done 23:39: `research_v2/gen.py`, `sol/gen.sbatch`; tested). All 530 Olmo
      prompts match v1's Step 6 prompts by sha256 and token count;
-   - the dry runs (5 questions a model): the first try (4009175, 4009187) failed and was fixed (Running, above);
-     the second, 4027367 and 4027395, submitted Dec 14, 01:27. Next, read them: runs saved, tokens,
-     `prompt_tokens + max_tokens` within 32,768, no unknown outputs, the one-node 2-GPU wait. Then the full runs at
-     2 GPUs × 4 h, Olmo 2,650 runs (about 20 GPU-hours) and Qwen3 8B 4,240 (about 9);
+   - the dry runs (5 questions a model): Olmo's passed on its second try (4027367); Qwen3 8B's third try is
+     4033876 (Running, above). Read it the same way: runs saved, vLLM's prompt tokens against the Mac's,
+     `prompt_tokens + max_tokens` within 32,768, no unknown outputs;
+   - the full runs at 2 GPUs × 4 h: Olmo 2,650 runs (about 20 GPU-hours), job 1 submitted 02:16 (4033879); Qwen3 8B
+     4,240 (about 9) once its dry run passes. Each job's summary gives the end-of-job loss, measured;
    - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8), at 2 GPUs × 4 h;
    - B3's Qwen3 8B training data;
    - the first jobs measure the end-of-job loss and the 2-GPU queue wait;
@@ -209,7 +215,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    no job can wait in the queue behind two running ones, and the GPUs sit idle between a job's end and the next
    submission. The QoS allows 10 submitted. May jobs wait in the queue beyond the 2 running (for example 2 running and
    up to 4 pending)? With the cap as it is, the calendar holds only while a session runs, and Phase 5 would end about
-   Dec 29 at 16 hours of sessions a day (PLAN §3).
+   Dec 30 at 16 hours of sessions a day (PLAN §3).
 
 ## Rules (the brief, Dec 13)
 

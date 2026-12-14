@@ -1,16 +1,16 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-14 01:30 MST, by Ritik.
+**Last updated:** 2026-12-14 02:17 MST, by Ritik.
 
-**Used so far:** 10.17 of 800 GPU-hours: Phase 0 7.16, and 3.01 on line M1 for Phase 2's first two dry runs, which
-saved nothing (the ledger's 14 rows; two dry runs, 4027367 and 4027395, are pending).
+**Used so far:** 10.43 of 800 GPU-hours: Phase 0 7.16, and 3.27 on line M1 for Phase 2's dry runs, of which 3.02
+saved nothing (the ledger's 16 rows; 4033876 and 4033879 are live).
 
 ## Budget
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 10.17 |
-| M1, before its validation verdict | 150 | 3.01 (the failed dry runs) |
+| The whole phase | 800 | 10.43 |
+| M1, before its validation verdict | 150 | 3.27 (the dry runs; 3.02 of it failed) |
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
@@ -42,8 +42,8 @@ stays well under its 150 before its verdict (M3c the most, about 67).
 v2 job, updated when a job starts):
 - **1-GPU jobs:** 10, median 0.25 minutes (0 to 8.1).
 - **4-GPU jobs:** 1, 3994383, cancelled while pending at 23:39 by PLAN §3's rule: at least 87.8 minutes.
-- **2-GPU jobs:** 2, 4009175 and 4009187, median 31.4 minutes (7.7 and 55.1). They had no `-N 1` and took any two
-  GPUs, one on each of two nodes, so a one-node job's wait may be longer.
+- **2-GPU jobs:** 4, median 36.1 minutes (7.7 to 55.1). The first two (4009175, 4009187) had no `-N 1` and took any
+  two GPUs, one on each of two nodes; the next two, on one node, waited 35.3 and 37.0.
 
 PLAN §3 uses the medians for the job shape and the calendar.
 
@@ -182,5 +182,7 @@ One row per job, retries included (at most 2 per job).
 | Dec 13 | 3994383 | class_cse59888883fall2026 | Phase 0, startup, `all4` (the same, 16 CPUs) | 4 | 0 | 0 | CANCELLED at 23:39:44 while pending (87.8 minutes), by PLAN §3's rule, so that Phase 2's first jobs could go in. It waited for a whole free A100 node (4 GPUs, 48 CPUs, 515 GB); its reason alternated between Resources, `QOSMaxCpuPerJobLimit` at 16 CPUs (not explained) and nodes down, drained or reserved; `squeue --start` moved from 23:40 to 00:35. Not measured: a 4-GPU job's start | 3994020 |
 | Dec 13 | 4009175 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Olmo (`v2-gen-m1dry-olmo`: 5 questions × seeds 3–7, `gen.sbatch`, drain 10 min; limit 0:45, 16 CPUs, 138 GB) | 2 | 45:11 | 1.506 | TIMEOUT, nothing saved. Started 23:47:51 (wait 7.7 min) on sg005 and sg016, one GPU each (no `-N 1`), so one engine ran. The engine was ready at 23:50:29 and generated, but `gen.py` keyed its runs by the id vLLM 0.31's `add_request` returns (the id passed plus 8 random characters), while outputs carry the id passed: every output was unknown, and once the engine had finished, `step()` waited for ever and the deadline check never came round. Fixed in 426151d. MaxRSS 17.6 GB | |
 | Dec 13 | 4009187 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`: 5 questions × seeds 0–7; the same shape) | 2 | 45:09 | 1.505 | TIMEOUT, nothing saved, for the same reason. Started 00:35:24 (wait 55.1 min, 2.4 min after 4009175 ended, on the same two nodes); engine ready 00:38:17. MaxRSS 22.0 GB | |
-| Dec 14 | 4027367 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Olmo (`v2-gen-m1dry-olmo`; 426151d: runs matched by the id passed in, a stop on an unknown output or an empty engine, `-N 1`) | 2 | | | submitted 01:27:00 | 4009175 |
-| Dec 14 | 4027395 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; the same) | 2 | | | submitted 01:27:06 | 4009187 |
+| Dec 14 | 4027367 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Olmo (`v2-gen-m1dry-olmo`; 426151d: runs matched by the id passed in, a stop on an unknown output or an empty engine, `-N 1`) | 2 | 7:50 | 0.261 | COMPLETED on sg009 (wait 35.3 min). 25 of 25 saved, each once, by 2 engines (9 and 16 runs, 322 and 315 tokens/s at that load); vLLM's prompt tokens equal the Mac's for every run; prompt hashes match; none over 32,768; all "stop"; completion tokens 4,217-18,326 (mean 6,973); 0 unknown, 0 lost. MaxRSS 19.4 GB | 4009175 |
+| Dec 14 | 4027395 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; the same) | 2 | 0:11 | 0.006 | FAILED on sg041 (wait 37.0 min) at the unpack: 3 of the 27 parallel tars, "Cannot mkdir: No such file or directory", on site-packages' children. The parts share parents no part holds, and GNU tar 1.30 can give up when another tar makes a missing parent first (a Sol test: 37 of 40 parallel extractions failed, 0 of 40 with the parents made first). Fixed in 44cea84 (`jobenv.sh`'s `v2_unpack`) | 4009187 |
+| Dec 14 | 4033876 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run, third try, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; 44cea84) | 2 | | | submitted 02:16:19 | 4027395 |
+| Dec 14 | 4033879 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, job 1 (`v2-gen-m1conf-olmo`: 2,650 runs, 530 questions × seeds 3–7; 2 engines; drain 30 min; limit 4:00, 16 CPUs, 138 GB; out `out/m1conf`) | 2 | | | submitted 02:16:20 | |

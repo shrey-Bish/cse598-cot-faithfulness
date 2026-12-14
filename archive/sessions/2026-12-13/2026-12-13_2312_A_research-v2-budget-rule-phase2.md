@@ -207,3 +207,39 @@ STATE.md.
   PLAN's shapes table (01:30 → 01:29). An `ssh sol` (the alias doesn't resolve here) failed with "Host key
   verification failed"; the session's form, `ssh -o BatchMode=yes login.sol.rc.asu.edu`, worked. Nothing was changed
   in `known_hosts`.
+
+## 7. The second dry runs: Olmo passed; Qwen3 8B's unpack race fixed; Olmo's full run submitted (Dec 14, 02:10-02:18)
+
+- **4027367 (Olmo) passed** (sg009, one node, 2 engines; wait 35.3 minutes; 7:50, 0.261 GPU-hours). Read on Sol by a
+  stdlib script over stdin, numbers only:
+  - 25 of 25 runs saved, each once, 5 a question, seeds 3-7;
+  - vLLM's prompt token count equals the Mac's for every run (difference 0); every `prompt_sha256` matches the task
+    file; none over 32,768;
+  - temperature 0.6, top_p 0.95, top_k off (the snapshot's default);
+  - all 25 finished "stop", none empty; completion tokens 4,217-18,326 (mean 6,973, median 6,205), against the
+    plan's 12,675 for Olmo: 5 questions only, so the plan isn't changed;
+  - 0 unknown outputs, 0 lost in flight; both engines stopped "done".
+- **4027395 (Qwen3 8B) failed** after 11 s on sg041 (wait 37.0 minutes; 0.006 GPU-hours), at the unpack. Three of
+  the 27 parallel tars: "Cannot mkdir: No such file or directory", on children of `site-packages`.
+- **Why** (the systematic-debugging steps: the log, the pack's structure, then a test):
+  - `pack_env.sh`'s parts are disjoint, but they share parents that no part holds (`olmo-vllm/lib/python3.11/site-packages`
+    and the folders above it). Every tar makes them when it starts.
+  - GNU tar 1.30 (Sol: Rocky 8.10) can give up when another tar makes a missing parent first.
+  - A test on Sol, in `cse598-v2/tmp-tarrace` (removed after): 16 one-file parts under a shared parent no part holds,
+    extracted 16 at once, 40 times: 37 of 40 failed without the parent made first, 0 of 40 with it. On a node's
+    `/dev/shm` the race is rarer, which is why the earlier jobs unpacked.
+- **The fix** (44cea84; pushed; synced, `V2_COMMIT`): `jobenv.sh`'s `v2_unpack` makes the shared parents, then
+  extracts 8 parts at once, each under `pipefail`. The new behavioral test found that a part `lz4` can't read had
+  passed, since tar exits 0 on an empty stream. `gen.sbatch` and `startup.sbatch` use it. Two tests; research v2's
+  185 pass, 4 xfail.
+- **Submitted through `gate.py`** (ok each time):
+  - 4033876 `v2-gen-m1dry-qwen3-8b`, Qwen3 8B's dry run, third try, 02:16:19;
+  - 4033879 `v2-gen-m1conf-olmo`, M1's confidence runs for Olmo, job 1: 2,650 runs, 2 GPUs on one node × 4 h,
+    drain 30 minutes, out `out/m1conf`, 02:16:20.
+  - A watcher reports when either ends.
+- **Waits:** the 2-GPU median is 36.1 minutes over 4 jobs. The calendar barely moves: Phase 5 about Dec 25 (Dec 30
+  slow, Dec 31 with reruns), about Dec 30 at 16 hours of sessions a day. The 4 × 2 h break-even is about 150 minutes
+  for Qwen3 8B and 140 for Olmo.
+- **GPU-hours:** 10.43 of 800 (line M1 3.27, of which 3.02 saved nothing).
+- **Slips:** COMPUTE's header time was typed before `date` was read again (02:18 → 02:17), and the slow case's
+  16-hour end was first worked at the wrong shape (4 × 2 h); both were corrected before anything was committed.
