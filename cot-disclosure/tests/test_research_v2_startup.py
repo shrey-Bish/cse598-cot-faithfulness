@@ -133,3 +133,11 @@ def test_startup_job_asks_for_the_pack_on_top_of_the_benches_memory():
     assert mem_gb("startup.sbatch") >= mem_gb("bench.sbatch") + 10
     s = (SOL / "startup.sbatch").read_text()
     assert "v2_unpack_base" in s and "SLURM_MEM_PER_NODE" in s and "df -Pk /dev/shm" in s
+
+
+def test_several_engines_one_a_gpu():
+    s = (SOL / "startup.sbatch").read_text()
+    assert 'CUDA_VISIBLE_DEVICES=$i "$PY"' in s and '--label "$LABEL-g$i"' in s
+    assert 'for pid in "${PIDS[@]}"; do wait "$pid" || FAILED=1; done' in s       # every engine's failure counts
+    assert '$((65536 * PROCS))' in s                                                 # memory scales with engines
+    assert '"${SLURM_GPUS_ON_NODE:-1}" -ge "$PROCS"' in s

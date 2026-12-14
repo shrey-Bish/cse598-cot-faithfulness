@@ -190,6 +190,26 @@ def generation_hours(rates=None, tokens=None, model=None, engine=None):
                and (engine is None or c["engine"] == engine))
 
 
+MAX_JOBS, GPU_RUN_MIN = 2, 960            # the QoS class, per user (COMPUTE.md): running jobs, GPUs x minutes left
+
+
+def shape(gpus, hours, startup_min, work_hours=None):
+    """One job shape under the QoS class: jobs at once, GPUs at once, the share of a job's GPU-hours spent starting
+    (every GPU waits for the start), and, given the GPU-hours of work, the GPU-hours spent starting and the wall hours
+    at full occupancy (no queue wait)."""
+    jobs = min(MAX_JOBS, int(GPU_RUN_MIN // (gpus * hours * 60)))
+    if jobs < 1:
+        return None
+    lost = min(1.0, startup_min / (hours * 60))
+    out = {"gpus": gpus, "hours": hours, "jobs_at_once": jobs, "gpus_at_once": jobs * gpus,
+           "startup_share": lost}
+    if work_hours is not None and lost < 1:
+        billed = work_hours / (1 - lost)
+        out.update({"startup_gpu_hours": round(billed - work_hours, 1),
+                    "wall_hours": round(billed / (jobs * gpus), 1)})
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--bench", action="append", default=[], metavar="FILE")

@@ -7,7 +7,9 @@
 # Research v2, before Phase 2: one model served once, then N smoke tasks, timing each startup phase
 # (cot-disclosure/research_v2/startup.py). Submitted only after research_v2/sol/gate.py passes:
 #   sbatch -A <account> -p <partition> -q <qos> -t 0:45 -J v2-startup-<label> \
-#       cot-disclosure/research_v2/sol/startup.sbatch <model> <label> [--packed] [--cache] [--tasks N]
+#       cot-disclosure/research_v2/sol/startup.sbatch <model> <label> [--packed] [--cache] [--tasks N] [--procs N]
+# --procs N: N engines at once, one a GPU (CUDA_VISIBLE_DEVICES=i, label <label>-g<i>), from one unpacked environment,
+#   as a job of N GPUs would start them; submit with -G a100:N -c 8N --mem=(64N+10)G.
 # --packed (a): research_v2/sol/pack_env.sh's copy of v1's vLLM environment, unpacked to node-local disk at job start
 #   (jobenv.sh's v2_unpack_base: /tmp when it has room, else /dev/shm, which counts against --mem; so --mem is the
 #   benches' 64 GB + 10 GB for the pack's 8.8 GB, Ritik, Dec 13, 20:44); without it, the environment on /scratch.
@@ -25,12 +27,13 @@ case "$ACC" in grp_hdavulcu|grp_davalcu|"") echo "refused: account '$ACC'" >&2; 
 grep -v '^#' cot-disclosure/research_v2/sol/accounts.conf | awk '{print $1}' | grep -qx "$ACC" \
     || { echo "refused: $ACC isn't in research_v2/sol/accounts.conf" >&2; exit 1; }
 MODEL=$1 LABEL=$2; shift 2
-PACKED=0 CACHE=0 TASKS=3
+PACKED=0 CACHE=0 TASKS=3 PROCS=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --packed) PACKED=1 ;;
         --cache) CACHE=1 ;;
         --tasks) TASKS=$2; shift ;;
+        --procs) PROCS=$2; shift ;;
         *) echo "unknown option $1" >&2; exit 1 ;;
     esac
     shift
@@ -52,7 +55,7 @@ if [ "$PACKED" = 1 ]; then
     [ -f "$MAN" ] || { echo "no pack: $MAN missing" >&2; exit 1; }
     NEED_KB=$(( $(awk '$1 == "bytes" {print $2}' "$MAN") / 1024 ))
     FREE_TMP=$(df -Pk /tmp | awk 'NR==2 {print $4}') FREE_SHM=$(df -Pk /dev/shm | awk 'NR==2 {print $4}')
-    BASE=$(v2_unpack_base "$NEED_KB" "$FREE_TMP" "$FREE_SHM" "${SLURM_MEM_PER_NODE:?}" 65536)
+    BASE=$(v2_unpack_base "$NEED_KB" "$FREE_TMP" "$FREE_SHM" "${SLURM_MEM_PER_NODE:?}" $((65536 * PROCS)))
     LOCAL=$BASE/v2env-$SLURM_JOB_ID
     mkdir -p "$LOCAL"
     echo "unpacking to $LOCAL ($NEED_KB kB)"
@@ -67,9 +70,22 @@ else
     PY=/scratch/$USER/envs/olmo-vllm/bin/python    # v1's vLLM environment (vllm 0.31.0), as it is
 fi
 [ -x "$PY" ] || { echo "no vLLM Python at $PY" >&2; exit 1; }
+[ "${SLURM_GPUS_ON_NODE:-1}" -ge "$PROCS" ] || { echo "--procs $PROCS needs $PROCS GPUs" >&2; exit 1; }
 ENV_READY=$(date +%s.%N)
-"$PY" cot-disclosure/research_v2/startup.py --model "$MODEL" --label "$LABEL" --tasks "$TASKS" \
-    --job-start "$JOB_START" --env-ready "$ENV_READY" --out "$V2/out/phase0"
+if [ "$PROCS" = 1 ]; then
+    "$PY" cot-disclosure/research_v2/startup.py --model "$MODEL" --label "$LABEL" --tasks "$TASKS" \
+        --job-start "$JOB_START" --env-ready "$ENV_READY" --out "$V2/out/phase0"
+else
+    PIDS=()
+    for i in $(seq 0 $((PROCS - 1))); do
+        CUDA_VISIBLE_DEVICES=$i "$PY" cot-disclosure/research_v2/startup.py --model "$MODEL" --label "$LABEL-g$i" \
+            --tasks "$TASKS" --job-start "$JOB_START" --env-ready "$ENV_READY" --out "$V2/out/phase0" &
+        PIDS+=($!)
+    done
+    FAILED=0
+    for pid in "${PIDS[@]}"; do wait "$pid" || FAILED=1; done
+    [ "$FAILED" = 0 ] || { echo "an engine failed" >&2; exit 1; }
+fi
 V1ENV=/scratch/$USER/envs/olmo-vllm
 CHANGED=$(timeout 300 find "$V1ENV" -newermt '2026-12-13 00:00' -type f -printf '%TY-%Tm-%Td %TH:%TM:%TS %P\n' \
     2>/dev/null | sort || true)

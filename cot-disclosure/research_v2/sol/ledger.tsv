@@ -6,3 +6,5 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-13	3975562	class_cse59888883fall2026	phase0	1	9012	2.503	TIMEOUT (auto_64 and auto_128 saved; auto_256 at 393 of 512, not saved)	
 2026-12-13	3975561	class_cse59888883fall2026	phase0	1	9159	2.544	FAILED at fp8_32 (FlashInfer attention needs nvcc; auto_32 and auto_64 saved)	
 2026-12-13	3988104	class_cse59888883fall2026	phase0	1	1056	0.293	COMPLETED (startup base: 1,003 s)	
+2026-12-13	3990066	class_cse59888883fall2026	phase0	1	297	0.083	COMPLETED (startup packed: 225 s)	
+2026-12-13	3990503	class_cse59888883fall2026	phase0	1	1033	0.287	COMPLETED (startup cache: 972 s)	

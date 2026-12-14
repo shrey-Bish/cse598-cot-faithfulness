@@ -140,3 +140,15 @@ def test_cli_prints_numbers(capsys):
     cp.main(["--tokens", "olmo=24480"])
     d = json.loads(capsys.readouterr().out)
     assert d["tokens"]["olmo"] == 24480 and d["total"] > cp.total()
+
+
+def test_job_shapes_under_the_qos():
+    one = cp.shape(1, 8, 16, work_hours=800)
+    assert one["jobs_at_once"] == 2 and one["gpus_at_once"] == 2 and one["startup_share"] == pytest.approx(16 / 480)
+    four = cp.shape(4, 2, 16, work_hours=800)
+    assert four["gpus_at_once"] == 8 and four["startup_share"] == pytest.approx(16 / 120)
+    assert four["startup_gpu_hours"] == pytest.approx(800 / (1 - 16 / 120) - 800, abs=0.1)
+    assert four["wall_hours"] < one["wall_hours"]                    # faster, at a higher startup cost
+    assert four["startup_gpu_hours"] > one["startup_gpu_hours"]
+    assert cp.shape(4, 4, 16)["jobs_at_once"] == 1                    # 960 GPU-minutes hold one 4 x 4 h job
+    assert cp.shape(4, 5, 16) is None
