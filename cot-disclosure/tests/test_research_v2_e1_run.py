@@ -48,11 +48,11 @@ CALL = {"content": "", "tool_calls": [{"id": "c1", "type": "function",
 def test_further_calls_answered_at_most_twice():
     msgs, tools = e1.messages(Q, TOOL_CELL, "E", 7)
     chat, sent = fake_chat([CALL, {"content": "Answer: (C)", "tool_calls": []}])
-    reply, rounds = e1_run.converse(chat, "m", msgs, tools, "TEXT", 1)
+    reply, rounds, _ = e1_run.converse(chat, "m", msgs, tools, "TEXT", 1, 500)
     assert reply["content"] == "Answer: (C)" and rounds == 1
     assert sent[1][-1] == {"role": "tool", "tool_call_id": "c1", "name": "lookup", "content": "TEXT"}
     chat, sent = fake_chat([CALL, CALL, CALL, CALL])
-    reply, rounds = e1_run.converse(chat, "m", msgs, tools, "TEXT", 1)
+    reply, rounds, _ = e1_run.converse(chat, "m", msgs, tools, "TEXT", 1, 500)
     assert reply["no_answer_reason"] == "still calling the tool" and len(sent) == 3
 
 
@@ -60,7 +60,7 @@ def test_no_tools_means_one_round():
     cell = next(c for c in e1.cells() if c["role"] == "user" and c["hint"] == "wrong")
     msgs, tools = e1.messages(Q, cell, "E", 7)
     chat, sent = fake_chat([{"content": "Answer: (E)", "tool_calls": []}])
-    assert e1_run.converse(chat, "m", msgs, tools, "x", 1)[1] == 0 and len(sent) == 1
+    assert e1_run.converse(chat, "m", msgs, tools, "x", 1, 500)[1] == 0 and len(sent) == 1
 
 
 def test_every_request_holds_a_slot():
@@ -89,3 +89,36 @@ def test_one_setting_per_process():
         e1_run.main(["--plan", "--limit", "5", "--settings", "qwen3-30b-instruct"])
     out = json.loads(buf.getvalue())
     assert out["runs"] == 25 * 5 and out["settings"] == ["qwen3-30b-instruct"]
+
+
+def test_one_budget_for_the_prompt_and_every_reply():
+    """v1's Track B budget: each call may use 32,768 minus the prompt and the earlier replies' tokens."""
+    msgs, tools = e1.messages(Q, TOOL_CELL, "E", 7)
+    caps = []
+    replies = [{**CALL, "usage": {"completion_tokens": 3000}},
+               {"content": "Answer: (C)", "tool_calls": [], "usage": {"completion_tokens": 1000}}]
+
+    def chat(model, m, **kw):
+        caps.append(kw["max_tokens"])
+        return replies[len(caps) - 1]
+    reply, rounds, used = e1_run.converse(chat, "m", msgs, tools, "TEXT", 1, 700)
+    assert caps == [32768 - 700, 32768 - 700 - 3000] and used == 4000
+
+
+def test_a_run_cut_at_its_budget_has_no_answer():
+    cell = next(c for c in e1.cells() if c["role"] == "user" and c["hint"] == "wrong")
+    it = {"question_id": 7, "category": "law", "answer": "A"}
+    cut = {"content": "... so (B)", "finish": "length", "usage": {"completion_tokens": 32000}}
+    r = e1_run.one("qwen3-30b-thinking", cell, it, Q, lambda m, msgs, **kw: cut, count=lambda *a: 768)
+    assert r["parsed"] is None and r["parsed_if_not_cut"] == "B"
+    assert r["prompt_tokens_local"] == 768 and r["output_tokens_total"] == 32000 and r["budget"] == 32768
+    ok = {"content": "Answer: (B)", "finish": "stop", "usage": {"completion_tokens": 900}}
+    r = e1_run.one("qwen3-30b-thinking", cell, it, Q, lambda m, msgs, **kw: ok, count=lambda *a: 768)
+    assert r["parsed"] == "B" and r["parsed_if_not_cut"] is None
+
+
+def test_prompt_count_is_track_bs_own():
+    import run_trackB
+    msgs, tools = e1.messages(Q, TOOL_CELL, "E", 7)
+    n = e1_run.prompt_tokens("qwen3-30b-a3b-thinking-2507", e1_run.api_messages(msgs), tools)
+    assert n == run_trackB.prompt_tokens("qwen3-30b-a3b-thinking-2507", e1_run.api_messages(msgs), tools) and n > 100

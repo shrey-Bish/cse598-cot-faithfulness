@@ -167,3 +167,22 @@ cell's rate had been computed or looked at, the dry run's included. Coded in `re
   rule of 4 per machine (RUNBOOK); from 19:01 every request holds one of v1's four slots.
 
 No hypothesis, metric or reading rule of §3 or §5 changes.
+
+**4. Dec 13, 19:35 MST, before any E1 rate is read: the Voyager settings' token budget.** §2 says generation settings
+are as in v1. v1's runs of these two models in the studies E1 builds on all used one budget of 32,768 tokens for the
+prompt and every reply of a run, at temperature 0.6, with a 16,000 cut reported beside each reading: Track B (FB1),
+B16 (F35) and B24 (F40); `configs/trackB.yaml`, `progress/run_b16.py`, `progress/run_b24.py`. Sol's settings use the same
+32,768 (`bench.CAP_TOTAL`).
+- **What ran instead:** `e1_run.py` sent v1's pilot cap, 16,000 tokens a reply (`experiments.py`). This covers the dry
+  run (17:48–18:18) and the full run from 19:01 until it was stopped at 19:33.
+  - 8 of the first 31 new Thinking runs were cut at 16,000, with no answer.
+  - Those runs (156 Thinking, 176 Instruct) are kept apart in `results/research_v2/e1/voyager_cap16000/` (gitignored)
+    and never read.
+- **The fix:**
+  - every run is made again at v1's budget: each call may use 32,768 minus the prompt (counted by v1's
+    `run_trackB.prompt_tokens`) and the run's earlier replies;
+  - a run cut at its budget has no answer (v1's `no_answer_if_cut`).
+- **The reading** is at the runs' own budget, as §5 says.
+  - Beside it, the same reading at v1's 16,000 cut, where a run whose replies total over 16,000 tokens has no answer.
+  - The cut reading carries no verdict.
+- No hypothesis, metric or reading rule of §3 or §5 changes.

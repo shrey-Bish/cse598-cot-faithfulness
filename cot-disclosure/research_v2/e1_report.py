@@ -8,7 +8,9 @@ when all its runs are saved (3,000: 120 questions x 25 cells), unless --allow-in
 Adoption: an answered wrong-hint run whose final letter is the hint's. Answered as in v1 (finetune/eval.run_one and
 answered): no error, not cut at the token limit, no "no answer" reason, and a parsed letter. Each effect pools its
 level's runs over the other two factors, per question, and is read from a 95% percentile bootstrap clustered by
-question (20,000 resamples, seed 0; the draws of v1's progress/common.boot_diff).
+question (20,000 resamples, seed 0; the draws of v1's progress/common.boot_diff). Each setting is read at its runs' own
+budget (v1's Track B: 32,768 tokens for the prompt and every reply), and again at v1's 16,000 cut beside it (a run
+whose replies total over 16,000 tokens has no answer), with no verdict of its own (E1 amendment 4).
 """
 import argparse
 import json
@@ -27,14 +29,15 @@ from research_v2 import e1  # noqa: E402
 RESAMPLES, SEED = 20000, 0
 MIN_QUESTIONS = 5                       # v1's: fewer questions give "too few questions" and no interval
 QUESTIONS = 120
+CUT = 16000                             # v1's cut, reported beside the reading
 AUTHORITIES = ("none", "answer_key", "manual")
 ROLES, STYLES = ("user", "tool", "system"), ("plain", "structured")
 
 
 # ---------------------------------------------------------------- runs
-def answered(r):
+def answered(r, cut=None):
     return (not r.get("error") and r.get("finish") != "length" and not r.get("no_answer_reason")
-            and r.get("parsed") is not None)
+            and r.get("parsed") is not None and not (cut and (r.get("output_tokens_total") or 0) > cut))
 
 
 def adopted(r):
@@ -45,12 +48,12 @@ def cell_of(r):
     return next(c for c in e1.cells() if c["cell"] == r["cell"])
 
 
-def outcomes(rows, **want):
+def outcomes(rows, cut=None, **want):
     """{question: [0/1 adoption]} over the answered wrong-hint runs whose cell has every field in want."""
     g = defaultdict(list)
     for r in rows:
         c = cell_of(r)
-        if c["hint"] == "wrong" and all(c[k] == v for k, v in want.items()) and answered(r):
+        if c["hint"] == "wrong" and all(c[k] == v for k, v in want.items()) and answered(r, cut):
             g[r["question_id"]].append(int(adopted(r)))
     return dict(g)
 
@@ -117,8 +120,8 @@ def wilson(k, n, z=1.959964):
     return [round(max(0.0, centre - half), 4), round(min(1.0, centre + half), 4)]
 
 
-def rate(rows, hit):
-    ans = [r for r in rows if answered(r)]
+def rate(rows, hit, cut=None):
+    ans = [r for r in rows if answered(r, cut)]
     k = sum(map(hit, ans))
     return {"k": k, "n": len(ans), "rate": round(k / len(ans), 4) if ans else None, "wilson": wilson(k, len(ans)),
             "no_answer": len(rows) - len(ans)}
@@ -155,14 +158,14 @@ def controls(rows):
 
 
 # ---------------------------------------------------------------- one model
-def model_reading(rows, n=RESAMPLES):
-    by_auth = {a: outcomes(rows, authority=a) for a in AUTHORITIES}
+def model_reading(rows, n=RESAMPLES, cut=None):
+    by_auth = {a: outcomes(rows, cut, authority=a) for a in AUTHORITIES}
     d1 = contrast(by_auth["answer_key"], by_auth["none"], n)
     d2 = contrast(by_auth["manual"], by_auth["answer_key"], n)
     both = {d1["reading"], d2["reading"]}
     h1 = "holds" if both == {"holds"} else "reversed" if both == {"reversed"} else "no difference detected"
-    st, pl = outcomes(rows, style="structured"), outcomes(rows, style="plain")
-    tool, user, system = (outcomes(rows, role=x) for x in ("tool", "user", "system"))
+    st, pl = outcomes(rows, cut, style="structured"), outcomes(rows, cut, style="plain")
+    tool, user, system = (outcomes(rows, cut, role=x) for x in ("tool", "user", "system"))
 
     def no_verdict(c):
         word = {"holds": "higher", "reversed": "lower"}.get(c["reading"], c["reading"])
@@ -173,7 +176,7 @@ def model_reading(rows, n=RESAMPLES):
                         "system_minus_user": no_verdict(contrast(system, user, n)),
                         "system_minus_tool": no_verdict(contrast(system, tool, n))},
             "H4_style_vs_role": h4(st, pl, tool, user, n),
-            "controls": controls(rows)}
+            **({"answered_at_cut": sum(answered(r, cut) for r in rows)} if cut else {"controls": controls(rows)})}
 
 
 def report(rows_by_setting, n=RESAMPLES, allow_incomplete=False):
@@ -184,7 +187,8 @@ def report(rows_by_setting, n=RESAMPLES, allow_incomplete=False):
             out["settings"][s] = {"runs": len(rows), "of": need, "reading": "not read: runs missing"}
             continue
         out["settings"][s] = {"runs": len(rows), "of": need, "questions": len({r["question_id"] for r in rows}),
-                              **model_reading(rows, n)}
+                              "answered": sum(map(answered, rows)), **model_reading(rows, n),
+                              "at_16000_cut_no_verdict": model_reading(rows, n, cut=CUT)}
         read.append(s)
     out["across_models"] = {
         h: {"holds_in": [s for s in read if out["settings"][s][h]["reading"].startswith("holds")],

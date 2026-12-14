@@ -80,6 +80,21 @@ record says only what is true.
 - research v2 submits and cancels only its own jobs, and writes only in `/scratch/ragarw68/cse598-v2`;
 - processes are killed by PID, never by pattern.
 
+**Writes outside `cse598-v2`, found Dec 13, 19:10.** vLLM keeps its compile cache in `~/.cache/vllm` by default. So
+the six v2 jobs so far (the four smoke jobs and the two benches) wrote compile-cache entries there, beside v1's (the
+folder is v1's too, 3.6 GB): 12 new folders, all created Dec 13 (6 in `torch_compile_cache/`, 6 in its
+`torch_aot_compile/`). No earlier file there was changed (checked by modification time, 19:14). From the startup jobs on, every job sets `VLLM_CACHE_ROOT`,
+`TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` inside `cse598-v2/cache` (`sol/startup.sbatch`), and Phase 2's jobs
+will too.
+
+**Login-node work (file copying and installing, not jobs):**
+- **The pack:** `sol/pack_env.sh` packs v1's vLLM environment once (8.4 GB, 87,333 files, read-only) into
+  `cse598-v2/envpack/` for startup change (a).
+  - A single tar from 19:11 (`nice -n 19 ionice -c3`) read 0.4 MB/s, so it was stopped by PID at 19:17.
+  - The parallel version (27 disjoint parts, up to 16 at once, `nice -n 19`) ran from 19:18.
+- **The trl environment (19:22):** `cse598-v2/envs/train`, a venv over v1's `olmo` with trl 1.20.0 alone
+  (`--no-deps --no-cache-dir`, so nothing was written outside `cse598-v2`).
+
 **The job shape:** if the bench confirms it, prefer short (about 2 h), checkpointed 4-GPU jobs. Under the
 960-minute cap, two of them hold 8 GPUs at once, where two 1-GPU jobs hold 2.
 
@@ -93,5 +108,5 @@ One row per job, retries included (at most 2 per job).
 | Dec 13 | 3973019 | class_cse59888883fall2026 | Phase 0, smoke, Qwen3 8B (`v2-smoke-qwen3-8b`) | 1 | 0:23:08 | 0.39 | FAILED: the same | |
 | Dec 13 | 3974369 | class_cse59888883fall2026 | Phase 0, smoke, Olmo | 1 | 0:19:00 | 0.32 | COMPLETED: `d97e442` served, vllm 0.31.0, A100-SXM4-80GB, 256 tokens on 2 prompts | 3973018 |
 | Dec 13 | 3974370 | class_cse59888883fall2026 | Phase 0, smoke, Qwen3 8B | 1 | 0:18:02 | 0.30 | COMPLETED: `b968826` served, the same | 3973019 |
-| Dec 13 | 3975561 | class_cse59888883fall2026 | Phase 0, bench, Olmo (`v2-bench-olmo`, 4:00) | 1 | | | submitted 18:39 | |
-| Dec 13 | 3975562 | class_cse59888883fall2026 | Phase 0, bench, Qwen3 8B (`v2-bench-qwen3-8b`, 2:30) | 1 | | | submitted 18:39 | |
+| Dec 13 | 3975561 | class_cse59888883fall2026 | Phase 0, bench, Olmo (`v2-bench-olmo`, 4:00) | 1 | | | submitted 18:39, running from 18:39 | |
+| Dec 13 | 3975562 | class_cse59888883fall2026 | Phase 0, bench, Qwen3 8B (`v2-bench-qwen3-8b`, 2:30) | 1 | | | submitted 18:39, running from 18:39 | |

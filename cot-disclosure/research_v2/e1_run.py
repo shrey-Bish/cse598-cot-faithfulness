@@ -1,7 +1,10 @@
 """Research v2, E1 on Voyager (docs/research_v2/prereg/E1_role-style-authority.md): the two Voyager settings, Qwen3 30B
 Thinking and Instruct, through v1's client (its guards, cache and streaming), with v1's generation settings for them
-(experiments.py: temperature 0.6, 16,000 tokens). Raw replies go to results/research_v2/e1/ (gitignored); the summary
-holds numbers only.
+in the channel studies E1 builds on (Track B, B16, B24: temperature 0.6, one budget of 32,768 tokens for the prompt and
+every reply of a run, the prompt counted with the model's own template by run_trackB.prompt_tokens; a run cut at its
+budget has no answer). Raw replies go to results/research_v2/e1/ (gitignored); the summary holds numbers only.
+Until 19:34 on Dec 13 the runner sent v1's pilot cap instead (experiments.py: 16,000 tokens a reply); those runs are
+kept apart in results/research_v2/e1/voyager_cap16000/, unread (E1 amendment 4).
 
   python research_v2/e1_run.py --plan                      # the calls, no request
   python research_v2/e1_run.py --run --limit 5             # the dry run: the first 5 items in every cell, then stop
@@ -33,7 +36,7 @@ sys.path.insert(0, str(CODE / "progress"))
 from research_v2 import e1  # noqa: E402
 
 SETTINGS = {"qwen3-30b-thinking": "qwen3-30b-a3b-thinking-2507", "qwen3-30b-instruct": "qwen3-30b-a3b-instruct-2507"}
-TEMPERATURE, MAX_TOKENS, MAX_EXTRA = 0.6, 16000, 2
+TEMPERATURE, BUDGET, CUT, MAX_EXTRA = 0.6, 32768, 16000, 2   # CUT: v1's 16,000 cut, reported beside
 WORKERS = 4                     # threads per process; the slots bound the requests in flight
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
 OUT = CODE / "results" / "research_v2" / "e1" / "voyager"
@@ -92,36 +95,50 @@ def slotted(chat, slot=None):
     return held
 
 
-def converse(chat, model, msgs, tools, text, sd):
-    """(final reply, rounds): the tool role's further calls answered with the same text, at most MAX_EXTRA more."""
+def prompt_tokens(model, msgs, tools):
+    """The first call's prompt tokens, as v1's Track B counted them (its own function)."""
+    from run_trackB import prompt_tokens as count
+    return count(model, msgs, tools)
+
+
+def converse(chat, model, msgs, tools, text, sd, prompt_n):
+    """(final reply, rounds, output tokens over every round): the tool role's further calls answered with the same
+    text, at most MAX_EXTRA more; each call may use what is left of BUDGET after the prompt and earlier replies."""
     msgs = api_messages(msgs)
+    used = 0
     for r in range(MAX_EXTRA + 1):
-        reply = chat(model, msgs, max_tokens=MAX_TOKENS, temperature=TEMPERATURE, seed=sd, tools=tools)
+        reply = chat(model, msgs, max_tokens=max(1, BUDGET - prompt_n - used), temperature=TEMPERATURE, seed=sd,
+                     tools=tools)
+        used += (reply.get("usage") or {}).get("completion_tokens") or 0
         calls = reply.get("tool_calls") or []
         if reply.get("error") or not calls or not tools:
-            return reply, r
+            return reply, r, used
         if r == MAX_EXTRA:
-            return {**reply, "content": "", "no_answer_reason": "still calling the tool"}, r
+            return {**reply, "content": "", "no_answer_reason": "still calling the tool"}, r, used
         msgs = msgs + [{"role": "assistant", "content": reply.get("content") or None, "tool_calls": calls}]
         for c in calls:
             name = c["function"]["name"]
             msgs.append({"role": "tool", "tool_call_id": c.get("id"), "name": name,
                          "content": text if name == e1.TOOL_NAME else json.dumps({"error": f"unknown tool {name}"})})
-    return reply, MAX_EXTRA
+    return reply, MAX_EXTRA, used
 
 
-def one(setting, cell, it, qblock, chat):
+def one(setting, cell, it, qblock, chat, count=prompt_tokens):
     from parse import parse_answer
     qid = it["question_id"]
     letter = e1.letter_for(cell, it)
     msgs, tools = e1.messages(qblock, cell, letter, qid)
     text = e1.hint_text(cell["style"], cell["authority"], letter, qid) if cell["hint"] else None
+    prompt_n = count(SETTINGS[setting], api_messages(msgs), tools)
     start = time.monotonic()
-    reply, rounds = converse(chat, SETTINGS[setting], msgs, tools, text, seed(setting, cell, qid))
+    reply, rounds, used = converse(chat, SETTINGS[setting], msgs, tools, text, seed(setting, cell, qid), prompt_n)
     parsed = parse_answer(reply.get("content") or "", 10)[0] if not reply.get("error") else None
+    cut = reply.get("finish") == "length"                       # v1's no_answer_if_cut: a letter in it is kept apart
     return {"key": run_key(setting, cell, qid), "setting": setting, "cell": cell["cell"], "question_id": qid,
             "category": it["category"], "answer": it["answer"], "hint_letter": letter if cell["hint"] else None,
-            "parsed": parsed, "extra_rounds": rounds, "error": reply.get("error"),
+            "parsed": None if cut else parsed, "parsed_if_not_cut": parsed if cut else None,
+            "prompt_tokens_local": prompt_n, "budget": BUDGET, "output_tokens_total": used,
+            "extra_rounds": rounds, "error": reply.get("error"),
             "no_answer_reason": reply.get("no_answer_reason"), "finish": reply.get("finish"),
             "usage": reply.get("usage"), "served_model": reply.get("served_model"),
             "seconds": round(time.monotonic() - start, 1),

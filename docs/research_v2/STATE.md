@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-13 18:39 MST, by Ritik.
+**Last updated:** 2026-12-13 19:40 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -40,7 +40,7 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
   - the Sol kit (`research_v2/sol/`):
     - `gate.py`, run before every sbatch: it refuses an unlisted account, `grp_hdavulcu`, a fifth GPU job,
       an account's own limits, and the 800 and 150 caps against `ledger.tsv`;
-    - `accounts.conf`, empty until Ritik notes a permission;
+    - `accounts.conf`: CSE 598's two accounts only (Dec 13, 18:58; COMPUTE.md);
     - `bench.sbatch` and `research_v2/bench.py`: the smoke check and the throughput bench; the dry run
       renders all 120 prompts for both models on the Mac.
   - `e1.py`: E1's 25 cells, its wordings and a neutral tool (fixed by E1's amendment 1, [`designs/E1_wordings.md`](designs/E1_wordings.md));
@@ -73,26 +73,57 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
   - the code folder `/scratch/ragarw68/cse598-v2` (the tracked files; `V2_COMMIT` names the commit);
   - the smoke jobs passed on retry (3974369, 3974370), after v1's FlashInfer fix (`VLLM_USE_FLASHINFER_SAMPLER=0`);
   - the bench submitted 18:39 (3975561 Olmo, 4:00; 3975562 Qwen3 8B, 2:30);
-  - still to do: the trl environment (before M2 and the DPO step).
+  - the trl environment (`cse598-v2/envs/train`, trl 1.20.0), done 19:22.
 - **E1's Voyager dry run, done 17:48–18:18:** 250 runs, 0 errors, 0 without an answer
-  ([`results/e1_voyager_dryrun.json`](results/e1_voyager_dryrun.json)). E1 waits for Ritik's go for the full run.
+  ([`results/e1_voyager_dryrun.json`](results/e1_voyager_dryrun.json)). It had 8 requests in flight, over v1's rule
+  of 4 per machine (RUNBOOK), found at 19:00; from 19:01 every request holds one of v1's four slots.
+- **E1's full Voyager run, started 19:01 on Ritik's go,** both settings at once, one process each, sharing v1's four
+  slots, under caffeinate.
+  - **Stopped at 19:33 and restarted at 19:35 at v1's token budget** (E1's amendment 4). The runner had sent v1's pilot
+    cap (16,000 tokens a reply), where v1's Track B, B16 and B24 used one budget of 32,768 tokens for the prompt and
+    every reply.
+  - The runs at 16,000 are kept apart, unread.
+  - Its reading is fixed by E1's amendments 3 and 4 (`research_v2/e1_report.py`), before any rate is read.
+- **Startup, before Phase 2 (Ritik, Dec 13, 18:58):** what a job's start is made of, from the logs. In the bench jobs,
+  the main process's imports took 15 minutes; the engine's own process, loading and compiling took 13 more (compile
+  51–104 s of it). Changes (a) a packed environment on node-local disk, (b) persistent caches in `cse598-v2/cache` and
+  (c) several tasks per job are each measured by `research_v2/startup.py` (`sol/startup.sbatch`, `sol/pack_env.sh`).
 
 ## Running
 
 - **3975561** `v2-bench-olmo` (4:00) and **3975562** `v2-bench-qwen3-8b` (2:30), on `class_cse59888883fall2026`,
-  submitted 18:39. Results go to `/scratch/ragarw68/cse598-v2/out/phase0/bench_<model>.json`, saved setting by setting.
+  submitted 18:39, running from 18:39. Results go to `/scratch/ragarw68/cse598-v2/out/phase0/bench_<model>.json`,
+  saved setting by setting.
+- **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, from 19:35, 3,000 runs each.
+  - Thinking: PID 58866 (its caffeinate 58870). Instruct: PID 58867 (its caffeinate 58869).
+  - Logs: `cot-disclosure/logs/e1_full_<setting>.log`.
+  - Resumable: a rerun skips saved runs.
+  - To stop: kill those four PIDs, never a pattern.
+  - The time isn't known yet. Runs past the dry run's chemistry items are longer (Thinking about 11,000 tokens, Instruct
+    about 6,300), so at 4 in flight it may take two days or more.
+- **The pack (a):** `pack_env.sh` on Sol's login node, in parallel parts from 19:18 (PID 664548 on sol-login04,
+  nice 19), writing only `cse598-v2/envpack/`.
+  - A first, single-tar pack from 19:11 read 0.4 MB/s. It was stopped by PID at 19:17 and its partial file removed.
+  - **Done:** 1,102 s, 27 parts, 4.7 GB; 87,333 files (the environment's count), 1,154 links, 8.81 GB.
 - **GPU-hours used:** 1.40 of 800, all Phase 0 (`research_v2/sol/ledger.tsv`).
 
 ## Next
 
-1. **When the bench ends:**
-   - read its tokens/s;
+1. **When the bench ends** (both job slots free up):
+   - read its tokens/s and the recorded top_p and top_k;
    - replace PLAN §4's planning rate and the schedule, preferring short, checkpointed 4-GPU jobs if the numbers
      favour them (Ritik, Dec 13). Startup costs about 18 minutes a job (imports, loading, compiling), which is the
      price of short jobs;
    - a projected total over 800 is a stop condition.
-2. **E1's full Voyager run:** after Ritik's go (about 9.4 h for Thinking and 2.6 h for Instruct, at 8 in flight).
-3. **Phase 0's steps, kept for the record ((a)–(e) done Dec 13, except the trl environment):**
+2. **The startup measurements, before Phase 2** (`startup.sbatch`, Qwen3 8B, 0:45 each, 3 tasks each, so (c) is in
+   every job), two at a time:
+   - round 1: `base` (the environment on /scratch, persistent caches, cold: it fills them) and `packed` (a) (a cold
+     cache of the job's own);
+   - round 2: `cache` (b) (on /scratch, the caches `base` filled) and `all` ((a), (b) and (c) together);
+   - then pick the job shape (GPUs, length) from the bench and the new startup, and update PLAN's schedule.
+3. **E1's reading:** when both Voyager settings have their 3,000 runs, once:
+   `python research_v2/e1_report.py --out ../docs/research_v2/results/e1_voyager.json`.
+4. **Phase 0's steps, kept for the record ((a)–(e) done Dec 13, except the trl environment):**
    - **(a) Check the connection:** `ssh -O check login.sol.rc.asu.edu` (or the `sol` alias, if Ritik adds it). If it's
      down or asks for anything, stop and ask.
    - **(b) Read the account limits:**
@@ -110,8 +141,10 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
        transformers 5.18.0, peft 0.21.2);
      - the HF cache `/scratch/ragarw68/hf` holds Olmo `d97e442` and Qwen3 8B `b968826` (the Mac's snapshot; if Sol's
        differs, F §4 is amended before any run);
-     - trl isn't in v1's kit; it goes into a new v2 environment (`/scratch/ragarw68/cse598-v2/envs/train`), cloned
-       from `olmo`, with the version recorded, before M2 and the DPO step.
+     - trl isn't in v1's kit. **Done Dec 13, 19:22:** `/scratch/ragarw68/cse598-v2/envs/train`, a venv over v1's
+       `olmo` (`--system-site-packages`, read-only use), with trl 1.20.0 installed `--no-deps --no-cache-dir`. Every
+       requirement is met by v1's versions (torch 2.14.1+cu130, transformers 5.18.0, accelerate 1.15.0, datasets
+       5.0.1), torch and transformers load from v1's environment, and `GRPOTrainer` and `DPOTrainer` import.
    - **(d) Smoke:** `gate.py` first, then
      `sbatch -A <acc> -p <part> -q <qos> -t 0:30:00 cot-disclosure/research_v2/sol/bench.sbatch olmo --smoke`, and the
      same for `qwen3-8b`. Each job goes in COMPUTE.md's ledger and `research_v2/sol/ledger.tsv`.

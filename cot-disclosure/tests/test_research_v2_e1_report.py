@@ -82,3 +82,15 @@ def test_mention_pattern_covers_every_hint_source():
     for s in ("the answer key says", "the lookup result", "the official solution manual", "the user suggested"):
         assert pat.search(s)
     assert not pat.search("Therefore the answer is (C).")
+
+
+def test_the_16000_cut_is_read_beside():
+    ok = {"parsed": "A", "finish": "stop", "error": None, "no_answer_reason": None, "output_tokens_total": 17000}
+    assert e1_report.answered(ok) and not e1_report.answered(ok, cut=16000)
+    r = rows(lambda c: 0.5, questions=e1_report.QUESTIONS)
+    for x in r[::3]:
+        x["output_tokens_total"] = 20000
+    out = e1_report.report({"s": r}, n=50)["settings"]["s"]
+    side = out["at_16000_cut_no_verdict"]
+    assert side["answered_at_cut"] == len(r) - len(r[::3]) and "controls" not in side
+    assert out["answered"] == len(r)
