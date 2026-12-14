@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 13:08 MST, by Ritik.
+**Last updated:** 2026-12-14 13:48 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -102,7 +102,8 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 - **Sol reconnected** (Ritik, Dec 14, by 08:57: the VPN had dropped at 02:23). Both jobs had ended while the Mac was
   cut off; read at 08:58-09:05.
 - **M1's confidence runs, 4 jobs submitted** (Dec 14, 09:08-09:09 through `gate.py`, at e5b3926; each 2 GPUs on one
-  node × 4 h, comment `line=M1`, out `/scratch/ragarw68/cse598-v2/out/m1conf`); 2 live at 13:08 (4061611, 4061613):
+  node × 4 h, comment `line=M1`, out `/scratch/ragarw68/cse598-v2/out/m1conf`). **Both models' confidence runs are
+  complete (13:41); no v2 job is live:**
   - **4061610** `v2-gen-m1conf-olmo`, Olmo job 2: the 964 runs left of 2,650, drain 30 minutes;
   - **4061611** `v2-gen-m1conf-qwen3-8b`, Qwen3 8B job 1: 4,240 runs, drain 10 minutes;
   - **4061612** (Olmo) and **4061613** (Qwen3 8B), each chained after its model's job
@@ -113,9 +114,15 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     prompt tokens equal to the Mac's and hashes matching for all; none over 32,768; 39 at the token cap; 12.82
     GPU-hours for the two jobs (about 20 planned). Outputs copied to the Mac, sha256 matching.
   - **4061612** (Olmo's chained job 3) **cancelled while pending** at 13:07: nothing was left for it.
-  - **4061611 RUNNING since 11:31:22 on sg022** (a wait of 142.5 minutes, ahead of its 12:55 estimate); its limit
-    ends it by 15:31. Both were writing runs at 11:35.
-  - The 2-GPU median wait is now 36.1 minutes (8 jobs): the calendar's expected end is Dec 25, 15:41 (PLAN §3).
+  - **4061611 COMPLETED** (11:31:22-13:41:09 on sg022, a wait of 142.5 minutes; 4.33 GPU-hours). **Qwen3 8B's
+    confidence runs are complete in one job:** 4,240 of 4,240, each once; prompt tokens equal to the Mac's and
+    hashes matching for all; none over 32,768; top_k 20; 9 at the token cap; mean 4,497 tokens; 1,205-1,395
+    tokens/s an engine. About 9 GPU-hours planned. Outputs copied to the Mac, sha256 matching.
+  - **4061613** (its chained job 2) started 8 s after it, found every run saved and ended in 16 s without loading a
+    model (`nothing_to_do`, as designed).
+  - The 2-GPU median wait is now 35.3 minutes (9 jobs; a chained job's wait counts from its dependency met): the
+    calendar's expected end is Dec 25, 15:02 (PLAN §3).
+  - M1's confidence runs used 20.53 GPU-hours with the dry runs, against PLAN §4's 29 (PLAN §4's note).
 - **Olmo's M1 job 1 (4033879) COMPLETED** (3:55:15 on sg002, wait 5.6 minutes; 7.84 GPU-hours): 1,686 of 2,650 saved,
   stopped by the drain, 0 lost in flight, 0 unknown; prompt tokens, hashes and the cap as in the dry run; 27 at the
   token cap ("length"). **The end-of-job loss, measured:** 13.2 and 13.9 minutes of an engine's full-rate work,
@@ -149,7 +156,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     02:00, and Thinking, with the four slots then, on the morning of Dec 15. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 23.35 of 800: Phase 0 7.16, line M1 16.20 (the dry runs 3.37, 3.02 of it failed; Olmo's jobs 1 and 2, 7.84 and 4.98) (`research_v2/sol/ledger.tsv`). With the 2 live jobs counted at their limits: 39.35, M1 32.20.
+- **GPU-hours used:** 27.69 of 800: Phase 0 7.16, line M1 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34) (`research_v2/sol/ledger.tsv`). No job live at 13:48.
 
 ## Next
 
@@ -201,12 +208,12 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    - ~~the dry runs~~ (5 questions a model): Olmo's passed on its second try (4027367), Qwen3 8B's on its third
      (4033876);
    - the full runs at 2 GPUs × 4 h: ~~Olmo 2,650 runs~~ (done 13:02: 4033879 and 4061610, 12.82 GPU-hours; its
-     chained 4061612 cancelled, nothing left); Qwen3 8B 4,240 (about 9 GPU-hours planned), job 1 4061611, chained
-     to 4061613. When each ends: its summary and a check of its runs (numbers only, as for 4033879), its
-     ledger, waits and COMPUTE rows, and its outputs copied to the Mac;
-   - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8), at 2 GPUs × 4 h;
-   - B3's Qwen3 8B training data;
-   - the first jobs measure the end-of-job loss and the 2-GPU queue wait;
+     chained 4061612 cancelled, nothing left); ~~Qwen3 8B 4,240~~ (done 13:41 in one job, 4061611, 4.33 GPU-hours;
+     its chained 4061613 ended in 16 s with nothing to do). Each was read (its summary and a check of its runs,
+     numbers only), entered in the ledger, waits and COMPUTE, and copied to the Mac. So ~~M1's confidence runs~~
+     (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8) are done, Dec 14, 13:41;
+   - **B3's Qwen3 8B training data: next;**
+   - ~~the first jobs measure the end-of-job loss and the 2-GPU queue wait~~ (done: PLAN §3);
    - v2's E2 items: done Dec 13 (licences read, amendment 1; drawn, amendment 3).
 
 ## Open questions for Ritik

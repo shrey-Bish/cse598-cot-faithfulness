@@ -171,3 +171,27 @@ of Dec 15.
   limits), COMPUTE's rows and totals, STATE's Running. Outputs copied to the Mac (4 files, sha256 matching Sol's).
 - **Next:** Qwen3 8B's 4061611 ends by 15:31, and 4061613 carries on what it leaves; then B3's Qwen3 8B data.
   Olmo's next GPU work is in Phase 3, after the code for its tasks.
+
+## 11. Qwen3 8B's confidence runs complete; M1's confidence runs done (13:41-13:49; the watcher)
+
+- **4061611 COMPLETED** at 13:41:09 on sg022 (2:09:47, 4.33 GPU-hours): both shards `done` (2,165 and 2,075), 0 lost
+  in flight, 0 unknown, 0 not admitted; the engines ready 74.5 s after start; 1,395 and 1,205 tokens/s an engine
+  (the bench: 965); shard 0 ended 11.3 minutes before shard 1.
+- **4061613**, chained after it, started 8 s later on the same node, unpacked the pack, found every run saved and
+  ended in 16 s without an engine (`nothing_to_do`; 0.009 GPU-hours): e5b3926's early exit, seen on Sol.
+- **The check of the runs** (numbers only, piped to Sol's python): 4,240 of 4,240 saved, each once, every task
+  saved; 530 questions × seeds 0–7; prompt tokens equal to the Mac's and sha256 matching for all; none over 32,768;
+  temperature 0.6, top_p 0.95, top_k 20; 4,231 "stop" and 9 at the token cap; completion tokens 291–32,603 (mean
+  4,497, median 4,041); no empty text.
+- **M1's confidence runs are done for both models:** 20.53 GPU-hours with the dry runs (Olmo 12.82, Qwen3 8B 4.34,
+  the dry runs 3.37), against PLAN §4's 29; a note in PLAN §4. No v2 job is live.
+- **Waits:** 4061613's row counts its wait from its dependency met (0.1 minutes), the gap between a model's jobs that
+  the shape's wait stands for; 4061612 has no row (cancelled for having nothing left, not for its wait). The 2-GPU
+  median is 35.3 over 9; Phase 5's expected end Dec 25, 15:02.
+- **Records:** `ledger.tsv` 22 rows, 27.69 GPU-hours (M1 20.53); COMPUTE's rows, totals and waits; PLAN §3 and §4;
+  STATE. Outputs copied to the Mac (6 files, sha256 matching; the Mac holds all 14 of Sol's `out/m1conf`).
+- **A test was failing from 09:06 to 13:45, unnoticed:** `test_waits_file_gives_the_medians_seen` pinned the live
+  `waits.tsv`'s 2-GPU count (4) and median (36.14), so the 09:06 rows broke it. The 191 passes reported at 09:06 ran
+  before those rows went in; e5b3926, cf65e0f, 29aff03 and 0d13fa9 were pushed with it failing. Now it checks
+  `waits()` against the file and the rows already written; all research v2 tests pass (191, 4 xfailed).
+- **Next:** B3's Qwen3 8B training data (STATE's Phase 2 list), then the Phase 3 code.

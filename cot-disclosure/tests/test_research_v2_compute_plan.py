@@ -232,9 +232,23 @@ def test_median_wait_of_a_pending_job_is_a_lower_bound():
 
 
 def test_waits_file_gives_the_medians_seen():
+    # sol/waits.tsv gains a row as each job starts, so the counts and medians aren't pinned here (pinned, this failed
+    # from Dec 14, 09:06, when the next 2-GPU rows went in): waits() must give every row's minutes, its median the
+    # middle of them, and the rows already written must stay as they were.
+    import csv
+    import statistics
+    rows = list(csv.DictReader((CODE / "research_v2" / "sol" / "waits.tsv").open(), delimiter="\t"))
     ws = cp.waits()
-    assert cp.median_wait(ws[1]) == (pytest.approx(0.25), False) and len(ws[1]) == 10
-    assert cp.median_wait(ws[2]) == (pytest.approx(36.14), False) and len(ws[2]) == 4        # Dec 13-14's dry runs
+    assert sorted(ws) == sorted({int(r["gpus"]) for r in rows})
+    for g, seen in ws.items():
+        mins = [float(r["wait_min"]) for r in rows if int(r["gpus"]) == g]
+        assert sorted(v for v, _ in seen) == sorted(mins)
+        if not any(pending for _, pending in seen):
+            assert cp.median_wait(seen) == (pytest.approx(statistics.median(mins)), False)
+    first = {r["job_id"]: float(r["wait_min"]) for r in rows}
+    assert [first[j] for j in ("4009175", "4009187", "4027367", "4027395")] == [7.67, 55.13, 35.28, 37.0]
+    assert first["3994383"] == 87.8 and cp.median_wait(ws[4]) == (pytest.approx(87.8), True)   # cancelled pending
+    assert cp.median_wait(ws[1]) == (pytest.approx(0.25), False) and len(ws[1]) >= 10
 
 
 def test_calendar_waits_its_own_shapes_median_when_there_is_one(monkeypatch):

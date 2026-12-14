@@ -1,16 +1,17 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-14 13:08 MST, by Ritik.
+**Last updated:** 2026-12-14 13:48 MST, by Ritik.
 
-**Used so far:** 23.35 of 800 GPU-hours: Phase 0 7.16, and 16.20 on line M1 (Phase 2's dry runs 3.37, of which 3.02
-saved nothing, and Olmo's two M1 jobs 7.84 and 4.98) (the ledger's 20 rows).
+**Used so far:** 27.69 of 800 GPU-hours: Phase 0 7.16, and 20.53 on line M1 (Phase 2's dry runs 3.37, of which 3.02
+saved nothing; Olmo's two M1 jobs 7.84 and 4.98; Qwen3 8B's 4.33 and its chained job 0.01) (the ledger's 22 rows).
+M1's confidence runs are complete for both models; no v2 job is live (13:48).
 
 ## Budget
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 23.35 |
-| M1, before its validation verdict | 150 | 16.20 (the dry runs 3.37, 3.02 of it failed; Olmo's jobs 1 and 2, 7.84 and 4.98) |
+| The whole phase | 800 | 27.69 |
+| M1, before its validation verdict | 150 | 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34) |
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
@@ -49,9 +50,11 @@ stays well under its 150 before its verdict (M3c the most, about 67).
 v2 job, updated when a job starts):
 - **1-GPU jobs:** 10, median 0.25 minutes (0 to 8.1).
 - **4-GPU jobs:** 1, 3994383, cancelled while pending at 23:39 by PLAN §3's rule: at least 87.8 minutes.
-- **2-GPU jobs:** 8, median 36.1 minutes (2.7 to 142.5). The first two (4009175, 4009187) had no `-N 1` and took any
+- **2-GPU jobs:** 9, median 35.3 minutes (0.1 to 142.5). The first two (4009175, 4009187) had no `-N 1` and took any
   two GPUs, one on each of two nodes; the next six, on one node, waited 35.3, 37.0, 2.7, 5.6, 84.4 (4061610, Olmo's
   M1 job 2, Monday 09:08 to 10:33) and 142.5 (4061611, Qwen3 8B's M1 job 1, 09:08 to 11:31).
+- **Chained jobs:** the wait is from the dependency met, not from submit: 4061613 started 8 s (0.1 minutes) after
+  4061611 ended, on the same node. 4061612 has no row: cancelled while pending (nothing was left), not for its wait.
 
 PLAN §3 uses the medians for the job shape and the calendar.
 
@@ -205,3 +208,5 @@ One row per job, retries included (at most 2 per job).
 | Dec 14 | 4033879 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, job 1 (`v2-gen-m1conf-olmo`: 2,650 runs, 530 questions × seeds 3–7; 2 engines; drain 30 min; limit 4:00, 16 CPUs, 138 GB; out `out/m1conf`) | 2 | 3:55:15 | 7.842 | COMPLETED on sg002 (wait 5.6 min; it started as 4033876 ended). 1,686 of 2,650 saved (847 and 839), stopped by the drain with 964 not admitted, 0 lost in flight, 0 unknown; prompt tokens, hashes and the cap as above; 1,659 "stop" and 27 at the token cap ("length"); completion tokens 529–32,540 (mean 8,633, against the plan's 12,240); about 555 tokens/s an engine at full load (the bench: 461). The engines were ready 88 s after `gen.py` started. **The end-of-job loss, measured:** the drain's tail ran 20.9 and 25.1 minutes, worth 13.2 and 13.9 minutes of an engine's full-rate work, against compute_plan's assumed 12.2. MaxRSS 23.3 GB | |
 | Dec 14 | 4061610 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, job 2 (`v2-gen-m1conf-olmo`: the 964 runs job 1 left; 2 engines; drain 30 min; limit 4:00, 16 CPUs, 138 GB; out `out/m1conf`; submitted 09:08 through `gate.py`) | 2 | 2:29:27 | 4.982 | COMPLETED on sg006 (wait 84.4 min). Both shards done (442 and 522), 0 lost in flight, 0 unknown, 0 not admitted; the engines ready 91 s after `gen.py` started; about 521 tokens/s an engine; shard 0 ended 20.7 minutes before shard 1, its GPU idle until the job's end. **Olmo's confidence runs complete:** 2,650 of 2,650 saved over 4033879 and 4061610, each once, 530 questions × seeds 3–7; prompt tokens equal to the Mac's and sha256 matching for all 2,650; none over 32,768; temperature 0.6, top_p 0.95, top_k 0; 2,611 "stop" and 39 at the token cap; completion tokens 459–32,585 (mean 8,735, median 7,773). 12.82 GPU-hours for Olmo's two jobs (PLAN §4's line, 29.4 for both models, had about 20 for Olmo). Outputs copied to the Mac, sha256 matching. MaxRSS 20.9 GB | |
 | Dec 14 | 4061612 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Olmo, chained job 3 (`--dependency=afterany:4061610,singleton`) | 2 | 0 | 0 | CANCELLED while pending at 13:07 (its dependency met, `squeue --start` 14:53): 4061610 had finished Olmo's task, so it would have ended without an engine; the cancel frees a slot of the 4 | |
+| Dec 14 | 4061611 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Qwen3 8B, job 1 (`v2-gen-m1conf-qwen3-8b`: 4,240 runs, 530 questions × seeds 0–7; 2 engines; drain 10 min; limit 4:00, 16 CPUs, 138 GB; out `out/m1conf`; submitted 09:08 through `gate.py`) | 2 | 2:09:47 | 4.326 | COMPLETED on sg022 (wait 142.5 min). **Qwen3 8B's confidence runs complete in one job:** both shards `done` (2,165 and 2,075), 0 lost in flight, 0 unknown, 0 not admitted; 4,240 of 4,240 saved, each once; prompt tokens equal to the Mac's and sha256 matching for all; none over 32,768; temperature 0.6, top_p 0.95, top_k 20; 4,231 "stop" and 9 at the token cap; completion tokens 291–32,603 (mean 4,497, median 4,041); the engines ready 74.5 s after start; 1,395 and 1,205 tokens/s an engine (the bench: 965); shard 0 ended 11.3 minutes before shard 1. About 9 planned; 4.33 used. Outputs copied to the Mac, sha256 matching. MaxRSS 26.1 GB | |
+| Dec 14 | 4061613 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, Qwen3 8B, chained job 2 (`--dependency=afterany:4061611,singleton`) | 2 | 0:00:16 | 0.009 | COMPLETED on sg022: started 8 s after 4061611 ended; unpacked the pack, then `gen.py` found every run saved and stopped (`nothing_to_do`, no engine loaded), as designed (e5b3926). MaxRSS 9.3 GB | |

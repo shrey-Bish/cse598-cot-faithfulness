@@ -19,3 +19,5 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-14	4033879	class_cse59888883fall2026	M1	2	14115	7.842	COMPLETED (Olmo M1 job 1: 1,686 of 2,650 saved, stopped by the drain, 0 lost in flight)	
 2026-12-14	4061610	class_cse59888883fall2026	M1	2	8967	4.982	COMPLETED (Olmo M1 job 2: the 964 left saved, both shards done; Olmo 2,650 of 2,650, 0 lost in flight)	
 2026-12-14	4061612	class_cse59888883fall2026	M1	2	0	0.000	CANCELLED while pending (Olmo chained job 3: the task was done by 4061610)	
+2026-12-14	4061611	class_cse59888883fall2026	M1	2	7787	4.326	COMPLETED (Qwen3 8B M1 job 1: 4,240 of 4,240 saved, both shards done, 0 lost in flight)	
+2026-12-14	4061613	class_cse59888883fall2026	M1	2	16	0.009	COMPLETED (Qwen3 8B chained job 2: nothing_to_do, no engine loaded)	

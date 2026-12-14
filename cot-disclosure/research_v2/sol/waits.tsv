@@ -18,3 +18,4 @@ job_id	gpus	submit	start	wait_min	note
 4033879	2	2026-12-14T02:16:20	2026-12-14T02:21:55	5.58	gen M1 job 1, one node (-N 1); started as 4033876 ended, on the same node
 4061610	2	2026-12-14T09:08:48	2026-12-14T10:33:12	84.40	gen M1 Olmo job 2, one node (-N 1); squeue --start had said 12:17
 4061611	2	2026-12-14T09:08:53	2026-12-14T11:31:22	142.48	gen M1 Qwen3 8B job 1, one node (-N 1); squeue --start had said 12:55, then 12:33
+4061613	2	2026-12-14T09:09:04	2026-12-14T13:41:17	0.13	chained after 4061611 (afterany): the wait from its dependency met (4061611 ended 13:41:09), not from submit; on the same node (sg022); it ended in 16 s with nothing to do
