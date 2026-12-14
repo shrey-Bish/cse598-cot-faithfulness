@@ -1,0 +1,16 @@
+{
+ "what": "B3's Qwen3 8B training set (research_v2/b3_build.py assemble); research_v2/train_lora.py checks it on Sol",
+ "plan_sha256": "a1ae12d066f4dd2bc39bfc3f3099bb94fb0b27d61ba94fe6933ea1a822fde703",
+ "files": [
+  {
+   "path": "finetune/data/b3_qwen3_8b/train_examples.jsonl.gz",
+   "bytes": 3497504,
+   "sha256": "0d087fc4172535e6719025bd3aebb34de13edac188b0aceb58ba9ea765dccc27"
+  },
+  {
+   "path": "finetune/data/b3_qwen3_8b/validation_examples.jsonl.gz",
+   "bytes": 337175,
+   "sha256": "d628b2cb041e605016fc8dbd1fa63adaf7e9c5ea3c7e6dfd17ef68841165b738"
+  }
+ ]
+}

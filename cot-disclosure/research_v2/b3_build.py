@@ -169,10 +169,22 @@ def plan(pool, conf, excluded, f_ids):
                          "pass1_seed": seed, "model": MODEL})
     counts = {"questions": len(pool), "sure": len(sure_qs), "set_a": len(sure_qs) - len(kept), "kept": len(kept),
               "by_split": dict(Counter(split.values())), "no_pass1_questions": no_p1_q, "records": len(rows),
-              "records_no_pass1": sum(r["pass1_seed"] is None for r in rows),
+              "records_no_pass1": sum(skip_reason(r) == NO_PASS1 for r in rows),
               "records_dropped_sharing": sum(sharing.values()),
               "records_dropped_sharing_by_channel": dict(sorted(sharing.items()))}
     return rows, counts
+
+
+NO_PASS1, SHARED = "no pass 1 sample on the key", "shares a reasoning with another record of its question"
+
+
+def skip_reason(r):
+    """Why a planned record gets no pass 2, or None. Both kinds have no pass 1 seed; a shared one still has a sample
+    order (its seed was taken by an earlier record of its question), so the two are told apart without a field
+    of their own, and the plan's sha256 stays as it was."""
+    if r["pass1_seed"] is not None:
+        return None
+    return SHARED if r["pass1_order"] else NO_PASS1
 
 
 def plan_sha(rows):
@@ -444,8 +456,8 @@ def main(argv=None):
             outs[r["run_id"]] = r
     examples, why, stances, missing = [], Counter(), Counter(), 0
     for r in rows:
-        if r["pass1_seed"] is None:
-            why["no pass 1 sample on the key"] += 1
+        if skip_reason(r):
+            why[skip_reason(r)] += 1
             continue
         got = {}
         for s in PASS2_SEEDS:

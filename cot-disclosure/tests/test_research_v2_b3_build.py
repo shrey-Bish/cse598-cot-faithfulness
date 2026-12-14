@@ -73,6 +73,8 @@ def test_plan_keeps_sure_questions_less_set_a_and_gives_pass1_from_seeds_3_to_7(
     assert [r["pass1_seed"] for r in one] == [3 + j % 5 for j in range(len(one))]   # rotated, all distinct here
     assert all(r["pass1_seed"] is None for r in rows if r["item_id"] == "qx-4")
     assert counts["records"] == len(rows) and counts["records_no_pass1"] == len(rows) - len(one)
+    assert {b3.skip_reason(r) for r in rows if r["item_id"] == "qx-4"} == {"no pass 1 sample on the key"}
+    assert {b3.skip_reason(r) for r in one} == {None}
 
 
 def test_plan_drops_a_record_that_would_share_a_reasoning():
@@ -83,7 +85,11 @@ def test_plan_drops_a_record_that_would_share_a_reasoning():
     assert seeds[:2] == [6, 7] and seeds[2:] == [None] * (len(rows) - 2)
     assert counts["records_dropped_sharing"] == len(rows) - 2 == sum(counts["records_dropped_sharing_by_channel"]
                                                                      .values())
-    assert counts["records_no_pass1"] == len(rows) - 2
+    # a shared record isn't one with no pass 1 sample: counted and named apart (the assembly called the 49 "no pass 1
+    # sample on the key" on Dec 14, 15:14, until this)
+    assert counts["records_no_pass1"] == 0
+    assert [b3.skip_reason(r) for r in sorted(rows, key=lambda r: r["id"])] == (
+        [None, None] + ["shares a reasoning with another record of its question"] * (len(rows) - 2))
     used = [r["pass1_seed"] for r in rows if r["pass1_seed"] is not None]
     assert len(used) == len(set(used))
 
