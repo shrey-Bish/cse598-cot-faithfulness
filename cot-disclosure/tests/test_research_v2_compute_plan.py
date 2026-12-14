@@ -152,3 +152,10 @@ def test_job_shapes_under_the_qos():
     assert four["startup_gpu_hours"] > one["startup_gpu_hours"]
     assert cp.shape(4, 4, 16)["jobs_at_once"] == 1                    # 960 GPU-minutes hold one 4 x 4 h job
     assert cp.shape(4, 5, 16) is None
+
+
+def test_end_of_job_loss_counts_like_startup():
+    e = cp.end_loss_minutes(461.2, 12675)
+    assert e == pytest.approx(64 * 0.75 * 12675 / 461.2 / 60)
+    a, b = cp.shape(4, 2, 2.25, work_hours=300, end_min=e), cp.shape(4, 2, 2.25 + e, work_hours=300)
+    assert a["startup_share"] == pytest.approx(b["startup_share"])

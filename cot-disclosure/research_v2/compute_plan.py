@@ -193,14 +193,20 @@ def generation_hours(rates=None, tokens=None, model=None, engine=None):
 MAX_JOBS, GPU_RUN_MIN = 2, 960            # the QoS class, per user (COMPUTE.md): running jobs, GPUs x minutes left
 
 
-def shape(gpus, hours, startup_min, work_hours=None):
-    """One job shape under the QoS class: jobs at once, GPUs at once, the share of a job's GPU-hours spent starting
-    (every GPU waits for the start), and, given the GPU-hours of work, the GPU-hours spent starting and the wall hours
-    at full occupancy (no queue wait)."""
+def end_loss_minutes(rate, tokens, in_flight=64, residual=0.75):
+    """An engine's minutes of full-rate work lost when a job ends at its limit with in_flight runs half done: each
+    in-flight run has generated about residual x the mean run's tokens (an assumption, until a job measures it)."""
+    return in_flight * residual * tokens / rate / 60.0
+
+
+def shape(gpus, hours, startup_min, work_hours=None, end_min=0.0):
+    """One job shape under the QoS class: jobs at once, GPUs at once, the share of a job's GPU-hours lost to its start
+    and its end (every GPU waits for the start; end_min of each engine's work is lost at the limit), and, given the
+    GPU-hours of work, the GPU-hours lost and the wall hours at full occupancy (no queue wait)."""
     jobs = min(MAX_JOBS, int(GPU_RUN_MIN // (gpus * hours * 60)))
     if jobs < 1:
         return None
-    lost = min(1.0, startup_min / (hours * 60))
+    lost = min(1.0, (startup_min + end_min) / (hours * 60))
     out = {"gpus": gpus, "hours": hours, "jobs_at_once": jobs, "gpus_at_once": jobs * gpus,
            "startup_share": lost}
     if work_hours is not None and lost < 1:

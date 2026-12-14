@@ -92,10 +92,18 @@ only). They are left as they are (Ritik, 20:44).
 | `~/.cache/lmod/` | 2 files of Lmod's spider cache, written at 19:07 | Lmod, Sol's module system, during the login-node work; v2's scripts run no `module` command |
 | `~/.local/var/log/slurm/` | 5 `slurm_record_<job>` files | Sol itself, one per ended job: 3973018-19, 3974369-70, and 460080 (v1's feeder job, cancelled at 17:43) |
 
+- **v1's environment** (`/scratch/ragarw68/envs/olmo-vllm`): 3 Python bytecode files dated Dec 13, named by the startup
+  job 3990066: `idna/__pycache__/__init__.cpython-311.pyc` (19:27:04),
+  `openai/types/__pycache__/image.cpython-311.pyc` (19:51:19) and
+  `openai/types/responses/__pycache__/input_item_list_params.cpython-311.pyc` (19:51:36), all under
+  `lib/python3.11/site-packages/`.
+  - **Written by the two benches:** they were the only processes using that environment at those times, and they ran
+    before `PYTHONDONTWRITEBYTECODE=1`.
+  - They are Python's own caches of modules v1's runs hadn't imported. Nothing else there changed: the job counted
+    every file with a Dec 13 date.
+  - Left as they are. The startup jobs since 21:11, with the setting, added none.
 - **Nothing older was changed in `~/.cache/vllm`:** every Dec 13 file there is in a folder made that day, and no folder
   mixes older and Dec 13 files. (At 19:14 the count was 12 folders, 6 and 6; the benches' later settings added 4.)
-- **v1's environment** (`/scratch/ragarw68/envs/olmo-vllm`): the first startup job counts its files changed since
-  Dec 13, which would be Python bytecode written by v2's jobs.
 - **From 21:00, every job script sources `sol/jobenv.sh`, and its `v2_caches` puts every cache in `cse598-v2/cache`:**
   - the variables: `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `VLLM_CACHE_ROOT`, `VLLM_CONFIG_ROOT`,
     `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR`, `TRITON_HOME`, `TORCH_HOME`, `TORCH_EXTENSIONS_DIR`,
@@ -145,3 +153,8 @@ One row per job, retries included (at most 2 per job).
 | Dec 13 | 3975561 | class_cse59888883fall2026 | Phase 0, bench, Olmo (`v2-bench-olmo`, 4:00) | 1 | 2:32:39 | 2.54 | FAILED at 21:11 in its third setting: 32 in flight 405.0 tokens/s (14,850 tokens a run), 64 in flight 461.2 (11,587) saved ([`results/bench_olmo.json`](results/bench_olmo.json)); the fp8 KV cache's engine failed at start (FlashInfer's attention kernels compile with `nvcc`, which Sol's vLLM environment lacks), so fp8 wasn't measured | |
 | Dec 13 | 3975562 | class_cse59888883fall2026 | Phase 0, bench, Qwen3 8B (`v2-bench-qwen3-8b`, 2:30) | 1 | 2:30:12 | 2.50 | TIMEOUT at the limit, 21:09: 64 in flight 965.3 tokens/s (7,388 tokens a run), 128 in flight 925.0 (7,617) saved ([`results/bench_qwen3-8b.json`](results/bench_qwen3-8b.json)); 256 in flight at 393 of 512, about 906 by its progress line, not saved and not rerun (already below 64) | |
 | Dec 13 | 3988104 | class_cse59888883fall2026 | Phase 0, startup round 1, `base` (`v2-startup-base`, 0:45; Qwen3 8B, the environment on /scratch, the shared caches cold, 3 tasks) | 1 | 0:17:36 | 0.29 | COMPLETED: startup 1,003 s (imports 341, engine 655); prefix caching on, so tasks 2 and 3 differed from task 1 (off from round 1's `packed`); 3 files in v1's environment dated Dec 13 (named by the next job). Gate at 21:11 counted Olmo's live bench as 0 GPUs (squeue's `%b` is N/A for `-G` jobs); rerun with the true numbers (1 job, 4.0 GPU-hours, 89 GPU-minutes), it passed | |
+| Dec 13 | 3990066 | class_cse59888883fall2026 | Phase 0, startup round 1, `packed` (`v2-startup-packed`, 0:45; the pack unpacked to the node's /tmp, 333 GB free there; a cold cache of the job's own) | 1 | 0:04:57 | 0.08 | COMPLETED: startup 225 s (unpack 12, imports 6, the engine 206: weights 106 from /scratch, compile 50); 3 tasks, all the same as the first (prefix caching off) | |
+| Dec 13 | 3990503 | class_cse59888883fall2026 | Phase 0, startup round 2, `cache` (`v2-startup-cache`, 0:45; the environment on /scratch, the caches `base` filled) | 1 | 0:17:13 | 0.29 | COMPLETED: startup 972 s (imports 524; compile 8.5 s from the warm cache, against 105 cold; the engine still 440) | |
+| Dec 13 | 3992575 | class_cse59888883fall2026 | Phase 0, startup round 2, `all` (`v2-startup-all`, 0:45; packed, warm cache, 3 tasks) | 1 | 0:03:08 | 0.05 | COMPLETED: startup 134.5 s (unpack 12, imports 6, the engine 116: weights 89, compile 1.2 from the warm cache); 3 tasks the same | |
+| Dec 13 | 3994020 | class_cse59888883fall2026 | Phase 0, startup, `all4` (4 engines, `--procs 4`; 4 GPUs, 32 CPUs, 266 GB) | 4 | 0 | 0 | CANCELLED at 22:11 while pending: its reason turned to `QOSMaxCpuPerJobLimit`, though 32 CPUs is the QoS's maximum; resubmitted with 16 | |
+| Dec 13 | 3994383 | class_cse59888883fall2026 | Phase 0, startup, `all4` (the same, 16 CPUs) | 4 | | | submitted 22:11; pending on nodes: a 4-GPU job needs a whole free A100 node | 3994020 |

@@ -115,18 +115,14 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
 
 ## Next
 
-1. **When the bench ends** (both job slots free up):
-   - read its tokens/s and the recorded top_p and top_k;
-   - replace PLAN §4's planning rate and the schedule, preferring short, checkpointed 4-GPU jobs if the numbers
-     favour them (Ritik, Dec 13). Startup costs about 18 minutes a job (imports, loading, compiling), which is the
-     price of short jobs;
-   - a projected total over 800 is a stop condition.
-2. **The startup measurements, before Phase 2** (`startup.sbatch`, Qwen3 8B, 0:45 each, 3 tasks each, so (c) is in
-   every job), two at a time:
-   - round 1: `base` (the environment on /scratch, persistent caches, cold: it fills them) and `packed` (a) (a cold
-     cache of the job's own);
-   - round 2: `cache` (b) (on /scratch, the caches `base` filled) and `all` ((a), (b) and (c) together);
-   - then pick the job shape (GPUs, length) from the bench and the new startup, and update PLAN's schedule.
+1. ~~**The bench**~~ (read Dec 13, 21:10-21:17; PLAN §4): Qwen3 8B 965 tokens/s at 64 in flight, Olmo 461 at 64;
+   fp8 failed (FlashInfer's attention needs `nvcc`). **About 877 GPU-hours if every method passes,** against the 800
+   budget. Under PLAN, the cut list applies after the validation verdicts and only with Ritik's go. **Phase 2 waits
+   for his go with this projection in hand.**
+2. ~~**The startup measurements**~~ (Dec 13, 21:11-22:09; the session log 2044, §7): 1,003 s (`base`) to 134.5 s
+   (`all`: the packed environment, the warm cache). Still to read: `all4` (3994383, 4 engines on 4 GPUs, pending for
+   a whole free node). Then the job shape into PLAN §3 (the session log's §8: the end of a job, not its start, now
+   decides its length).
 3. **E1's reading:** when both Voyager settings have their 3,000 runs, once:
    `python research_v2/e1_report.py --out ../docs/research_v2/results/e1_voyager.json`.
 4. **Phase 0's steps, kept for the record ((a)–(e) done Dec 13, except the trl environment):**
