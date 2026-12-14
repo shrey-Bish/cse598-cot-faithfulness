@@ -138,3 +138,16 @@ def test_the_cli_reads_squeue_and_the_chain(tmp_path, capsys):
     assert gate.main(base + ["--after", "4033879"]) == 0
     out = capsys.readouterr().out
     assert "--comment=line=M1" in out and "--dependency=afterany:4033879,singleton" in out
+
+
+def test_a_job_gated_on_the_last_one_passing_is_chained_afterok(tmp_path, capsys):
+    # B3's full run starts only after a dry run whose own check passed (Ritik, Dec 14, 14:15): --ok prints afterok, so
+    # a failed dry run leaves the full run pending, never started. --ok means nothing without --after: refused.
+    sq = tmp_path / "squeue.txt"
+    sq.write_text(HEADER + "\n4108707  v2-gen-b3p2dry-qwen3-8b  PENDING  gres/gpu:a100:1  0:30:00  0:30:00  line=B3\n")
+    base = ["--account", "class_cse59888883fall2026", "--name", "v2-gen-b3p2-qwen3-8b", "--line", "B3", "--gpus", "1",
+            "--hours", "3", "--squeue", str(sq)]
+    assert gate.main(base + ["--after", "4108707", "--ok"]) == 0
+    out = capsys.readouterr().out
+    assert "--dependency=afterok:4108707,singleton" in out and "afterany" not in out
+    assert gate.main(base + ["--ok"]) == 1 and "--ok" in capsys.readouterr().err

@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 14:10 MST, by Ritik.
+**Last updated:** 2026-12-14 14:27 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -144,19 +144,31 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     44cea84: `jobenv.sh`'s `v2_unpack`.
   - 4033876 (Qwen3 8B, third try) **passed** (above).
 - **3994383** (`v2-startup-all4`) was cancelled while pending at 23:39 (87.8 minutes; PLAN §3's rule).
-- **B3 for Qwen3 8B, pass 2 on Sol** (the design's "The port", fixed 13:56; `research_v2/b3_build.py`, 2b45cbe):
+- **B3 for Qwen3 8B, pass 2 on Sol** (the design's "The port", fixed 13:56; `research_v2/b3_build.py`, 2b45cbe, c362b84):
   - the plan: 348 of the 530 questions sure (seeds 0-2 all on the key), 316 after set A (284 train, 32
-    validation); 1,425 records; 9 records (2 questions) with no seeds 3-7 sample on the key; 49 records share a
-    reasoning; plan sha256 `e7494957…`;
-  - pass 2's tasks: 5,664 (1,416 records × seeds 0-3), none over the cap, sha256 `1aed914b…`; a dry run of the first
-    3 questions' 13 records (52 tasks, all six channel and hint kinds), sha256 `ede20592…`; both in
-    `in/b3/` on Sol, sha256 matching the Mac's;
-  - **4106070** `v2-gen-b3p2dry-qwen3-8b` (1 GPU, 0:30, out `out/b3p2-dry`), submitted 14:05, `squeue --start` 14:38;
-  - **4106838** `v2-gen-b3p2-qwen3-8b` (1 GPU, 3:00, drain 10, out `out/b3p2`), chained after it (afterany) to save a
-    queue wait; cancelled if the dry run's read shows a fault;
-  - then: the assembly (`b3_build.py assemble`, which writes the tracked `research_v2/sol/b3_qwen3-8b_inputs.json`),
-    the set copied to Sol, and the training (`research_v2/train_lora.py`, `sol/train.sbatch`, dfc1c0b: v1's loop at
-    its a40 settings with Qwen3 8B's own text; tested end to end on a tiny Qwen3 on CPU), a short job first.
+    validation); 1,425 records; 9 records (2 questions) with no seeds 3-7 sample on the key; plan sha256 `a1ae12d0…`;
+  - **49 records dropped** (Ritik's question, Dec 14, 14:15): they would have shared a reasoning with another record
+    of their question. v1's A40 build never allowed that (`make_bct.plan`: `PASS1_SEED0 + 4j + s`, own seeds per
+    record; `tests/test_a40.py`), so they go, as v1's rule (user 28, pasted tool 14, inserted tool 7); 1,367 records
+    to pass 2 (designs/B_baselines.md, 14:20);
+  - pass 2's tasks: 5,468 (1,367 records × seeds 0-3), none over the cap, sha256 `6afe2f86…`; the dry run, the first
+    3 questions' 13 records (52 tasks, all six channel and hint kinds), `53c50b4b…`; each with a spec (`fc5671d6…`,
+    `50c63881…`); all in `in/b3/` on Sol, sha256 matching the Mac's;
+  - **the dry run gates the full run** (Ritik, Dec 14, 14:15; c362b84): with `B3_CHECK` set, `gen.sbatch` ends with
+    `b3_build.py check` (numbers only: every task saved once, sha256 and vLLM's prompt tokens equal to the Mac's, at
+    least 75% of records keep a seed, at most 25% of samples at the cap), which fails the job on a failed rule; the
+    full run is chained `afterok`, so it starts only after a dry run that passed. `gate.py --ok` prints that chain
+    (14:27);
+  - 4106070 (the first dry run, 14:16-14:18, before the change) passed the check on the Mac; 4106838 (its afterany
+    full run, the 5,664 tasks) was cancelled while pending at 14:16;
+  - **4108707** (the gated dry run, 14:22:21-14:23:59 on sg001) **passed its own check**, exit 0: 52 of 52 saved, 0
+    sha256 and 0 token differ, 13 of 13 records kept, 0 at the cap, all "stop"; outputs on the Mac, sha256 matching;
+  - **4108710** `v2-gen-b3p2-qwen3-8b` (1 GPU, 3:00, drain 10, out `out/b3p2`; `afterok:4108707`) **running** on
+    sg001 from 14:24:08;
+  - then: its check, the assembly (`b3_build.py assemble`, which writes the tracked
+    `research_v2/sol/b3_qwen3-8b_inputs.json`), the set copied to Sol, and the training
+    (`research_v2/train_lora.py`, `sol/train.sbatch`, dfc1c0b: v1's loop at its a40 settings with Qwen3 8B's own
+    text; tested end to end on a tiny Qwen3 on CPU), a short job first.
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
   - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 461 saved at 01:30 (Dec 14).
@@ -169,7 +181,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     02:00, and Thinking, with the four slots then, on the morning of Dec 15. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 27.69 of 800: Phase 0 7.16, line M1 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34) (`research_v2/sol/ledger.tsv`). No job live at 13:48.
+- **GPU-hours used:** 27.75 of 800: Phase 0 7.16, line M1 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34), line B3 0.06 (pass 2's dry runs) (`research_v2/sol/ledger.tsv`). Live at 14:27: 4108710.
 
 ## Next
 
@@ -225,7 +237,9 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
      its chained 4061613 ended in 16 s with nothing to do). Each was read (its summary and a check of its runs,
      numbers only), entered in the ledger, waits and COMPUTE, and copied to the Mac. So ~~M1's confidence runs~~
      (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8) are done, Dec 14, 13:41;
-   - **B3's Qwen3 8B training data: in progress** (Running, above): the port fixed and built; pass 2 on Sol;
+   - **B3's Qwen3 8B training data: in progress** (Running, above): the port fixed and built; the 49 sharing
+     records dropped and the dry run made to gate the full run (Ritik, 14:15); the gated dry run passed, pass 2's
+     full run running (4108710, from 14:24);
    - ~~the first jobs measure the end-of-job loss and the 2-GPU queue wait~~ (done: PLAN §3);
    - v2's E2 items: done Dec 13 (licences read, amendment 1; drawn, amendment 3).
 

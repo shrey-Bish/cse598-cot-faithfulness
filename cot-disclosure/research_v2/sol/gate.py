@@ -12,11 +12,12 @@ sbatch, on the Mac or on Sol. It reads the user's live jobs from squeue's own li
     this one. A live job's line is its sbatch comment ("line=M1"); a live job without one counts against every line;
   - a job named as a live one that isn't chained after the newest live job of that name: each model's jobs on a task
     run one after another, --dependency=afterany:<newest>,singleton (Ritik, Dec 14), so the next starts as the last
-    ends, between sessions too.
+    ends, between sessions too. With --ok the chain is afterok instead: the next job starts only if the last one
+    exited 0 (B3's full run after its dry run's own check, Ritik, Dec 14, 14:15); a failed one leaves it pending.
 
   ssh <sol> 'squeue -u $USER -t R,PD -O "jobid:12 ,name:40 ,state:10 ,tres-per-job:40 ,timelimit:14 ,timeleft:14 ,comment:40"' \
       | python research_v2/sol/gate.py --account A --name v2-gen-m1conf-olmo --line M1 --gpus 2 --hours 4 \
-          --squeue - [--after JOBID]
+          --squeue - [--after JOBID [--ok]]
   then sbatch with the flags it prints (--comment=line=<line> and the dependency). squeue's header is required, so an
   ssh that read nothing is refused rather than read as no live jobs. Not `-o "%b"`: for a job submitted with -G it
   prints N/A (Dec 13, 21:11).
@@ -144,9 +145,13 @@ def main(argv=None):
     ap.add_argument("--hours", type=float, required=True, help="the job's time limit")
     ap.add_argument("--squeue", required=True, help="squeue's listing (the docstring's columns), or - for stdin")
     ap.add_argument("--after", type=int, help="the live job this one is chained after (afterany)")
+    ap.add_argument("--ok", action="store_true", help="chain afterok: start only if --after's job exits 0")
     ap.add_argument("--verdict-done", action="store_true", help="the line's validation verdict is recorded")
     a = ap.parse_args(argv)
     text = sys.stdin.read() if a.squeue == "-" else Path(a.squeue).read_text()
+    if a.ok and not a.after:
+        print("refused: --ok chains after a job: give --after", file=sys.stderr)
+        return 1
     try:
         live = parse_squeue(text)
     except ValueError as e:
@@ -157,7 +162,7 @@ def main(argv=None):
     if why:
         print("refused: " + "; ".join(why), file=sys.stderr)
         return 1
-    dep = f"afterany:{a.after},singleton" if a.after else "singleton"
+    dep = f"{'afterok' if a.ok else 'afterany'}:{a.after},singleton" if a.after else "singleton"
     running = sum(j["state"] == "RUNNING" for j in live)
     print(f"ok: nothing submitted by this check. Live: {len(live)} ({running} running), "
           f"{sum(j['gpus'] * j['hours'] for j in live):g} GPU-hours requested. "

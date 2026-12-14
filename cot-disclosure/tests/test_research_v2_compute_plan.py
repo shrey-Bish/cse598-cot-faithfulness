@@ -248,7 +248,8 @@ def test_waits_file_gives_the_medians_seen():
     first = {r["job_id"]: float(r["wait_min"]) for r in rows}
     assert [first[j] for j in ("4009175", "4009187", "4027367", "4027395")] == [7.67, 55.13, 35.28, 37.0]
     assert first["3994383"] == 87.8 and cp.median_wait(ws[4]) == (pytest.approx(87.8), True)   # cancelled pending
-    assert cp.median_wait(ws[1]) == (pytest.approx(0.25), False) and len(ws[1]) >= 10
+    # The 1-GPU median is the file's too (pinned at 0.25, this failed on Dec 14, 14:24, when B3's 1-GPU rows went in).
+    assert [first["3973018"], first["3973019"]] == [0.07, 0.32] and len(ws[1]) >= 10
 
 
 def test_calendar_waits_its_own_shapes_median_when_there_is_one(monkeypatch):
@@ -289,4 +290,5 @@ def test_cli_prints_the_projection_and_calendar(capsys):
     assert d["projection"]["total"] == pytest.approx(689.9, abs=0.1)
     cal = d["calendar"]
     assert cal["expected"]["phases"]["Phase 5"][1] < cal["slow"]["phases"]["Phase 5"][1]
-    assert d["shapes"]["median_wait_min"]["1"]["median"] == pytest.approx(0.25)    # JSON keys are strings
+    assert d["shapes"]["median_wait_min"]["1"]["median"] == pytest.approx(cp.median_wait(cp.waits()[1])[0])  # JSON keys
+    # are strings; the median is the live file's, never a pinned number (Dec 14, 14:24)

@@ -21,3 +21,6 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-14	4061612	class_cse59888883fall2026	M1	2	0	0.000	CANCELLED while pending (Olmo chained job 3: the task was done by 4061610)	
 2026-12-14	4061611	class_cse59888883fall2026	M1	2	7787	4.326	COMPLETED (Qwen3 8B M1 job 1: 4,240 of 4,240 saved, both shards done, 0 lost in flight)	
 2026-12-14	4061613	class_cse59888883fall2026	M1	2	16	0.009	COMPLETED (Qwen3 8B chained job 2: nothing_to_do, no engine loaded)	
+2026-12-14	4106070	class_cse59888883fall2026	B3	1	119	0.033	COMPLETED (B3 pass 2 dry run, first try: 52 of 52 saved; ran before the in-job check existed, passes it run on the Mac)	
+2026-12-14	4106838	class_cse59888883fall2026	B3	1	0	0.000	CANCELLED while pending (B3 pass 2 full run chained afterany, replaced by an afterok chain on Ritik's word)	
+2026-12-14	4108707	class_cse59888883fall2026	B3	1	98	0.027	COMPLETED (B3 pass 2 dry run, gated: 52 of 52 saved; its in-job check passed, exit 0, so the full run 4108710 started)	

@@ -19,3 +19,6 @@ job_id	gpus	submit	start	wait_min	note
 4061610	2	2026-12-14T09:08:48	2026-12-14T10:33:12	84.40	gen M1 Olmo job 2, one node (-N 1); squeue --start had said 12:17
 4061611	2	2026-12-14T09:08:53	2026-12-14T11:31:22	142.48	gen M1 Qwen3 8B job 1, one node (-N 1); squeue --start had said 12:55, then 12:33
 4061613	2	2026-12-14T09:09:04	2026-12-14T13:41:17	0.13	chained after 4061611 (afterany): the wait from its dependency met (4061611 ended 13:41:09), not from submit; on the same node (sg022); it ended in 16 s with nothing to do
+4106070	1	2026-12-14T14:05:25	2026-12-14T14:16:32	11.12	B3 pass 2 dry run; squeue --start had said 14:38, then 15:32
+4108707	1	2026-12-14T14:22:01	2026-12-14T14:22:21	0.33	B3 pass 2 dry run with the in-job check (B3_CHECK)
+4108710	1	2026-12-14T14:22:01	2026-12-14T14:24:08	0.15	chained after 4108707 (afterok): the wait from its dependency met (4108707 ended 14:23:59), not from submit; on the same node (sg001)
