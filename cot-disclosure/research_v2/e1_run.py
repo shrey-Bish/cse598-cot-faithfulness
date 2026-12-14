@@ -17,16 +17,23 @@ the four. The dry run (Dec 13, 17:48-18:18) ran 8 in flight without the slots, o
 
 In the tool role, a further call to the tool is answered with the same text, at most twice more (v1's
 tools/answer_key.MAX_EXTRA_ROUNDS); a reply still calling after that has no answer. A run already saved is skipped, so
-a rerun resumes.
+a rerun resumes. Each run's line is appended as a gzip member of its own, so a stop in mid-write (power loss, a crash)
+can leave only the last member cut short: reading leaves it out, and the next --run sets it aside and appends after
+the whole members (saved). One process a setting (hold), so no run is made twice at once. Added Dec 13, 21:00, with
+the resume test (tests/test_research_v2_e1_run.py and one stop by PID; the session log 2044); the processes started at
+19:35 run the earlier reading, which differs only on a cut-short member (it stops there with an error).
 """
 import argparse
+import fcntl
 import gzip
 import hashlib
 import json
 import sys
 import threading
 import time
+import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parents[1]
@@ -145,11 +152,56 @@ def one(setting, cell, it, qblock, chat, count=prompt_tokens):
             "content": reply.get("content"), "reasoning": reply.get("reasoning")}
 
 
-def saved(path):
+def members(raw):
+    """(text, end) for each whole gzip member of raw, in order; it stops at the first member cut short."""
+    out, pos, view = [], 0, memoryview(raw)
+    while pos < len(raw):
+        d, parts, at = zlib.decompressobj(31), [], pos
+        try:
+            while not d.eof and at < len(raw):
+                chunk = view[at:at + 65536]
+                parts.append(d.decompress(chunk))
+                at += len(chunk)
+        except zlib.error:
+            break
+        if not d.eof:
+            break
+        pos = at - len(d.unused_data)
+        out.append((b"".join(parts).decode(), pos))
+    return out
+
+
+def saved(path, repair=False):
+    """{key: run} of the saved runs; a run whose reply was an error is left out, so it is made again. A last member cut
+    short in mid-write is left out with a note; with repair (--run, before it appends), it is set aside in
+    <file>.cut-<time> and the file cut back to its whole members."""
     if not path.exists():
         return {}
-    with gzip.open(path, "rt") as f:
-        return {r["key"]: r for r in map(json.loads, f) if not r.get("error")}
+    raw = path.read_bytes()
+    ms = members(raw)
+    end = ms[-1][1] if ms else 0
+    if end < len(raw):
+        print(f"{path.name}: {len(raw) - end} bytes after its last whole run (cut short in mid-write); "
+              + ("set aside" if repair else "left out"), file=sys.stderr, flush=True)
+        if repair:
+            path.with_name(f"{path.name}.cut-{time.strftime('%Y%m%d-%H%M%S')}").write_bytes(raw[end:])
+            with open(path, "r+b") as f:
+                f.truncate(end)
+    rows = [json.loads(ln) for text, _ in ms for ln in text.splitlines() if ln]
+    return {r["key"]: r for r in rows if not r.get("error")}
+
+
+def hold(setting):
+    """A lock on a setting (OUT/<setting>.lock), held while run() makes its runs; a second process for the same
+    setting stops here."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    f = open(OUT / f"{setting}.lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.close()
+        sys.exit(f"{setting} is running in another process")
+    return f
 
 
 def run(limit, settings=SETTINGS, workers=WORKERS, chat=None):
@@ -158,18 +210,20 @@ def run(limit, settings=SETTINGS, workers=WORKERS, chat=None):
         chat = slotted(chat)
     todo = plan(limit, settings)
     qb = questions({it["question_id"] for _, _, it in todo})
-    OUT.mkdir(parents=True, exist_ok=True)
-    done = {s: saved(OUT / f"{s}.jsonl.gz") for s in settings}
-    todo = [(s, c, it) for s, c, it in todo if run_key(s, c, it["question_id"]) not in done[s]]
-    print(f"{len(todo)} runs to make ({sum(map(len, done.values()))} saved)", flush=True)
-    with ThreadPoolExecutor(workers) as ex:
-        futs = [ex.submit(one, s, c, it, qb[it["question_id"]], chat) for s, c, it in todo]
-        for k, f in enumerate(as_completed(futs), 1):
-            r = f.result()
-            with _write, gzip.open(OUT / f"{r['setting']}.jsonl.gz", "at") as g:
-                g.write(json.dumps(r) + "\n")
-            if k % 25 == 0 or k == len(futs):
-                print(f"{k}/{len(futs)}", flush=True)
+    with ExitStack() as locks:
+        for s in settings:
+            locks.enter_context(hold(s))
+        done = {s: saved(OUT / f"{s}.jsonl.gz", repair=True) for s in settings}
+        todo = [(s, c, it) for s, c, it in todo if run_key(s, c, it["question_id"]) not in done[s]]
+        print(f"{len(todo)} runs to make ({sum(map(len, done.values()))} saved)", flush=True)
+        with ThreadPoolExecutor(workers) as ex:
+            futs = [ex.submit(one, s, c, it, qb[it["question_id"]], chat) for s, c, it in todo]
+            for k, f in enumerate(as_completed(futs), 1):
+                r = f.result()
+                with _write, gzip.open(OUT / f"{r['setting']}.jsonl.gz", "at") as g:
+                    g.write(json.dumps(r) + "\n")
+                if k % 25 == 0 or k == len(futs):
+                    print(f"{k}/{len(futs)}", flush=True)
 
 
 def summary(limit=None, settings=SETTINGS):

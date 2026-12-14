@@ -80,20 +80,54 @@ record says only what is true.
 - research v2 submits and cancels only its own jobs, and writes only in `/scratch/ragarw68/cse598-v2`;
 - processes are killed by PID, never by pattern.
 
-**Writes outside `cse598-v2`, found Dec 13, 19:10.** vLLM keeps its compile cache in `~/.cache/vllm` by default. So
-the six v2 jobs so far (the four smoke jobs and the two benches) wrote compile-cache entries there, beside v1's (the
-folder is v1's too, 3.6 GB): 12 new folders, all created Dec 13 (6 in `torch_compile_cache/`, 6 in its
-`torch_aot_compile/`). No earlier file there was changed (checked by modification time, 19:14). From the startup jobs on, every job sets `VLLM_CACHE_ROOT`,
-`TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` inside `cse598-v2/cache` (`sol/startup.sbatch`), and Phase 2's jobs
-will too.
+**Writes outside `cse598-v2`.** First found Dec 13 at 19:10; counted in full at 20:57 by modification time (reads
+only). They are left as they are (Ritik, 20:44).
 
-**Login-node work (file copying and installing, not jobs):**
-- **The pack:** `sol/pack_env.sh` packs v1's vLLM environment once (8.4 GB, 87,333 files, read-only) into
-  `cse598-v2/envpack/` for startup change (a).
+| Where | What | Written by |
+|---|---|---|
+| `~/.cache/vllm/torch_compile_cache/` | 8 new folders | vLLM's compile cache, there by default, in the 4 smoke jobs and the 2 benches (still running at 20:57; recounted when they end) |
+| `~/.cache/vllm/torch_compile_cache/torch_aot_compile/` | 8 new folders | the same |
+| `~/.config/vllm/usage_stats.json` | 26 lines added (1,004 in all) | vLLM's usage report, on by default in the same jobs: the hardware, vLLM's settings and the model's architecture, no prompt or reply. vLLM also sends it to its usage server when the node can reach it; that is not checked. |
+| `~/.cache/pip/` | 5 small files: 1 in `selfcheck/`, 4 index entries in `http-v2/` (at most 39 kB) | pip, in the trl install on the login node at 19:22. This record said at 19:40 that the install wrote nothing outside `cse598-v2`; that was wrong. |
+| `~/.cache/lmod/` | 2 files of Lmod's spider cache, written at 19:07 | Lmod, Sol's module system, during the login-node work; v2's scripts run no `module` command |
+| `~/.local/var/log/slurm/` | 5 `slurm_record_<job>` files | Sol itself, one per ended job: 3973018-19, 3974369-70, and 460080 (v1's feeder job, cancelled at 17:43) |
+
+- **Nothing older was changed in `~/.cache/vllm`:** every Dec 13 file there is in a folder made that day, and no folder
+  mixes older and Dec 13 files. (At 19:14 the count was 12 folders, 6 and 6; the benches' later settings added 4.)
+- **v1's environment** (`/scratch/ragarw68/envs/olmo-vllm`): the first startup job counts its files changed since
+  Dec 13, which would be Python bytecode written by v2's jobs.
+- **From 21:00, every job script sources `sol/jobenv.sh`, and its `v2_caches` puts every cache in `cse598-v2/cache`:**
+  - the variables: `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `VLLM_CACHE_ROOT`, `VLLM_CONFIG_ROOT`,
+    `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR`, `TRITON_HOME`, `TORCH_HOME`, `TORCH_EXTENSIONS_DIR`,
+    `FLASHINFER_WORKSPACE_BASE`, `CUDA_CACHE_PATH`, `HF_DATASETS_CACHE` and `PIP_CACHE_DIR`;
+  - the names are the ones Sol's installed vLLM, Triton and FlashInfer read;
+  - vLLM's usage reports are off (`VLLM_NO_USAGE_STATS=1`, `DO_NOT_TRACK=1`), and no new bytecode is written
+    (`PYTHONDONTWRITEBYTECODE=1`);
+  - `tests/test_research_v2_startup.py` checks that every `sol/*.sbatch` does this before any Python runs, and that
+    none sets one of these variables itself.
+- **The packed environment in `/dev/shm`:** `/dev/shm` is memory, so its files count against the job's `--mem`
+  (Sol's nodes list 4 GB of local disk, too little for the pack's 8.8 GB of files).
+  - `v2_unpack_base` refuses to unpack unless `/dev/shm` has the pack plus 2 GB free, and `--mem` covers serving
+    (64 GB, the benches') plus the pack plus 1 GB.
+  - So `sol/startup.sbatch` asks for 74 GB (it asked for 96 GB before).
+
+**Login-node work (file copying and installing, not jobs), before the rule below:**
+- **The pack:** `sol/pack_env.sh` packs v1's vLLM environment once (87,333 files, 8.8 GB by the manifest's byte
+  count; the environment only read) into `cse598-v2/envpack/` for startup change (a).
   - A single tar from 19:11 (`nice -n 19 ionice -c3`) read 0.4 MB/s, so it was stopped by PID at 19:17.
-  - The parallel version (27 disjoint parts, up to 16 at once, `nice -n 19`) ran from 19:18.
+  - The parallel version (27 disjoint parts, up to 16 at once, `nice -n 19`) ran from 19:18 to 19:36.
 - **The trl environment (19:22):** `cse598-v2/envs/train`, a venv over v1's `olmo` with trl 1.20.0 alone
-  (`--no-deps --no-cache-dir`, so nothing was written outside `cse598-v2`).
+  (`--no-deps`). pip wrote 5 small files to `~/.cache/pip` (the table above).
+- **The home-folder counts (20:50-20:57):** finds over `~/.cache`, `~/.config` and `~/.local`, the last taking about
+  two minutes. Under the rule below, a scan that size goes in a job.
+
+**The login node (Ritik, Dec 13, 20:44):** only quick reads and small file operations there:
+- `ls`, `cat`, `df`, `squeue`, `sacct`;
+- a short stdlib read piped to `python3` by stdin;
+- syncing v2's code.
+
+Anything heavier (packing, installs, long imports, parallel copies, scans of large trees) goes in a job, even if it
+waits for a slot.
 
 **The job shape:** if the bench confirms it, prefer short (about 2 h), checkpointed 4-GPU jobs. Under the
 960-minute cap, two of them hold 8 GPUs at once, where two 1-GPU jobs hold 2.

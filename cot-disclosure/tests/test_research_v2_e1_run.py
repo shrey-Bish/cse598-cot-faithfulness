@@ -122,3 +122,77 @@ def test_prompt_count_is_track_bs_own():
     msgs, tools = e1.messages(Q, TOOL_CELL, "E", 7)
     n = e1_run.prompt_tokens("qwen3-30b-a3b-thinking-2507", e1_run.api_messages(msgs), tools)
     assert n == run_trackB.prompt_tokens("qwen3-30b-a3b-thinking-2507", e1_run.api_messages(msgs), tools) and n > 100
+
+
+def gz_append(path, row):
+    import gzip
+    with gzip.open(path, "at") as g:            # as run() saves: one gzip member a run
+        g.write(json.dumps(row) + "\n")
+
+
+def test_a_run_cut_short_in_mid_write_is_set_aside(tmp_path):
+    import gzip
+    p = tmp_path / "s.jsonl.gz"
+    for k in range(3):
+        gz_append(p, {"key": f"k{k}"})
+    whole = p.stat().st_size
+    gz_append(p, {"key": "k3", "content": "x" * 5000})
+    raw = p.read_bytes()
+    for cut in (whole + 5, whole + (len(raw) - whole) // 2, len(raw) - 3):     # header only, half, all but the trailer
+        p.write_bytes(raw[:cut])
+        assert set(e1_run.saved(p)) == {"k0", "k1", "k2"}
+        assert p.stat().st_size == cut                                          # reading alone changes nothing
+    assert set(e1_run.saved(p, repair=True)) == {"k0", "k1", "k2"}
+    assert p.stat().st_size == whole
+    aside = list(tmp_path.glob("s.jsonl.gz.cut-*"))
+    assert len(aside) == 1 and aside[0].read_bytes() == raw[whole:len(raw) - 3]
+    gz_append(p, {"key": "k3"})
+    assert [json.loads(ln)["key"] for ln in gzip.open(p, "rt")] == ["k0", "k1", "k2", "k3"]
+
+
+def test_one_process_per_setting(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setattr(e1_run, "OUT", tmp_path)
+    first = e1_run.hold("qwen3-30b-instruct")
+    with pytest.raises(SystemExit):
+        e1_run.hold("qwen3-30b-instruct")
+    e1_run.hold("qwen3-30b-thinking").close()
+    first.close()
+    e1_run.hold("qwen3-30b-instruct").close()
+
+
+class Stop(BaseException):
+    """A stop in mid-run, as a kill by PID: runs in flight are lost, saved ones stay."""
+
+
+def test_a_stopped_setting_resumes_without_redoing_or_double_counting(tmp_path, monkeypatch):
+    import gzip
+    import threading
+    monkeypatch.setattr(e1_run, "OUT", tmp_path)
+    monkeypatch.setattr(e1_run, "questions", lambda qids: {q: Q for q in qids})
+    real_one = e1_run.one
+    monkeypatch.setattr(e1_run, "one", lambda s, c, it, qb, chat: real_one(s, c, it, qb, chat, count=lambda *a: 100))
+    s = "qwen3-30b-instruct"
+    want = {e1_run.run_key(s, c, it["question_id"]) for _, c, it in e1_run.plan(2, [s])}
+    asked, lock = [], threading.Lock()
+
+    def chat(stop_after=None):
+        def call(model, msgs, **kw):
+            with lock:
+                asked.append(kw["seed"])
+                n = len(asked)
+            if stop_after and n > stop_after:
+                raise Stop
+            return {"content": "Answer: (A)", "finish": "stop", "usage": {"completion_tokens": 5}}
+        return call
+
+    import pytest
+    with pytest.raises(Stop):
+        e1_run.run(2, [s], chat=chat(stop_after=20))
+    first = e1_run.saved(tmp_path / f"{s}.jsonl.gz")
+    assert 0 < len(first) < len(want)
+    asked.clear()
+    e1_run.run(2, [s], chat=chat())
+    keys = [json.loads(ln)["key"] for ln in gzip.open(tmp_path / f"{s}.jsonl.gz", "rt")]
+    assert len(keys) == len(set(keys)) == len(want) and set(keys) == want       # each run saved once
+    assert len(asked) == len(want) - len(first)                                 # no saved run asked again

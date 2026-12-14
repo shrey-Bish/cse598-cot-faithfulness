@@ -22,6 +22,10 @@ export HF_HOME=/scratch/$USER/hf HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZ
 # vLLM's own sampler: FlashInfer's top-k/top-p sampler is built with nvcc in the engine's warm-up, and Sol's vLLM
 # environment has none (v1, Oct 29; the Dec 13 smoke jobs 3973018-19 failed on it).
 export VLLM_USE_FLASHINFER_SAMPLER=0
+# Every cache in $V2/cache (jobenv.sh; from Dec 13, 21:00: the benches 3975561-62, submitted before it, wrote
+# vLLM's compile cache to ~/.cache/vllm and its usage reports to ~/.config/vllm).
+. cot-disclosure/research_v2/sol/jobenv.sh
+v2_caches "$V2/cache"
 PY=/scratch/$USER/envs/olmo-vllm/bin/python          # v1's vLLM environment (vllm 0.31.0), used as it is
 [ -x "$PY" ] || { echo "no vLLM Python at $PY" >&2; exit 1; }
 exec "$PY" cot-disclosure/research_v2/bench.py --model "$1" "${@:2}" --out "$V2/out/phase0"
