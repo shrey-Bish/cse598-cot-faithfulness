@@ -7,7 +7,7 @@
 # Research v2: LoRA fine-tuning of Qwen3 8B on one A100 (research_v2/train_lora.py; v1's finetune/train.py loop at its
 # "a40" settings). Submitted only after research_v2/sol/gate.py passes, named v2-train-<what>, with its budget line:
 #   sbatch -A <account> -p public -q class -t 4:00:00 -G a100:1 -J v2-train-b3-qwen3-8b --comment=line=B3 \
-#       --dependency=singleton cot-disclosure/research_v2/sol/train.sbatch <data> <inputs> <out> [--max-steps N]
+#       --dependency=singleton cot-disclosure/research_v2/sol/train.sbatch <data> <inputs> <out> [--max-steps N | --timing N]
 # A next job chained after it (--dependency=afterany:<last>,singleton) resumes from <out>/latest: Slurm's USR1, five
 # minutes before the limit, makes the loop save and stop (finetune/train.py), and a finished run exports out/final/.
 # <data>, <inputs> are relative to cot-disclosure/ (the tracked inputs file holds the data's sizes and sha256; the

@@ -77,6 +77,8 @@ def main(argv=None):
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--max-steps", type=int)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--timing", type=int, metavar="N", help="v1's S1 (finetune/train.timing): a step on N examples "
+                    "over the lengths, the longest included; the peak memory and the predicted hours; no training")
     a = ap.parse_args(argv)
     inputs = Path(a.inputs) if Path(a.inputs).is_absolute() else CODE / a.inputs
     bad = check_inputs(inputs)
@@ -98,6 +100,9 @@ def main(argv=None):
     render = renderer(tok)
     train_set = tr.usable(encode(tok, x, render) for x in raw_train)
     val_set = tr.usable(encode(tok, x, render) for x in raw_val)
+    if a.timing:
+        print(json.dumps(tr.timing(VERSION, model_path, train_set, a.timing, a.device, a.out)), flush=True)
+        return 0
     lm = tr.build(VERSION, model_path, device=a.device)
     meta = {"version": f"research_v2 {VERSION} on Qwen3 8B", "model": str(model_path), "data": str(data),
             "inputs": str(inputs), "train_examples": len(train_set), "validation_examples": len(val_set)}

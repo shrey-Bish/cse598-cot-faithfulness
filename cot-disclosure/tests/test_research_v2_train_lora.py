@@ -87,3 +87,32 @@ def test_v1s_loop_trains_two_epochs_chooses_one_and_exports_an_adapter(tmp_path)
         "q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"}
     rows = [json.loads(x) for x in (out / "train_log.jsonl").open()]
     assert [r["step"] for r in rows if "loss" in r] == [1, 2]                  # 4 examples, 8 a step: 1 step an epoch
+
+
+def test_timing_measures_the_longest_example_and_trains_nothing(tmp_path):
+    # the short job before B3's training (Dec 14, 15:20): v1's S1 timing (finetune/train.timing), the longest example
+    # included for the peak memory, and the hours it predicts for 2 epochs; no checkpoint, no export
+    pytest.importorskip("peft")
+    from _tiny_qwen3 import tiny_model_dir
+    d = tiny_model_dir(tmp_path)
+    data = tmp_path / "data"
+    data.mkdir()
+    rows = [ex(i, TOOLS if i % 2 else None) for i in range(4)]
+    rows[2] = {**rows[2], "target_raw": rows[2]["target_raw"] * 6}                   # the longest
+    for name, rs in (("train", rows), ("validation", [ex(9)])):
+        with gzip.open(data / f"{name}_examples.jsonl.gz", "wt") as f:
+            for r in rs:
+                f.write(json.dumps(r) + "\n")
+    spec = {"files": [{"path": str(p), "bytes": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                      for p in sorted(data.glob("*.gz"))]}
+    (tmp_path / "inputs.json").write_text(json.dumps(spec))
+    out = tmp_path / "out"
+    assert tl.main(["--data", str(data), "--inputs", str(tmp_path / "inputs.json"), "--out", str(out), "--model",
+                    str(d), "--device", "cpu", "--timing", "3"]) == 0
+    res = [json.loads(x) for x in (out / "timing.jsonl").open()]
+    assert len(res) == 1 and res[0]["version"] == "a40" and res[0]["predicted_hours_2_epochs"] >= 0
+    from transformers import AutoTokenizer
+    tok = AutoTokenizer.from_pretrained(d)
+    longest = max(len(tl.encode(tok, r, tl.renderer(tok))["ids"]) for r in rows)
+    assert max(r["tokens"] for r in res[0]["examples"]) == longest and len(res[0]["examples"]) == 4  # warm-up + 3
+    assert not (out / "latest").exists() and not (out / "final").exists()
