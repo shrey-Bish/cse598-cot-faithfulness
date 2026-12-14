@@ -82,28 +82,49 @@
 - **The blind runs are one pool** shared by B5, M3a, M3b and M4 (F's amendment 1). Each is paid for once, so a line below that
   counted its own blind runs is an over-count until its dry run replaces it.
 
-| Line | Planned GPU-hours |
-|---|---|
-| Phase 0: smoke jobs and the throughput bench | 4 |
-| Phase 2: M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions, which already have 3; Qwen3 8B: 8) | 41 |
-| Phase 2: B3 for Qwen3 8B (training) | 5 |
-| Phase 3: B0, B1, B3 on validation | 31 |
-| Phase 3: B4's direction and strength grid | 27 |
-| Phase 3: M3a and M4 on validation | 24 |
-| E1 (Sol's four settings and patching) | 60 |
-| Phase 4: M1 (DPO pairs, SFT and DPO, one seed a model, validation) | 37 |
-| Phase 4: M3b (training, validation) | 29 |
-| Phase 4: M3c (the K grid, validation) | 45 |
-| Phase 4: M2 (GRPO; capped at 150 before its verdict) | 120 |
-| Phase 5: the baselines on test (B0, B1, B3, B5 both models; B2 Olmo; B4; B6) | 158 |
-| Phase 5: the methods that pass (all six, at 3 seeds where trained; M2's seeds 2 and 3 excluded, see below): M1 86, M2 21, M3a 25, M3b 78, M3c 41, M4 5 | about 255 |
-| v2's E2 (B0 as solver; B1, B3 and the best method) | about 115 |
-| **Total if every method passes** | **about 951** |
+| Line | Planned GPU-hours | From the bench (Dec 13) |
+|---|---|---|
+| Phase 0: smoke jobs and the throughput bench | 4 | about 10 (6.4 used by 21:12; the startup rounds about 3) |
+| Phase 2: M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions, which already have 3; Qwen3 8B: 8) | 41 | 29 |
+| Phase 2: B3 for Qwen3 8B (training) | 5 | 5 |
+| Phase 3: B0, B1, B3 on validation | 31 | 24 |
+| Phase 3: B4's direction and strength grid | 27 | 36 |
+| Phase 3: M3a and M4 on validation | 24 | 19 |
+| E1 (Sol's four settings and patching) | 60 | 50 |
+| Phase 4: M1 (DPO pairs, SFT and DPO, one seed a model, validation) | 37 | 35 |
+| Phase 4: M3b (training, validation) | 29 | 27 |
+| Phase 4: M3c (the K grid, validation) | 45 | 67 |
+| Phase 4: M2 (GRPO; capped at 150 before its verdict) | 120 | 120 |
+| Phase 5: the baselines on test (B0, B1, B3, B5 both models; B2 Olmo; B4; B6) | 158 | 136 |
+| Phase 5: the methods that pass (all six, at 3 seeds where trained; M2's seeds 2 and 3 excluded, see below): M1 86, M2 21, M3a 25, M3b 78, M3c 41, M4 5 | about 255 | 216 |
+| v2's E2 (B0 as solver; B1, B3 and the best method) | about 115 | 104 |
+| **Total if every method passes** | **about 951** | **about 877** |
 
-**This is over the 800-hour budget if every method passes and the planning rate holds.** Two things bring it under:
-- **The bench (Phase 0):** v1 ran about 20 requests at a time. A 7–8B model on an A100 serves more at higher
-  concurrency. A bench at 64, 128 and 256 requests in flight is the first Sol job. At 600 tokens/s or more, the total
-  drops below 800 with no cut.
+**The bench (Dec 13; [`results/bench_olmo.json`](results/bench_olmo.json),
+[`results/bench_qwen3-8b.json`](results/bench_qwen3-8b.json)), at F's full 32,768-token budget, bf16 KV cache:**
+- **Olmo:** 405 tokens/s at 32 in flight, **461 at 64**. Its runs average 12,675 tokens over the bench's 192 (14,850
+  and 11,587 in the two settings), so **0.0076 GPU-hours a run**, against the plan's 0.0085.
+- **Qwen3 8B:** **965 tokens/s at 64**, 925 at 128; 256 reached about 906 before the job's limit, not saved. Its runs
+  average 7,541 tokens over 384, so **0.0022 a run**, half the plan's 0.0044.
+- **The fp8 KV cache wasn't measured.** Its first setting failed at start: with fp8, vLLM picks FlashInfer's attention
+  kernels, which compile with `nvcc`, and Sol's vLLM environment has none (the failure the smoke jobs had with
+  FlashInfer's sampler). Using it would need a CUDA toolkit in the job and an amendment.
+- **The right-hand column** is `research_v2/compute_plan.py` with those rates and tokens (871), with Phase 0 at what
+  it used (+6).
+  - HF-engine lines stay at the planning cost (twice a vLLM run at 400 tokens/s) until their dry runs.
+  - Three lines don't reproduce from the docs even at the planning defaults (B4's grid +6.0, M3c's grid +16.8, Phase
+    5's M3a −8.5), so their derived numbers are shown.
+- **Of the script's 871:** vLLM generation 365 (Olmo 276, Qwen3 8B 78), HF-engine generation 193 (a planning
+  figure), training and other fixed costs 313 (M2's 120 among them).
+- **The range** over the tokens-a-run estimates: 840 (each setting's own mean) to 947 (the longest means seen),
+  Phase 0's +6 included.
+
+**This is over the 800-hour budget if every method passes, at the planning rate (951) and at the bench's (about
+877).** What can bring it under:
+- **The bench (Phase 0, done Dec 13):** v1 ran about 20 requests at a time, and a 7–8B model on an A100 serves more
+  at higher concurrency. Planned before it: at 600 tokens/s or more, the total drops below 800 with no cut. Measured:
+  Qwen3 8B 965, Olmo 461, so about 74 hours saved, not enough alone.
+- **The HF-engine lines' dry runs** replace a planning figure (193 hours).
 - **Not every method will pass validation.** Each one that fails saves its test line.
 
 **Why v1 ran only about 20 at a time, and what the bench therefore tests** (Dec 13, from the models' configs in the

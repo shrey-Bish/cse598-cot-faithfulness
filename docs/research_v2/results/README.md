@@ -6,3 +6,9 @@ After each phase, this folder gets:
 - a short results note.
 
 **No model text:** raw outputs stay in `cot-disclosure/results/research_v2/` (gitignored) and on Sol's scratch.
+
+**So far:**
+- [`power_f.json`](power_f.json): F's sample size from v1's E2 runs.
+- [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
+- [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
+  one A100 (tokens/s, tokens a run, per setting; Dec 13). PLAN §4 uses them.

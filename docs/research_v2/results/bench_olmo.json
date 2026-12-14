@@ -1,0 +1,35 @@
+{
+ "model": "olmo",
+ "env": {
+  "vllm": "0.31.0",
+  "torch": "2.13.0+cu130",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "python": "3.11.18"
+ },
+ "settings": {
+  "auto_32": {
+   "kv_cache_dtype": "auto",
+   "max_num_seqs": 32,
+   "requests": 64,
+   "generated_tokens": 950414,
+   "top_p": 0.95,
+   "top_k": 0,
+   "wall_seconds": 2346.8,
+   "tokens_per_second": 405.0,
+   "mean_tokens_per_run": 14850.2,
+   "cut_at_cap": 2
+  },
+  "auto_64": {
+   "kv_cache_dtype": "auto",
+   "max_num_seqs": 64,
+   "requests": 128,
+   "generated_tokens": 1483120,
+   "top_p": 0.95,
+   "top_k": 0,
+   "wall_seconds": 3215.9,
+   "tokens_per_second": 461.2,
+   "mean_tokens_per_run": 11586.9,
+   "cut_at_cap": 3
+  }
+ }
+}

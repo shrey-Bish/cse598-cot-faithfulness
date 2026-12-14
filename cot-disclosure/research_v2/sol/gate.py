@@ -11,8 +11,10 @@ on Sol. It refuses, naming every reason:
 
   python research_v2/sol/gate.py --account A --name v2-m1-sft --line M1 --gpus 1 --hours 6 --live-jobs 1 \
       --live-gpu-hours 3.5 --live-gpu-run-min 180
-  (the live numbers come from `squeue -u $USER -h -t R,PD -o "%b %l %L"` over the shared connection; every job of the
-  user's in the QoS counts, on any account)
+  (the live numbers come from `squeue -u $USER -h -t R,PD -O "tres-per-job:60 ,timelimit:20 ,timeleft:20"` over the
+  shared connection; every job of the user's in the QoS counts, on any account. Not `-o "%b"`: for a job submitted
+  with -G it prints N/A, so the 21:11 check on Dec 13 counted Olmo's live bench as 0 GPUs; rerun with the true
+  numbers, it passed)
 """
 import argparse
 import csv

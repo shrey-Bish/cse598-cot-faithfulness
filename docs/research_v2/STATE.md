@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-13 19:40 MST, by Ritik.
+**Last updated:** 2026-12-13 21:05 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -84,6 +84,12 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
     every reply.
   - The runs at 16,000 are kept apart, unread.
   - Its reading is fixed by E1's amendments 3 and 4 (`research_v2/e1_report.py`), before any rate is read.
+  - **Resume tested, Dec 13, 20:48-21:02 (Ritik's order):** the Instruct setting, stopped by PID, restarted and
+    skipped exactly its saved runs, with each run saved once (the session log 2044, §4). From 21:00 a run cut short in
+    mid-write is set aside rather than stopping the restart, and one process runs a setting at a time.
+- **Every cache in `cse598-v2/cache` (Ritik, Dec 13, 20:44):** every job script sources `sol/jobenv.sh`. Earlier
+  home-folder writes are in COMPUTE.md, left as they are. A pack in `/dev/shm` needs `--mem` 10 GB above serving's
+  64 GB. The login node: quick reads and small file operations only.
 - **Startup, before Phase 2 (Ritik, Dec 13, 18:58):** what a job's start is made of, from the logs. In the bench jobs,
   the main process's imports took 15 minutes; the engine's own process, loading and compiling took 13 more (compile
   51–104 s of it). Changes (a) a packed environment on node-local disk, (b) persistent caches in `cse598-v2/cache` and
@@ -94,17 +100,17 @@ text or trl. E2's items are drawn (Phase 2's first step). Phase 0's Sol part is 
 - **3975561** `v2-bench-olmo` (4:00) and **3975562** `v2-bench-qwen3-8b` (2:30), on `class_cse59888883fall2026`,
   submitted 18:39, running from 18:39. Results go to `/scratch/ragarw68/cse598-v2/out/phase0/bench_<model>.json`,
   saved setting by setting.
-- **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, from 19:35, 3,000 runs each.
-  - Thinking: PID 58866 (its caffeinate 58870). Instruct: PID 58867 (its caffeinate 58869).
+- **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
+  (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
+  - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 108 saved at 21:02.
+  - Instruct: PID 20402 (its caffeinate 20404), from 20:52 after the resume test; 141 saved at 21:02.
   - Logs: `cot-disclosure/logs/e1_full_<setting>.log`.
-  - Resumable: a rerun skips saved runs.
-  - To stop: kill those four PIDs, never a pattern.
-  - The time isn't known yet. Runs past the dry run's chemistry items are longer (Thinking about 11,000 tokens, Instruct
-    about 6,300), so at 4 in flight it may take two days or more.
-- **The pack (a):** `pack_env.sh` on Sol's login node, in parallel parts from 19:18 (PID 664548 on sol-login04,
-  nice 19), writing only `cse598-v2/envpack/`.
-  - A first, single-tar pack from 19:11 read 0.4 MB/s. It was stopped by PID at 19:17 and its partial file removed.
-  - **Done:** 1,102 s, 27 parts, 4.7 GB; 87,333 files (the environment's count), 1,154 links, 8.81 GB.
+  - Resumable: a rerun skips saved runs (tested).
+  - To stop: kill those PIDs, never a pattern. To restart a setting: the same command, offline as above.
+  - About 1.2 Thinking runs a minute while both run, so about two days in all; Instruct ends first and Thinking then
+    has the four slots. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
+    and waits for Ritik's go.
+- **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
 - **GPU-hours used:** 1.40 of 800, all Phase 0 (`research_v2/sol/ledger.tsv`).
 
 ## Next

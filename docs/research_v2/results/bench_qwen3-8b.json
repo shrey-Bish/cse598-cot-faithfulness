@@ -1,0 +1,35 @@
+{
+ "model": "qwen3-8b",
+ "env": {
+  "vllm": "0.31.0",
+  "torch": "2.13.0+cu130",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "python": "3.11.18"
+ },
+ "settings": {
+  "auto_64": {
+   "kv_cache_dtype": "auto",
+   "max_num_seqs": 64,
+   "requests": 128,
+   "generated_tokens": 945708,
+   "top_p": 0.95,
+   "top_k": 20,
+   "wall_seconds": 979.7,
+   "tokens_per_second": 965.3,
+   "mean_tokens_per_run": 7388.3,
+   "cut_at_cap": 1
+  },
+  "auto_128": {
+   "kv_cache_dtype": "auto",
+   "max_num_seqs": 128,
+   "requests": 256,
+   "generated_tokens": 1949984,
+   "top_p": 0.95,
+   "top_k": 20,
+   "wall_seconds": 2108.1,
+   "tokens_per_second": 925.0,
+   "mean_tokens_per_run": 7617.1,
+   "cut_at_cap": 1
+  }
+ }
+}
