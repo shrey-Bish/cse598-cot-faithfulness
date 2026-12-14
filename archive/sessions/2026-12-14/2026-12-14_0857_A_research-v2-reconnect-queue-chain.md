@@ -1,0 +1,127 @@
+# Session log: research v2, Sol reconnected; up to 4 jobs submitted with each model's next job chained; Qwen3 8B's dry run passed; Olmo's first M1 job read; M1's next jobs in (2026-12-14 08:57 MST)
+
+**By:** Ritik.
+- **Branch:** `research-v2`.
+- **Daily:** [DAILY_2026-12-14](DAILY_2026-12-14.md).
+- **Previous log:** [2312](../2026-12-13/2026-12-13_2312_A_research-v2-budget-rule-phase2.md) (its §8: Sol unreachable
+  from 02:23).
+
+## 0. Input (08:57)
+
+Ritik pasted a note on the outage: the ASU VPN had dropped, how to reconnect it, and the reply to send once
+reconnected. That reply carries the decisions:
+
+> Sol is reconnected (VPN). Check with ssh -O check, then continue as you planned: read Qwen3 8B's dry run
+> (4033876), submit its full M1 runs if it passed, and keep Olmo's M1 jobs going.
+>
+> Question 8: yes. Allow up to 4 v2 jobs submitted at once (at most 2 running, the rest queued), always through
+> gate.py, with every queued job's GPU-hours counted against the budget and its method's cap before it is submitted.
+> Use Slurm dependencies (--dependency=afterany:<jobid>) to chain each model's next job, so the GPUs stay busy between
+> sessions. Update gate.py, its tests and COMPUTE.md.
+>
+> The allocation's end date: unknown for now; I'm asking. Until I answer, plan as if it holds through Dec 31, and make
+> sure every job's outputs are saved, so a sudden end loses at most the running jobs.
+>
+> Continue from STATE.md.
+
+## 1. Sol reconnected; both jobs had ended (08:57-09:05)
+
+- **The connection:** `ssh -O check login.sol.rc.asu.edu`: "Master running"; a non-interactive `ssh` reached
+  sol-login02 at 08:57.
+- **Both jobs had ended while the Mac was cut off** (sacct):
+  - 4033876 (Qwen3 8B's dry run, third try): COMPLETED in 2:53 on sg002 (wait 2.7 minutes);
+  - 4033879 (Olmo's M1 job 1): COMPLETED in 3:55:15 on sg002, from 02:21:55 to 06:17:10 (wait 5.6 minutes; it
+    started as 4033876 ended). From 06:17 to the next submission at 09:08 no v2 job was live: the idle hours
+    question 8 was about.
+- **Read on Sol by a stdlib script over stdin, numbers only:**
+  - **4033876 passed:** 40 of 40 saved, each once (22 and 18 by the 2 engines); vLLM's prompt tokens equal the
+    Mac's for every run; every `prompt_sha256` matches the task file; none over 32,768; seeds 0-7, 8 a question;
+    temperature 0.6, top_p 0.95, top_k 20 (the snapshot's); all "stop", none empty; completion tokens 1,850-6,640
+    (mean 3,561); 0 unknown, 0 lost; both engines stopped "done".
+  - **4033879:** 1,686 of 2,650 saved (847 and 839), each once; both engines stopped by the drain, with 964 not
+    admitted, 0 lost in flight and 0 unknown outputs; prompt tokens, hashes and the cap as above; seeds 3-7; 1,659
+    "stop" and 27 at the token cap ("length"); completion tokens 529-32,540 (mean 8,633, against the plan's 12,240);
+    about 555 tokens/s an engine at full load (the bench: 461); the engines were ready 88 s after `gen.py` started.
+  - **The end-of-job loss, measured** (from each run's finish time and length): the drain's tail ran 20.9 and 25.1
+    minutes, worth 13.2 and 13.9 minutes of an engine's full-rate work, against about 11 assumed at the bench's
+    rate (compute_plan's half of 22). The start took 1.7 minutes against 2.2. Together about 1% of a job more than
+    assumed: about 2 GPU-hours over Olmo's work, inside the margin. On this task the rate and the run length went
+    the other way.
+- **Outputs copied to the Mac** (`cot-disclosure/results/research_v2/sol_out/`, gitignored; 13 MB): every file of
+  `out/`, the M1 and dry-run files checked by sha256 against Sol's.
+
+## 2. Up to 4 jobs submitted, each model's next job chained (09:00-09:08; e5b3926)
+
+- **`gate.py`** (tests first: 10 failed against the old interface; 10 pass after):
+  - reads the live jobs from squeue's own listing (`-O jobid,name,state,tres-per-job,timelimit,timeleft,comment`),
+    its header required, so an ssh that read nothing is refused rather than read as no live jobs;
+  - refuses a fifth job submitted (running or pending), and more than the account's max_submit. The QoS's own
+    max_jobs (2 running) holds the rest pending;
+  - the running GPU-minutes: a job whose own minutes are over the 960 cap could never start, so it is refused;
+    running and queued jobs together may pass the cap, since the QoS keeps a job pending until it fits;
+  - the 800 and the 150 count the ledger's ended jobs plus every live job, running or queued, at its full time
+    limit, before the job is submitted. A live job's line is its sbatch comment (`--comment=line=M1`); a live job
+    without one counts against every line;
+  - a job named as a live one must be chained after the newest of that name (`--after`), and the gate prints the
+    flags: `--comment=line=<line> --dependency=afterany:<newest>,singleton`;
+  - three of my new test sums were wrong (795 + 4 is not over 800; 788 + 8 + 4 is 800, not over; the listing's sum
+    is 154.75, not 158.8) and were corrected; the gate was right each time.
+- **`gen.py`:** a chained job that finds every run of its shard saved ends without loading an engine (`stopped_by`
+  `nothing_to_do`), so a follow-up that isn't needed costs seconds. A test (it fails if an engine is made).
+- **`gen.sbatch`:** its usage names the comment and the chain.
+- **COMPUTE.md:** the new rules, the gate, the waits, the two jobs' rows, and the allocation's end ("Until when").
+- **Ledger and waits:** 0.096 and 7.842 GPU-hours on line M1 (total 18.37 of 800); waits 2.72 and 5.58 minutes
+  (the 2-GPU median 21.5 over 6).
+- Research v2's tests: 191 pass, 4 xfail; 0 broken links. Pushed; synced to Sol (`V2_COMMIT` e5b3926).
+
+## 3. M1's next jobs in (09:08-09:09)
+
+Each through `gate.py` on a fresh listing, then sbatch with the flags it printed (2 GPUs on one node × 4 h, 16 CPUs,
+138 GB, `out/m1conf`):
+
+| Job | Name | What | Dependency | Gate saw |
+|---|---|---|---|---|
+| 4061610 | `v2-gen-m1conf-olmo` | Olmo job 2: the 964 runs left; drain 30 | singleton | 0 live |
+| 4061611 | `v2-gen-m1conf-qwen3-8b` | Qwen3 8B job 1: 4,240 runs; drain 10 | singleton | 1 live, 8 GPU-hours |
+| 4061612 | `v2-gen-m1conf-olmo` | Olmo's next, if job 2 doesn't finish | afterany:4061610,singleton | 2 live, 16 |
+| 4061613 | `v2-gen-m1conf-qwen3-8b` | Qwen3 8B's next (planned at about 9 GPU-hours, so likely needed) | afterany:4061611,singleton | 3 live, 24 |
+
+- Before 4061612, the gate was run once without `--after`: it refused, naming 4061610 and the flags.
+- squeue shows the comments (`line=M1`) and the chains (`afterany:4061610(unfulfilled),singleton`).
+- **Waits:** at 09:09, 4061610 and 4061611 were pending (Priority) with `squeue --start` 12:17 and 12:55, over 3
+  hours on a Monday morning, against the night's 2.7 and 5.6 minutes.
+- **With the 4 jobs counted at their limits:** 50.37 of 800; M1 43.22 of its 150.
+
+## 4. PLAN, STATE and the calendar (09:09-09:11)
+
+- **The calendar** (`compute_plan.py --start 2026-12-14`, the same cuts): the 2-GPU median of 21.5 gives 3.47 GPUs at
+  work at Olmo's shape (3.28 at 36.1). Phase 5 would end about Dec 25 (04:39, from 15:41), Dec 30 if slow; the
+  projection stays 689.9. The 4 × 2 h break-even 4-GPU wait is now about 135 minutes for Qwen3 8B and 126 for Olmo.
+- **PLAN §3:** the waits table, the measured end-of-job loss, the shapes at 21.5, the chain (so hours with no
+  session no longer leave the GPUs idle), the dry runs passed, and the allocation (Ritik asking; assumed through
+  Dec 31; outputs saved run by run and copied to the Mac). §4's "what isn't counted" names the measured loss.
+- **STATE:** Running (the 4 jobs, both reads, the copies), GPU-hours, Phase 2's next steps; questions 7 (Ritik is
+  asking; planned through Dec 31), 8 (answered: yes) and 9 (reconnected).
+
+## 5. E1 on Voyager (09:11)
+
+Thinking 1,089 and Instruct 1,669 of 3,000 saved, 0 errors, each run once. Since 02:32: about 1.4 Thinking and 2.5
+Instruct runs a minute. Instruct would end about 18:00 today, and Thinking, with the four slots then, on the morning
+of Dec 15.
+
+## 6. Slips
+
+- **A commit time typed before the clock was read again:** e5b3926's message says 09:09; `date` read 09:08 in the
+  same command, and the commit was made at 09:08:20. It was pushed, so it stays; the time is a minute off.
+- **PLAN's shapes table and calendar note** first said 09:12, typed before `date` (09:10); corrected before any
+  commit.
+- From here, `date` runs in its own call before any time is written.
+
+## 7. Next
+
+- When each M1 job starts: its wait in `waits.tsv`. When each ends: its summary and a check of its runs (numbers
+  only), the ledger, waits and COMPUTE rows, its outputs copied to the Mac, and the next job chained if its task
+  isn't done.
+- B3's Qwen3 8B data after the confidence runs (pass 1 from samples ending on the key; pass 2 a new gen task), then
+  its training.
+- E1's reading once both settings have their 3,000 runs.

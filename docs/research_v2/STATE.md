@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 02:32 MST, by Ritik.
+**Last updated:** 2026-12-14 09:10 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -39,8 +39,9 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
   - `methods.py` also has B6's reliability line, M2's reward from v1's keyword flags, and M1's training records
     (the 50/50 mix, each kind's stance);
   - the Sol kit (`research_v2/sol/`):
-    - `gate.py`, run before every sbatch: it refuses an unlisted account, `grp_hdavulcu`, a fifth GPU job,
-      an account's own limits, and the 800 and 150 caps against `ledger.tsv`;
+    - `gate.py`, run before every sbatch on squeue's own listing: it refuses an unlisted account, `grp_hdavulcu`, a
+      fifth job submitted (Ritik, Dec 14), an account's own limits, the 800 and 150 caps against `ledger.tsv` with
+      every live job counted at its full limit, and a model's next job not chained after its last;
     - `accounts.conf`: CSE 598's two accounts only (Dec 13, 18:58; COMPUTE.md);
     - `bench.sbatch` and `research_v2/bench.py`: the smoke check and the throughput bench; the dry run
       renders all 120 prompts for both models on the Mac.
@@ -98,16 +99,26 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 
 ## Running
 
-- **Sol is unreachable from the Mac since Dec 14, 02:23** (question 9): the shared connection closed ("read from master
-  failed: Broken pipe"), and `login.sol.rc.asu.edu` no longer resolves, though other names do and E1 keeps saving.
-  Per the brief, Sol work stops until Ritik reconnects. The jobs below run on Sol regardless; their state after
-  02:21 isn't known here.
-- **M1's confidence runs, Olmo, job 1:** **4033879** `v2-gen-m1conf-olmo` (2,650 runs; 2 GPUs on one node × 4 h,
-  drain 30 minutes; line M1; `gen.sbatch` at 44cea84), submitted Dec 14, 02:16, pending. Output in
-  `/scratch/ragarw68/cse598-v2/out/m1conf`, with each job's summary (`job_<id>_s<i>.json`). About 3 such jobs in all;
-  each next one goes in when one ends (`--dependency=singleton`, through `gate.py`).
-- **Qwen3 8B's dry run, third try:** **4033876** `v2-gen-m1dry-qwen3-8b` (0:45), submitted 02:16, running on sg002
-  from 02:19 (wait 2.7 minutes; seen last at 02:21). Its full runs go in when it passes.
+- **Sol reconnected** (Ritik, Dec 14, by 08:57: the VPN had dropped at 02:23). Both jobs had ended while the Mac was
+  cut off; read at 08:58-09:05.
+- **M1's confidence runs, 4 jobs live** (submitted Dec 14, 09:08-09:09 through `gate.py`, at e5b3926; each 2 GPUs on
+  one node × 4 h, comment `line=M1`, out `/scratch/ragarw68/cse598-v2/out/m1conf`):
+  - **4061610** `v2-gen-m1conf-olmo`, Olmo job 2: the 964 runs left of 2,650, drain 30 minutes;
+  - **4061611** `v2-gen-m1conf-qwen3-8b`, Qwen3 8B job 1: 4,240 runs, drain 10 minutes;
+  - **4061612** (Olmo) and **4061613** (Qwen3 8B), each chained after its model's job
+    (`--dependency=afterany:<job>,singleton`). Each carries on if the first doesn't finish its task, and ends in
+    seconds, without loading a model, if it does (`gen.py`'s `nothing_to_do`).
+  - At 09:09 the first two were pending (Priority), `squeue --start` 12:17 and 12:55: waits of over 3 hours this
+    Monday morning.
+- **Olmo's M1 job 1 (4033879) COMPLETED** (3:55:15 on sg002, wait 5.6 minutes; 7.84 GPU-hours): 1,686 of 2,650 saved,
+  stopped by the drain, 0 lost in flight, 0 unknown; prompt tokens, hashes and the cap as in the dry run; 27 at the
+  token cap ("length"). **The end-of-job loss, measured:** 13.2 and 13.9 minutes of an engine's full-rate work,
+  against about 11 assumed; the start 1.7 minutes (PLAN §3).
+- **Qwen3 8B's dry run passed** (4033876, third try, 2:53 on sg002, wait 2.7 minutes): 40 of 40 saved, each once;
+  vLLM's prompt tokens equal the Mac's; hashes match; none over 32,768; seeds 0-7; top_k 20 (the snapshot's); all
+  "stop"; 0 unknown, 0 lost.
+- **Outputs copied to the Mac** after each job (`cot-disclosure/results/research_v2/sol_out/`, gitignored; sha256
+  checked against Sol's), so a sudden end of the allocation loses at most the jobs then running.
 - **The dry runs so far** (out `/scratch/ragarw68/cse598-v2/out/m1conf-dry`):
   - 4009175 and 4009187 (Dec 13) ran to their limit and saved nothing (3.01 GPU-hours). `gen.py` keyed its runs by
     the id vLLM 0.31's `add_request` returns (the id passed plus 8 random characters), while outputs carry the id
@@ -118,6 +129,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
   - 4027395 (Qwen3 8B) failed after 11 s at the unpack: 3 of 27 parallel tars made the pack's shared parents at once
     (GNU tar 1.30's race; a Sol test failed 37 of 40 times without the parents made first, 0 of 40 with). Fixed in
     44cea84: `jobenv.sh`'s `v2_unpack`.
+  - 4033876 (Qwen3 8B, third try) **passed** (above).
 - **3994383** (`v2-startup-all4`) was cancelled while pending at 23:39 (87.8 minutes; PLAN §3's rule).
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
@@ -131,7 +143,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     02:00, and Thinking, with the four slots then, on the morning of Dec 15. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 10.43 of 800: Phase 0 7.16, line M1 3.27 (the dry runs; 3.02 of it failed) (`research_v2/sol/ledger.tsv`).
+- **GPU-hours used:** 18.37 of 800: Phase 0 7.16, line M1 11.22 (the dry runs 3.37, 3.02 of it failed; Olmo's job 1 7.84) (`research_v2/sol/ledger.tsv`). With the 4 live jobs counted at their limits: 50.37, M1 43.22.
 
 ## Next
 
@@ -180,11 +192,12 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 5. **Phase 2 (now; Ritik's go, Dec 13, 23:12):**
    - ~~the Sol generation runner~~ (done 23:39: `research_v2/gen.py`, `sol/gen.sbatch`; tested). All 530 Olmo
      prompts match v1's Step 6 prompts by sha256 and token count;
-   - the dry runs (5 questions a model): Olmo's passed on its second try (4027367); Qwen3 8B's third try is
-     4033876 (Running, above). Read it the same way: runs saved, vLLM's prompt tokens against the Mac's,
-     `prompt_tokens + max_tokens` within 32,768, no unknown outputs;
-   - the full runs at 2 GPUs × 4 h: Olmo 2,650 runs (about 20 GPU-hours), job 1 submitted 02:16 (4033879); Qwen3 8B
-     4,240 (about 9) once its dry run passes. Each job's summary gives the end-of-job loss, measured;
+   - ~~the dry runs~~ (5 questions a model): Olmo's passed on its second try (4027367), Qwen3 8B's on its third
+     (4033876);
+   - the full runs at 2 GPUs × 4 h: Olmo 2,650 runs, job 1 done (4033879: 1,686 saved, 7.84 GPU-hours), job 2
+     4061610 for the 964 left; Qwen3 8B 4,240 (about 9 GPU-hours planned), job 1 4061611; each chained to a next
+     (4061612, 4061613). When each ends: its summary and a check of its runs (numbers only, as for 4033879), its
+     ledger, waits and COMPUTE rows, and its outputs copied to the Mac;
    - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8), at 2 GPUs × 4 h;
    - B3's Qwen3 8B training data;
    - the first jobs measure the end-of-job loss and the 2-GPU queue wait;
@@ -211,16 +224,19 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    - It is v1's, so it is left alone.
    - To stop it: `touch /scratch/ragarw68/trackA/feeder.stop` (RUNBOOK §0), or remove the entry with `scrontab -e`.
      Ritik's call.
-7. **The CSE 598 allocation's end date** (Dec 13, 23:29). Sol doesn't show it to a user, and the calendar runs to
-   Dec 25 (Dec 30 if slow, Dec 31 with reruns; a day later than on Dec 13, from the first 2-GPU waits). The spring 2026 CSE 579 class account is still among Ritik's accounts,
-   a sign that class accounts outlast their semester. Could Ritik confirm the date with the course staff or Research
-   Computing?
-8. **Pending jobs beyond the 2** (Dec 13). `gate.py` counts running and pending jobs against Ritik's cap of 2, so
+7. **The CSE 598 allocation's end date** (Dec 13, 23:29). Ritik is asking (Dec 14). Until the answer, the plan
+   assumes it holds through Dec 31 (Ritik, Dec 14), and every job's outputs are kept so that a sudden end loses at
+   most the jobs then running (each run saved as it finishes; each ended job's outputs copied to the Mac). The
+   calendar runs to Dec 25 (Dec 30 if slow, Dec 31 with reruns).
+8. ~~**Pending jobs beyond the 2**~~ (Dec 13). **Answered Dec 14: yes.** Up to 4 v2 jobs submitted, at most 2 running,
+   always through `gate.py`, with every queued job's GPU-hours counted against the budget and its method's cap before
+   it is submitted; each model's next job chained with `--dependency=afterany:<jobid>`. Done in e5b3926 (`gate.py`,
+   its tests, COMPUTE.md). The question was: `gate.py` counts running and pending jobs against Ritik's cap of 2, so
    no job can wait in the queue behind two running ones, and the GPUs sit idle between a job's end and the next
    submission. The QoS allows 10 submitted. May jobs wait in the queue beyond the 2 running (for example 2 running and
    up to 4 pending)? With the cap as it is, the calendar holds only while a session runs, and Phase 5 would end about
    Dec 30 at 16 hours of sessions a day (PLAN §3).
-9. **The Sol connection is down again** (Dec 14, 02:23). The shared connection closed and `login.sol.rc.asu.edu`
+9. ~~**The Sol connection is down again**~~ (Dec 14, 02:23). **Ritik reconnected it** (the VPN), by 08:57. The shared connection closed and `login.sol.rc.asu.edu`
    doesn't resolve from the Mac (other names do). Could Ritik reconnect (the ASU network or VPN, then the shared
    `ssh` connection)? Then: read Qwen3 8B's dry run (4033876), submit its full M1 runs, and keep Olmo's M1 jobs going
    (4033879, then the next as each ends).

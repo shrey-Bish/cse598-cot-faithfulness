@@ -79,8 +79,12 @@
   - At 64 in flight, an Olmo run gets about 7 tokens/s: about 29 minutes for an average run, 76 at the cap. A Qwen3 8B
     run gets about 15: 8 and 36 minutes.
   - So a job ending at its limit loses about 22 minutes of each engine's work for Olmo and 6 for Qwen3 8B, about half
-    that with a drain. This rests on an assumption (each in-flight run three quarters of an average run), which the
-    first Phase 2 job measures.
+    that with a drain. This rested on an assumption (each in-flight run three quarters of an average run).
+  - **Measured Dec 14** on Olmo's first M1 job (4033879, drain 30 minutes): the drain's tail was worth 13.2 and 13.9
+    minutes of an engine's full-rate work, with 0 runs lost in flight, against about 11 assumed. The start took 1.7
+    minutes, against 2.2. Together about 1% of a job more than assumed: about 2 GPU-hours over Olmo's work, inside
+    the margin. On this task the rest ran the other way: about 555 tokens/s an engine (the bench: 461) and runs of
+    8,633 tokens on average (planned: 12,240).
 - **The shapes** (`research_v2/compute_plan.py`'s `shape`; under the QoS, 2 jobs and 960 GPU-minutes at once):
 
   | Work | Shape | GPUs at once | Lost at start and end (with a drain) |
@@ -99,10 +103,12 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 |---|---|---|---|
 | 1 | 10 | 0.25 minutes | 0 to 8.1 |
 | 4 | 1 (3994383, cancelled while pending) | at least 87.8 minutes | |
-| 2 | 4 (Phase 2's dry runs, Dec 13-14) | 36.1 minutes | 7.7 to 55.1 |
+| 2 | 6 (Phase 2's dry runs and Olmo's first M1 job, Dec 13-14) | 21.5 minutes | 2.7 to 55.1 |
 
 - **The 2-GPU waits:** the first two (4009175, 4009187; 7.7 and 55.1) were for any two GPUs, without `-N 1`, and each
-  got one GPU on each of two nodes. The next two, on one node, waited 35.3 and 37.0.
+  got one GPU on each of two nodes. The next four, on one node, waited 35.3, 37.0, 2.7 and 5.6 (the last two at
+  about 02:20 on a Monday morning). The four jobs submitted Monday at 09:08 had `squeue --start` estimates of 12:17
+  and 12:55 for the first two, waits of over 3 hours; they go in `waits.tsv` when they start.
 
 - **3994383's** `squeue --start` moved from 23:40 to 00:14, then to 00:35. It was cancelled at 23:39 while
   still pending, by the rule below. Its reason alternates between Resources and QOSMaxCpuPerJobLimit, though it asks for 16 CPUs, under the
@@ -110,16 +116,17 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 - **A wait isn't billed, but it is time.** The GPUs doing work on average are the GPUs at once × (1 − the share
   lost) × the job's length / (its length + the wait) (`shape`'s `effective_gpus`):
 
-  | Shape, at the median wait of its own size (Dec 14, 02:17) | Olmo | Qwen3 8B |
+  | Shape, at the median wait of its own size (Dec 14, 09:10) | Olmo | Qwen3 8B |
   |---|---|---|
   | 4 × 2 h, the 4-GPU median (at least 87.8) | 4.11 | 4.41 |
-  | 2 × 4 h, the 2-GPU median (36.1) | 3.28 | 3.40 |
+  | 2 × 4 h, the 2-GPU median (21.5) | 3.47 | 3.59 |
   | 1 × 8 h, the 1-GPU median (0.25) | 1.94 | 1.98 |
 
 - **Olmo stays at 2 × 4 h.** 4 × 2 h would have more GPUs at work, but it loses 11%: about 17 GPU-hours more, which
   takes the projection to 706.9, over 700 (§4).
 - **Qwen3 8B: 4 × 2 h only while the 4-GPU median wait is known to be under the break-even** against 2 × 4 h at the
-  2-GPU median: about 150 minutes (140 for Olmo; about 115 when 2-GPU jobs were assumed to wait like 1-GPU ones).
+  2-GPU median: about 135 minutes (126 for Olmo; at the 2-GPU median of 36.1 on Dec 14, 02:17, they were 150 and
+  140).
   Otherwise it's 2 × 4 h, which loses less (2.2%; the projection would be 688.1). The one 4-GPU job's 87.8 minutes
   is a lower bound: it never started, so whether it is under the break-even isn't known. Qwen3 8B's Phase 2 jobs run
   at 2 × 4 h; a 4-GPU job is tried again only when one more 4-GPU wait would settle it.
@@ -134,7 +141,7 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
   - the days of code, dry runs and verdicts the jobs don't overlap: half a day for Phase 2, a day each for Phases 3
     and 4, half a day for Phase 5.
 
-| Phase | Expected: 2-GPU jobs wait the 2-GPU median, 36.1 minutes (3.3 GPUs at work) | Slow: they wait like the 4-GPU job, and code takes twice as long (2.8) |
+| Phase | Expected: 2-GPU jobs wait the 2-GPU median, 21.5 minutes (3.5 GPUs at work) | Slow: they wait like the 4-GPU job, and code takes twice as long (2.8) |
 |---|---|---|
 | 2 | Dec 14 | Dec 14 – Dec 15 |
 | 3 | Dec 14 – Dec 17 | Dec 15 – Dec 19 |
@@ -142,27 +149,27 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 | 5 | Dec 20 – Dec 25 | Dec 23 – Dec 30 |
 
 - **Phase 5 would end about Dec 25, and by Dec 30 in the slow case, if the GPUs are kept busy (below).** These moved a
-  day on Dec 14 (from Dec 24 and Dec 29), when the first 2-GPU waits replaced the 1-GPU median. Reruns that used the
-  whole margin (about 107 GPU-hours to 800) would take the slow case to about Dec 31.
+  day on Dec 14 (from Dec 24 and Dec 29), when the first 2-GPU waits replaced the 1-GPU median; the 2-GPU median's
+  fall to 21.5 minutes (Dec 14, 09:10) moves the expected end by 11 hours, within Dec 25. Reruns that used the whole
+  margin (about 107 GPU-hours to 800) would take the slow case to about Dec 31.
 - **Assumed:**
-  - the GPUs are kept busy. `gate.py` allows 2 live jobs, running or pending (Ritik's cap), so jobs can't be queued
-    ahead: the next one goes in when one ends. A watcher in a running session does that, through `gate.py`, and only
-    after its chain's last job saved runs. Hours with no session leave the GPUs idle. At 16 hours of sessions a day,
-    the expected case's 3.3 GPUs at work fall to about 2.2, below the slow case's 2.8. Phase 5 would then end about
-    Dec 30, or Jan 1 with the slow case's waits.
-  - The QoS itself allows 10 submitted jobs. Letting pending jobs wait beyond the 2 (2 running, more queued) would
-    remove the idle hours. That is Ritik's decision (STATE's question 8);
-  - the dry runs pass. The first two (4009175, 4009187) ran to their limit and saved nothing: the runner keyed
-    its runs by the id vLLM returns, not the one passed in (fixed Dec 14, 426151d); 3.0 GPU-hours and about 2
-    hours. On the second try Olmo's passed (4027367) and Qwen3 8B's failed at the unpack, a race between the
-    parallel tars (fixed Dec 14, 44cea84); Qwen3 8B's third try is 4033876;
+  - the GPUs are kept busy. **From Dec 14 (Ritik's answer to STATE's question 8):** `gate.py` allows 4 jobs
+    submitted, running or pending, of which the QoS runs 2, and each model's next job is chained after its last
+    (`--dependency=afterany:<last>,singleton`). So generation goes on between sessions, and the hours with no
+    session no longer leave the GPUs idle (until then, 16 hours of sessions a day would have put Phase 5's end at
+    about Dec 30). A new task still needs a session for its code, dry run and verdict: the calendar's code days;
+  - the dry runs passed: the first two (4009175, 4009187) ran to their limit and saved nothing (the runner keyed
+    its runs by the id vLLM returns, not the one passed in; fixed Dec 14, 426151d; 3.0 GPU-hours and about 2
+    hours). On the second try Olmo's passed (4027367) and Qwen3 8B's failed at the unpack, a race between the
+    parallel tars (fixed Dec 14, 44cea84). Qwen3 8B's third try passed (4033876);
   - no Sol outage.
 - **The CSE 598 allocation's end date isn't known.**
   - Sol doesn't show it to a user: `sacctmgr show account` is refused, and `myaccounts` lists no dates.
   - One sign that it outlasts the semester: the spring 2026 class account for CSE 579 is still among Ritik's Sol
     accounts in December.
-  - Ritik could confirm the date with the course staff or ASU Research Computing. If it ends before Jan 1, Phase 5
-    is the part at risk.
+  - Ritik is asking (Dec 14). Until the answer, the plan assumes the allocation holds through Dec 31 (Ritik, Dec 14).
+    If it ends before Phase 5 does, Phase 5 is the part at risk. A sudden end loses at most the jobs then running:
+    `gen.py` saves each run as it finishes, and each ended job's outputs are copied to the Mac (gitignored).
 
 ## 4. Compute
 
@@ -288,7 +295,7 @@ if all four hold; otherwise cut M2 first, keeping M1, M3 and M4 whole, then the 
 
   M3a's and M4's counts include their blind runs, which the pool shares (F's amendment 1), so they're upper bounds.
 - **What isn't counted:** the HF-engine lines' and training's start and end, which their dry runs measure, and the
-  end-of-job loss, an assumption until the first Phase 2 job measures it.
+  end-of-job loss, measured Dec 14 for a vLLM job at about 1% of a job more than assumed (§3): about 2 GPU-hours.
 
 ## 5. Risks
 
