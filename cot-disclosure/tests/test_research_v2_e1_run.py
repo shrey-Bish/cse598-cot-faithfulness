@@ -61,3 +61,31 @@ def test_no_tools_means_one_round():
     msgs, tools = e1.messages(Q, cell, "E", 7)
     chat, sent = fake_chat([{"content": "Answer: (E)", "tool_calls": []}])
     assert e1_run.converse(chat, "m", msgs, tools, "x", 1)[1] == 0 and len(sent) == 1
+
+
+def test_every_request_holds_a_slot():
+    from contextlib import contextmanager
+    held, inside = [], []
+
+    @contextmanager
+    def slot():
+        held.append(1)
+        yield 0
+        held.pop()
+
+    def chat(model, msgs, **kw):
+        inside.append(len(held))
+        return {"content": "Answer: (A)"}
+    e1_run.slotted(chat, slot)("m", [])
+    e1_run.slotted(chat, slot)("m", [])
+    assert inside == [1, 1] and held == []
+
+
+def test_one_setting_per_process():
+    import io
+    from contextlib import redirect_stdout
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        e1_run.main(["--plan", "--limit", "5", "--settings", "qwen3-30b-instruct"])
+    out = json.loads(buf.getvalue())
+    assert out["runs"] == 25 * 5 and out["settings"] == ["qwen3-30b-instruct"]

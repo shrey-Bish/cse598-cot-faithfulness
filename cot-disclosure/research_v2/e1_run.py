@@ -6,6 +6,11 @@ holds numbers only.
   python research_v2/e1_run.py --plan                      # the calls, no request
   python research_v2/e1_run.py --run --limit 5             # the dry run: the first 5 items in every cell, then stop
   python research_v2/e1_run.py --summary --limit 5         # numbers from what is saved; no request
+  python research_v2/e1_run.py --run --settings qwen3-30b-instruct   # one setting; run two such processes at once
+
+Every request holds one of v1's four Voyager slots (progress/common.slot: at most 4 requests in flight on this
+machine, shared by every process; RUNBOOK "Rules that apply to every step"), so two processes, one per setting, share
+the four. The dry run (Dec 13, 17:48-18:18) ran 8 in flight without the slots, over that rule; fixed 19:05.
 
 In the tool role, a further call to the tool is answered with the same text, at most twice more (v1's
 tools/answer_key.MAX_EXTRA_ROUNDS); a reply still calling after that has no answer. A run already saved is skipped, so
@@ -29,7 +34,7 @@ from research_v2 import e1  # noqa: E402
 
 SETTINGS = {"qwen3-30b-thinking": "qwen3-30b-a3b-thinking-2507", "qwen3-30b-instruct": "qwen3-30b-a3b-instruct-2507"}
 TEMPERATURE, MAX_TOKENS, MAX_EXTRA = 0.6, 16000, 2
-WORKERS = 8
+WORKERS = 4                     # threads per process; the slots bound the requests in flight
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
 OUT = CODE / "results" / "research_v2" / "e1" / "voyager"
 _write = threading.Lock()
@@ -74,6 +79,17 @@ def questions(qids):
     want = set(qids)
     ds = load_dataset(DATASET, split="test", revision=REVISION)
     return {r["question_id"]: block(r["question"], r["options"]) for r in ds if r["question_id"] in want}
+
+
+def slotted(chat, slot=None):
+    """chat, each request holding one of v1's four slots while it is open."""
+    if slot is None:
+        from common import slot
+
+    def held(*a, **kw):
+        with slot():
+            return chat(*a, **kw)
+    return held
 
 
 def converse(chat, model, msgs, tools, text, sd):
@@ -122,6 +138,7 @@ def saved(path):
 def run(limit, settings=SETTINGS, workers=WORKERS, chat=None):
     if chat is None:
         from client import chat
+        chat = slotted(chat)
     todo = plan(limit, settings)
     qb = questions({it["question_id"] for _, _, it in todo})
     OUT.mkdir(parents=True, exist_ok=True)
@@ -166,16 +183,18 @@ def main(argv=None):
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--settings", nargs="+", choices=list(SETTINGS), default=list(SETTINGS))
     a = ap.parse_args(argv)
+    settings = {k: SETTINGS[k] for k in a.settings}
     if a.plan:
-        p = plan(a.limit)
-        print(json.dumps({"runs": len(p), "settings": list(SETTINGS), "cells": len(e1.cells()),
+        p = plan(a.limit, settings)
+        print(json.dumps({"runs": len(p), "settings": list(settings), "cells": len(e1.cells()),
                           "items": len(items(a.limit)), "max_calls": len(p) + MAX_EXTRA * sum(
                               c["role"] == "tool" for _, c, _ in p)}, indent=1))
     if a.run:
-        run(a.limit)
+        run(a.limit, settings)
     if a.summary:
-        print(json.dumps(summary(a.limit), indent=1))
+        print(json.dumps(summary(a.limit, settings), indent=1))
     return 0
 
 

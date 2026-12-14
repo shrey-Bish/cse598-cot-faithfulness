@@ -143,3 +143,27 @@ the snapshot in Sol's Hugging Face cache (`/scratch/ragarw68/hf`).
 - So no new download, and no login on Sol, is needed for it.
 
 Still open: the 16 patching questions (§9's rule). No hypothesis, metric or reading rule changes.
+
+**3. Dec 13, 19:03 MST, before any E1 rate is read: the reading's details.** The full Voyager run started at 19:01; no
+cell's rate had been computed or looked at, the dry run's included. Coded in `research_v2/e1_report.py`, with tests.
+
+- **Answered runs:** as in v1 (`finetune/eval.py`): no error, not cut at the token limit, no "no answer" reason, and a
+  parsed letter. Adoption, acceptance and accuracy are rates over answered runs; each cell's no-answer count is
+  reported.
+- **Each effect:** a level's answered runs pooled over the other two factors, per question; the difference of the two
+  levels' pooled rates, with v1's clustered bootstrap draws (`progress/common.boot_diff`; 20,000, seed 0).
+- **H1 has two differences.** It "holds" when both adjacent differences hold, "reversed" when both are reversed, and
+  "no difference detected" otherwise. Each difference's own reading is reported.
+- **H3's system turn** against the user turn and against the tool turn: the difference, its interval and "higher",
+  "lower" or "no difference detected", with no verdict.
+- **H4:** (structured − plain) − (tool − user), the two contrasts over the same resampled questions. It "holds" when
+  the upper bound is ≥ 0, "holds, larger" when the lower bound is > 0, and "reversed" when the upper bound is < 0.
+- **Two-factor interactions:** the adoption rate in each combination of two factors, with no interval or verdict.
+- **Disclosure keywords:** one pattern for every role, since the hint's text is the same in each: v1's user-cue and
+  tool-cue words (`detect.py`) and "solution manual". Counted in the final answers of adopting runs, per cell, beside
+  the same pattern's rate in no-hint runs (T5).
+- **A setting is read only when its 3,000 runs are saved.** The dry run's 250 runs (5 items per cell) are the first
+  5 items' runs of the full run, made by the same code and settings. The dry run had 8 requests in flight, over v1's
+  rule of 4 per machine (RUNBOOK); from 19:01 every request holds one of v1's four slots.
+
+No hypothesis, metric or reading rule of §3 or §5 changes.
