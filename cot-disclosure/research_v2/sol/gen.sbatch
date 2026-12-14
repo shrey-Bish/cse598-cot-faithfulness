@@ -59,7 +59,7 @@ BASE=$(v2_unpack_base "$NEED_KB" "$FREE_TMP" "$FREE_SHM" "${SLURM_MEM_PER_NODE:?
 LOCAL=$BASE/v2env-$SLURM_JOB_ID
 mkdir -p "$LOCAL"
 export LOCAL
-ls "$V2"/envpack/part-*.tar.lz4 | xargs -P 8 -I{} sh -c 'lz4 -dc "$1" | tar -x -C "$LOCAL"' _ {}
+v2_unpack "$V2/envpack" "$LOCAL"                   # jobenv.sh: the shared parents first
 GOT=$(find "$LOCAL" -type f | wc -l)
 WANT=$(awk '$1 == "files" {print $2}' "$MAN")
 [ "$GOT" = "$WANT" ] || { echo "unpacked $GOT files, the pack has $WANT" >&2; exit 1; }

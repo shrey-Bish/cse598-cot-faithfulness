@@ -141,3 +141,44 @@ def test_several_engines_one_a_gpu():
     assert 'for pid in "${PIDS[@]}"; do wait "$pid" || FAILED=1; done' in s       # every engine's failure counts
     assert '$((65536 * PROCS))' in s                                                 # memory scales with engines
     assert '"${SLURM_GPUS_ON_NODE:-1}" -ge "$PROCS"' in s
+
+
+def test_the_unpack_makes_the_parents_no_part_holds_before_its_parallel_tars():
+    # Dec 14, 4027395 (sg041): 3 of the 27 parallel tars failed, "Cannot mkdir: No such file or directory", on
+    # site-packages' children. pack_env.sh's parts are disjoint but share parents that none of them holds, and GNU tar
+    # 1.30 can give up when another tar makes a missing parent first (on BeeGFS, 37 of 40 parallel extractions failed;
+    # 0 of 40 with the parents made first). So v2_unpack makes them before its tars, and every job script uses it.
+    pack = (SOL / "pack_env.sh").read_text()
+    assert "ENV=olmo-vllm" in pack and "SP=$ENV/lib/python3.11/site-packages" in pack
+    j = (SOL / "jobenv.sh").read_text()
+    body = j[j.index("v2_unpack() {"):]
+    assert body.index('mkdir -p "$2/olmo-vllm/lib/python3.11/site-packages"') < body.index("xargs -P")
+    for name in ("gen.sbatch", "startup.sbatch"):
+        s = (SOL / name).read_text()
+        assert 'v2_unpack "$V2/envpack" "$LOCAL"' in s and "xargs -P" not in s, name
+
+
+def test_the_unpack_extracts_every_part_and_fails_on_a_bad_one(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+    if shutil.which("lz4") is None:
+        pytest.skip("needs lz4")
+    src, pack = tmp_path / "src", tmp_path / "pack"
+    pack.mkdir()
+    for i in range(3):
+        d = src / "olmo-vllm" / "lib" / "python3.11" / "site-packages" / f"d{i}"
+        d.mkdir(parents=True)
+        (d / "f").write_text("x")
+        subprocess.run(f"tar -C '{src}' -cf - olmo-vllm/lib/python3.11/site-packages/d{i} | lz4 -q > "
+                       f"'{pack}/part-sp{i}.tar.lz4'", shell=True, check=True)
+    out = tmp_path / "out"
+    out.mkdir()
+    r = bash(f'v2_unpack "{pack}" "{out}"')
+    assert r.returncode == 0, r.stderr
+    assert sorted(p.relative_to(out).as_posix() for p in out.rglob("f")) == [
+        f"olmo-vllm/lib/python3.11/site-packages/d{i}/f" for i in range(3)]
+    (pack / "part-bad.tar.lz4").write_bytes(b"not a pack")
+    out2 = tmp_path / "out2"
+    out2.mkdir()
+    assert bash(f'v2_unpack "{pack}" "{out2}"').returncode != 0

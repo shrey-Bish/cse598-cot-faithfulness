@@ -61,7 +61,7 @@ if [ "$PACKED" = 1 ]; then
     mkdir -p "$LOCAL"
     echo "unpacking to $LOCAL ($NEED_KB kB)"
     export LOCAL
-    ls "$V2"/envpack/part-*.tar.lz4 | xargs -P 8 -I{} sh -c 'lz4 -dc "$1" | tar -x -C "$LOCAL"' _ {}
+    v2_unpack "$V2/envpack" "$LOCAL"                   # jobenv.sh: the shared parents first
     GOT=$(find "$LOCAL" -type f | wc -l)
     WANT=$(awk '$1 == "files" {print $2}' "$MAN")
     [ "$GOT" = "$WANT" ] || { echo "unpacked $GOT files, the pack has $WANT" >&2; exit 1; }

@@ -234,7 +234,7 @@ def test_median_wait_of_a_pending_job_is_a_lower_bound():
 def test_waits_file_gives_the_medians_seen():
     ws = cp.waits()
     assert cp.median_wait(ws[1]) == (pytest.approx(0.25), False) and len(ws[1]) == 10
-    assert cp.median_wait(ws[2]) == (pytest.approx(31.4), False) and len(ws[2]) == 2         # Dec 13-14's dry runs
+    assert cp.median_wait(ws[2]) == (pytest.approx(36.14), False) and len(ws[2]) == 4        # Dec 13-14's dry runs
 
 
 def test_calendar_waits_its_own_shapes_median_when_there_is_one(monkeypatch):

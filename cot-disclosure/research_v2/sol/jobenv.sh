@@ -40,3 +40,14 @@ v2_unpack_base() {
     fi
     echo /dev/shm
 }
+
+# v2_unpack <envpack> <local>: the pack's parts (pack_env.sh) into <local>, 8 at once; fails if any part fails.
+# The parts are disjoint but share parents that none of them holds (olmo-vllm/lib/python3.11/site-packages and the
+# folders above it). Several GNU tar 1.30s making those at once can fail, "Cannot mkdir: No such file or directory"
+# (Dec 14: 4027395 on sg041, 3 of 27 parts; in a test on BeeGFS, 37 of 40 parallel extractions failed, 0 of 40 with
+# the parents made first), so they're made first. pipefail: a part lz4 can't read fails too (tar alone may not).
+v2_unpack() {
+    mkdir -p "$2/olmo-vllm/lib/python3.11/site-packages" || return 1
+    ls "$1"/part-*.tar.lz4 \
+        | V2_UNPACK_TO=$2 xargs -P 8 -I{} bash -c 'set -o pipefail; lz4 -dc "$1" | tar -x -C "$V2_UNPACK_TO"' _ {}
+}
