@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 10:35 MST, by Ritik.
+**Last updated:** 2026-12-14 11:35 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -109,8 +109,10 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     (`--dependency=afterany:<job>,singleton`). Each carries on if the first doesn't finish its task, and ends in
     seconds, without loading a model, if it does (`gen.py`'s `nothing_to_do`).
   - **4061610 RUNNING since 10:33:12 on sg006** (a wait of 84.4 minutes, ahead of its 12:17 estimate); its limit
-    ends it by 14:33. 4061611 pending (Priority), `squeue --start` 12:33 at 10:33. The 2-GPU median wait is now
-    35.3 minutes (7 jobs): the calendar's expected end moves 10 hours, to Dec 25, 15:02 (PLAN §3).
+    ends it by 14:33.
+  - **4061611 RUNNING since 11:31:22 on sg022** (a wait of 142.5 minutes, ahead of its 12:55 estimate); its limit
+    ends it by 15:31. Both were writing runs at 11:35.
+  - The 2-GPU median wait is now 36.1 minutes (8 jobs): the calendar's expected end is Dec 25, 15:41 (PLAN §3).
 - **Olmo's M1 job 1 (4033879) COMPLETED** (3:55:15 on sg002, wait 5.6 minutes; 7.84 GPU-hours): 1,686 of 2,650 saved,
   stopped by the drain, 0 lost in flight, 0 unknown; prompt tokens, hashes and the cap as in the dry run; 27 at the
   token cap ("length"). **The end-of-job loss, measured:** 13.2 and 13.9 minutes of an engine's full-rate work,

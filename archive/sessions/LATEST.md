@@ -141,3 +141,15 @@ of Dec 15.
 - **A slip:** STATE's "Last updated" was typed as 10:41 before `date` read 10:35, in the same command; corrected to
   10:35 before any commit.
 - **Next:** the watcher (every 5 minutes) for 4061611's start and 4061610's end; then the steps of §7.
+
+## 9. Qwen3 8B's M1 job 1 started (11:31-11:36; the watcher)
+
+- **4061611 RUNNING from 11:31:22 on sg022:** a wait of 142.5 minutes from 09:08:53, ahead of its 12:55 estimate.
+  Both engines were generating by 11:33 (its Slurm log, no errors); its 4 h limit ends it by 15:31. At 11:35 both
+  running jobs' shard files were growing (Olmo's 1.7 and 1.6 MB, Qwen3 8B's 0.29 MB each). 4061612 and 4061613 wait
+  on their dependencies.
+- **The wait recorded** in `waits.tsv`. The 2-GPU median is now 36.1 minutes over 8 jobs (2.7 to 142.5): 3.28 GPUs at
+  work for Olmo's 2 × 4 h (Qwen3 8B 3.40); the break-even for 4 × 2 h about 150 minutes (140 for Olmo). Phase 5's
+  expected end Dec 25, 15:41 (40 minutes later than at 10:33); the slow case Dec 30; the projection 689.9. PLAN §3,
+  COMPUTE's waits and STATE's Running updated; no job shape changes.
+- **Next:** the watcher for 4061610's end (by 14:33) and 4061611's (by 15:31); then the steps of §7.
