@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 15:19 MST, by Ritik.
+**Last updated:** 2026-12-14 15:28 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -177,10 +177,14 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
   - 1 of the 1,464 targets has a second `</think>` in its final answer (an inserted-tool record, train). v1's judge2
     had no rule on it, so it is kept as v1 would have kept it;
   - **the training** (`research_v2/train_lora.py`, `sol/train.sbatch`: v1's loop at its a40 settings with Qwen3
-    8B's own text), queued at 15:19 through `gate.py`:
-    - **4117161** `v2-train-b3timing-qwen3-8b` (1 GPU, 0:30): `--timing 12`, v1's S1 (a step on 12 examples over the
-      lengths, the longest included; the peak memory and the predicted hours; no training; 020d80a);
-    - **4117179** `v2-train-b3-qwen3-8b` (1 GPU, 4:00, out `out/b3-train-qwen3-8b`), chained `afterok:4117161`, so it
+    8B's own text), through `gate.py`:
+    - the first pair (15:19) failed safely: the timing job 4117161 failed at 31 s on the model lookup
+      (`snapshot_download(local_files_only=True)` refused v1's Qwen3 8B cache for lacking `.gitattributes`,
+      `LICENSE` and `README.md`), and Slurm cancelled the training 4117179 chained afterok on it. `snapshot()` now
+      checks the model's own files (7decf40, tested, resolved on Sol's cache);
+    - **4118342** `v2-train-b3timing-qwen3-8b` (1 GPU, 0:30; queued 15:27): `--timing 12`, v1's S1 (a step on 12
+      examples over the lengths, the longest included; the peak memory and the predicted hours; no training);
+    - **4118349** `v2-train-b3-qwen3-8b` (1 GPU, 4:00, out `out/b3-train-qwen3-8b`), chained `afterok:4118342`, so it
       starts only if the longest example fit. If the timing predicts more than about 3.5 hours, a resume job is
       chained after it (afterany; the loop saves on Slurm's USR1 five minutes before the limit).
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
@@ -195,7 +199,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
     02:00, and Thinking, with the four slots then, on the morning of Dec 15. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 27.75 of 800: Phase 0 7.16, line M1 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34), line B3 0.85 (pass 2's dry runs 0.06, its full run 0.79) (`research_v2/sol/ledger.tsv`). Live at 15:19: 4117161 and 4117179, pending.
+- **GPU-hours used:** 27.75 of 800: Phase 0 7.16, line M1 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34), line B3 0.86 (pass 2's dry runs 0.06, its full run 0.79, a failed timing job 0.01) (`research_v2/sol/ledger.tsv`). Live at 15:28: 4118342 and 4118349, pending.
 
 ## Next
 
@@ -253,7 +257,7 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
      (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8) are done, Dec 14, 13:41;
    - **B3's Qwen3 8B training data: in progress** (Running, above): the port fixed and built; the 49 sharing
      records dropped and the dry run made to gate the full run (Ritik, 14:15); pass 2 done (15:11, its check
-     passed), the set assembled (1,464 examples) and on Sol; the training queued (timing 4117161, then 4117179);
+     passed), the set assembled (1,464 examples) and on Sol; the training queued (timing 4118342, then 4118349; the first pair failed at the model lookup, fixed);
    - ~~the first jobs measure the end-of-job loss and the 2-GPU queue wait~~ (done: PLAN §3);
    - v2's E2 items: done Dec 13 (licences read, amendment 1; drawn, amendment 3).
 

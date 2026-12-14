@@ -136,3 +136,25 @@ It ended "Continue from STATE.md."
 - **Training started before Ritik's reply on the 49:** the 14:15 message asked to be told which, and why, before
   training, and the report at 14:31 did so. Proceeding was judged within Phase 2's go; if Ritik prefers keeping the
   49 with a deviation, the training is rerun (about 5 GPU-hours, PLAN §4).
+
+## 9. The timing job failed at the model lookup; fixed and resubmitted (15:24-15:29; the watcher)
+
+- **4117161 FAILED at 31 s** (15:19:44-15:20:15 on sg028; 0.009 GPU-hours), before any GPU work:
+  - the inputs check passed (1,311 and 153 examples read);
+  - then `snapshot()` raised: `snapshot_download(local_files_only=True)` (huggingface_hub 1.33.0) refuses a cached
+    snapshot missing any repo file, and v1's Qwen3 8B cache lacks `.gitattributes`, `LICENSE` and `README.md`;
+  - the config, the index, its 5 shards and the tokenizer are all there.
+- **The afterok chain held:** Slurm cancelled the training 4117179 at 15:20:15 while it was pending, so it never
+  started.
+- **Why the tests missed it:** the end-to-end test passed `--model`, so `snapshot()` was never run.
+- **Fix (TDD, 7decf40):** `snapshot()` takes the cached folder (`try_to_load_from_cache` on `config.json`) and
+  checks the files the model needs, naming any that is missing. Two tests use a fake cache. It resolved Sol's real
+  cache to `b968826d…` on the login node (a quick read, no bytecode written) before the retry.
+- **Also fixed:** the 14:24 CLI test compared the printed median (2 places) with the unrounded one. An even count of
+  1-GPU rows gave 0.325 against the printed 0.33. It now rounds as printed.
+- **Tests:** all research v2 tests pass (217, 4 xfailed).
+- **Resubmitted at 15:27 through `gate.py`** (each a first retry):
+  - the timing 4118342 (1 GPU, 0:30);
+  - the training 4118349 (1 GPU, 4:00), `afterok:4118342`.
+- **GPU-hours:** 28.54 of 800 (B3 0.86).
+- **A time slip:** e5b09ec's message says 15:21, but `date` read 15:20:38 before it.

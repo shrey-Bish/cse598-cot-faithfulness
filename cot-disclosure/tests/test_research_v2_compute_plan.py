@@ -290,5 +290,6 @@ def test_cli_prints_the_projection_and_calendar(capsys):
     assert d["projection"]["total"] == pytest.approx(689.9, abs=0.1)
     cal = d["calendar"]
     assert cal["expected"]["phases"]["Phase 5"][1] < cal["slow"]["phases"]["Phase 5"][1]
-    assert d["shapes"]["median_wait_min"]["1"]["median"] == pytest.approx(cp.median_wait(cp.waits()[1])[0])  # JSON keys
-    # are strings; the median is the live file's, never a pinned number (Dec 14, 14:24)
+    assert d["shapes"]["median_wait_min"]["1"]["median"] == round(cp.median_wait(cp.waits()[1])[0], 2)  # JSON keys
+    # are strings; the median is the live file's, never a pinned number (Dec 14, 14:24), as printed: to 2 places
+    # (an even count gave 0.325 against the printed 0.33, Dec 14, 15:28)

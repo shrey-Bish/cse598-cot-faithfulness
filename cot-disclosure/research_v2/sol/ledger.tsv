@@ -25,3 +25,5 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-14	4106838	class_cse59888883fall2026	B3	1	0	0.000	CANCELLED while pending (B3 pass 2 full run chained afterany, replaced by an afterok chain on Ritik's word)	
 2026-12-14	4108707	class_cse59888883fall2026	B3	1	98	0.027	COMPLETED (B3 pass 2 dry run, gated: 52 of 52 saved; its in-job check passed, exit 0, so the full run 4108710 started)	
 2026-12-14	4108710	class_cse59888883fall2026	B3	1	2831	0.786	COMPLETED (B3 pass 2 full run: 5,468 of 5,468 saved, 0 lost; its check passed, 1,318 of 1,367 records kept)	
+2026-12-14	4117161	class_cse59888883fall2026	B3	1	31	0.009	FAILED at 31 s (B3 training timing: snapshot_download refused v1's Qwen3 8B cache for lacking .gitattributes, LICENSE and README.md; fixed 7decf40)	
+2026-12-14	4117179	class_cse59888883fall2026	B3	1	0	0.000	CANCELLED by Slurm while pending (its afterok dependency 4117161 failed, as the chain intends)	

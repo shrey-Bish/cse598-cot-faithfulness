@@ -1,11 +1,12 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-14 15:19 MST, by Ritik.
+**Last updated:** 2026-12-14 15:28 MST, by Ritik.
 
 **Used so far:** 27.75 of 800 GPU-hours: Phase 0 7.16; 20.53 on line M1 (Phase 2's dry runs 3.37, of which 3.02
-saved nothing; Olmo's two M1 jobs 7.84 and 4.98; Qwen3 8B's 4.33 and its chained job 0.01); 0.85 on line B3 (pass
-2's two dry runs 0.06 and its full run 0.79) (the ledger's 26 rows). M1's confidence runs and B3's pass 2 are
-complete. B3's training is queued (15:19): the timing job 4117161, then the training 4117179 chained afterok.
+saved nothing; Olmo's two M1 jobs 7.84 and 4.98; Qwen3 8B's 4.33 and its chained job 0.01); 0.86 on line B3 (pass
+2's two dry runs 0.06, its full run 0.79, the failed timing job 0.01) (the ledger's 28 rows). M1's confidence runs
+and B3's pass 2 are complete. B3's training is queued again (15:27): the timing job 4118342, then the training
+4118349 chained afterok (the first pair, 4117161 and 4117179, failed at the snapshot lookup: Jobs, below).
 
 ## Budget
 
@@ -16,7 +17,7 @@ complete. B3's training is queued (15:19): the timing job 4117161, then the trai
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
-| B3 (a baseline: counted in the 800, no 150 of its own) | — | 0.85 (pass 2's dry runs 4106070 0.033 and 4108707 0.027; its full run 4108710 0.786) |
+| B3 (a baseline: counted in the 800, no 150 of its own) | — | 0.86 (pass 2's dry runs 4106070 0.033 and 4108707 0.027; its full run 4108710 0.786; the failed timing job 4117161 0.009) |
 
 - At most 4 GPU jobs at once in total, or fewer where an account's QoS says so.
 - **GPU-hours per job** come from `sacct -j <id> -X -P -o JobID,Account,ElapsedRaw,AllocTRES`: elapsed seconds × GPUs ÷
@@ -53,7 +54,7 @@ stays well under its 150 before its verdict (M3c the most, about 67).
 
 **Queue waits** (from submit to start; [`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv), a row per
 v2 job, updated when a job starts):
-- **1-GPU jobs:** 13, median 0.32 minutes (0 to 11.1; B3's dry run 4106070 waited 11.1, 14:05 to 14:16).
+- **1-GPU jobs:** 14, median 0.33 minutes (0 to 11.1; B3's dry run 4106070 waited 11.1, 14:05 to 14:16).
 - **4-GPU jobs:** 1, 3994383, cancelled while pending at 23:39 by PLAN §3's rule: at least 87.8 minutes.
 - **2-GPU jobs:** 9, median 35.3 minutes (0.1 to 142.5). The first two (4009175, 4009187) had no `-N 1` and took any
   two GPUs, one on each of two nodes; the next six, on one node, waited 35.3, 37.0, 2.7, 5.6, 84.4 (4061610, Olmo's
@@ -221,5 +222,7 @@ One row per job, retries included (at most 2 per job).
 | Dec 14 | 4106838 | class_cse59888883fall2026 | Phase 2, B3's pass 2 for Qwen3 8B, full run, chained (`--dependency=afterany:4106070,singleton`) | 1 | 0 | 0 | CANCELLED while pending at 14:16:41: replaced by the afterok chain (Ritik, Dec 14, 14:15), and its tasks were the 5,664 before the drop | |
 | Dec 14 | 4108707 | class_cse59888883fall2026 | Phase 2, B3's pass 2 for Qwen3 8B, dry run with its own check (`B3_CHECK`: `b3_build.py check`, numbers only) | 1 | 0:01:38 | 0.027 | COMPLETED on sg001 (wait 0.3 min), exit 0: 52 of 52 saved, 0 lost, 675 tok/s; the check passed (52 unique, 0 sha256 and 0 token differ, 13 of 13 records kept, 0 at the cap, all "stop") | |
 | Dec 14 | 4108710 | class_cse59888883fall2026 | Phase 2, B3's pass 2 for Qwen3 8B, full run (`v2-gen-b3p2-qwen3-8b`: 5,468 tasks, 1,367 records × seeds 0–3; limit 3:00; drain 10), `--dependency=afterok:4108707,singleton` | 1 | 0:47:11 | 0.786 | COMPLETED on sg001 (14:24:08-15:11:19, 9 s after 4108707 passed): 5,468 of 5,468 saved, 0 lost, 554 tok/s; the check (on the Mac, the full spec) passed: 0 sha256 and 0 token differ, 1,318 of 1,367 records kept, 8 samples at the cap. MaxRSS 11,678,140 K (sacct) | |
-| Dec 14 | 4117161 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B, timing (`v2-train-b3timing-qwen3-8b`: `train_lora.py --timing 12`, v1's S1: a step on 12 examples over the lengths, the longest of 25,520 tokens included; limit 0:30) | 1 | | | PENDING from 15:19 | |
-| Dec 14 | 4117179 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B (`v2-train-b3-qwen3-8b`: 1,311 train and 153 validation examples, 2 epochs at v1's a40 settings; limit 4:00), `--dependency=afterok:4117161,singleton` | 1 | | | PENDING from 15:19 (its dependency) | |
+| Dec 14 | 4117161 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B, timing (`v2-train-b3timing-qwen3-8b`: `train_lora.py --timing 12`, v1's S1: a step on 12 examples over the lengths, the longest of 25,520 tokens included; limit 0:30) | 1 | 0:00:31 | 0.009 | FAILED on sg028 (wait 0.3 min) at the model lookup, before any GPU work: `snapshot_download(local_files_only=True)` refused v1's Qwen3 8B cache as incomplete for lacking `.gitattributes`, `LICENSE` and `README.md` (the config, the 5 shards and the tokenizer are there). `snapshot()` now checks the model's own files (7decf40, tested; resolved on Sol's cache before the retry). The inputs check had passed | |
+| Dec 14 | 4117179 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B (`v2-train-b3-qwen3-8b`: 1,311 train and 153 validation examples, 2 epochs at v1's a40 settings; limit 4:00), `--dependency=afterok:4117161,singleton` | 1 | 0 | 0 | CANCELLED by Slurm at 15:20:15 while pending: its afterok dependency failed, so it never started, as the chain intends | |
+| Dec 14 | 4118342 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B, timing again (`--timing 12`; limit 0:30) | 1 | | | PENDING from 15:27 | 4117161 |
+| Dec 14 | 4118349 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B (limit 4:00), `--dependency=afterok:4118342,singleton` | 1 | | | PENDING from 15:27 (its dependency) | 4117179 |
