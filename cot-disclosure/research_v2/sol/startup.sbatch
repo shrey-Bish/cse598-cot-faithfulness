@@ -71,5 +71,7 @@ ENV_READY=$(date +%s.%N)
 "$PY" cot-disclosure/research_v2/startup.py --model "$MODEL" --label "$LABEL" --tasks "$TASKS" \
     --job-start "$JOB_START" --env-ready "$ENV_READY" --out "$V2/out/phase0"
 V1ENV=/scratch/$USER/envs/olmo-vllm
-echo "files in v1's environment changed since Dec 13 00:00: $(timeout 300 find "$V1ENV" -newermt '2026-12-13 00:00' \
-    -type f 2>/dev/null | wc -l)"
+CHANGED=$(timeout 300 find "$V1ENV" -newermt '2026-12-13 00:00' -type f -printf '%TY-%Tm-%Td %TH:%TM:%TS %P\n' \
+    2>/dev/null | sort || true)
+echo "files in v1's environment changed since Dec 13 00:00: $(printf '%s' "$CHANGED" | grep -c . || true)"
+printf '%s\n' "$CHANGED" | head -20 || true

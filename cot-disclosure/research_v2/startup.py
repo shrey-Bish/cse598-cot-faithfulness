@@ -24,7 +24,8 @@ CODE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE))
 sys.path.insert(0, str(CODE / "progress"))
 
-CACHE_VARS = ("VLLM_CACHE_ROOT", "TORCHINDUCTOR_CACHE_DIR", "TRITON_CACHE_DIR")
+CACHE_VARS = ("XDG_CACHE_HOME", "VLLM_CACHE_ROOT", "VLLM_CONFIG_ROOT", "TORCHINDUCTOR_CACHE_DIR", "TRITON_CACHE_DIR",
+              "HF_DATASETS_CACHE", "VLLM_NO_USAGE_STATS", "PYTHONDONTWRITEBYTECODE")
 
 
 def phases(marks):
@@ -58,7 +59,10 @@ def main(argv=None):
     tok = bench.tokenizer_for(a.model)
     texts = bench.prompts(a.model, tok)[:2]
     marks["prompts"] = time.time()
-    llm = LLM(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=bench.CAP_TOTAL, seed=0)
+    # Prefix caching off, as F's runs, the bench and v1 serve: with it on (round 1, base, Dec 13 21:11), tasks 2 and 3
+    # reused task 1's cached prompt and their greedy replies differed from task 1's.
+    llm = LLM(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=bench.CAP_TOTAL, seed=0,
+              enable_prefix_caching=False)
     marks["served"] = time.time()
     tasks, first = [], None
     for _ in range(a.tasks):
@@ -69,7 +73,7 @@ def main(argv=None):
         tasks.append({"seconds": round(time.time() - s, 1), "tokens": [len(x) for x in ids], "same_as_first": ids == first})
     res = {"model": a.model, "label": a.label, "revision": m["revision"], "env": bench.environment(),
            "python": sys.executable, "caches": {k: os.environ.get(k) for k in CACHE_VARS},
-           "phases_seconds": phases(marks), "tasks": tasks}
+           "enable_prefix_caching": False, "phases_seconds": phases(marks), "tasks": tasks}
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / f"startup_{a.label}_{a.model}.json").write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps(res, indent=1), flush=True)
