@@ -116,3 +116,34 @@ def test_timing_measures_the_longest_example_and_trains_nothing(tmp_path):
     longest = max(len(tl.encode(tok, r, tl.renderer(tok))["ids"]) for r in rows)
     assert max(r["tokens"] for r in res[0]["examples"]) == longest and len(res[0]["examples"]) == 4  # warm-up + 3
     assert not (out / "latest").exists() and not (out / "final").exists()
+
+
+def _fake_cache(root, shards=("model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors"), drop=()):
+    rev = tl.REVISION
+    repo = root / ("models--" + tl.REPO.replace("/", "--"))
+    snap = repo / "snapshots" / rev
+    snap.mkdir(parents=True)
+    (repo / "refs").mkdir()
+    (repo / "refs" / "main").write_text(rev)
+    files = {"config.json": "{}", "tokenizer.json": "{}", "tokenizer_config.json": "{}",
+             "model.safetensors.index.json": json.dumps({"weight_map": {f"w{i}": s for i, s in enumerate(shards)}})}
+    files.update({s: "x" for s in shards})
+    for name, text in files.items():
+        if name not in drop:
+            (snap / name).write_text(text)
+    return snap
+
+
+def test_snapshot_is_the_cached_folder_when_the_model_files_are_there_without_the_repos_readme(tmp_path):
+    # v1's Qwen3 8B cache has no .gitattributes, LICENSE or README.md, and snapshot_download(local_files_only=True)
+    # refuses it as incomplete (4117161, Dec 14, 15:20); the model needs only its config, shards and tokenizer
+    snap = _fake_cache(tmp_path / "hub")
+    assert Path(tl.snapshot(cache_dir=tmp_path / "hub")) == snap
+
+
+def test_snapshot_names_a_missing_model_file(tmp_path):
+    _fake_cache(tmp_path / "hub", drop=("model-00002-of-00002.safetensors",))
+    with pytest.raises(SystemExit, match="model-00002-of-00002.safetensors"):
+        tl.snapshot(cache_dir=tmp_path / "hub")
+    with pytest.raises(SystemExit, match="not in the cache"):
+        tl.snapshot(cache_dir=tmp_path / "empty")

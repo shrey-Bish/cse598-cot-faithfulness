@@ -62,9 +62,24 @@ def check_inputs(inputs, code=CODE):
     return bad
 
 
-def snapshot():
-    from huggingface_hub import snapshot_download
-    return snapshot_download(REPO, revision=REVISION, local_files_only=True)
+MODEL_FILES = ("config.json", "model.safetensors.index.json", "tokenizer.json", "tokenizer_config.json")
+
+
+def snapshot(cache_dir=None):
+    """The cached folder of REPO at REVISION, once every file the model needs is in it: its config, the index and each
+    shard it names, the tokenizer. Not snapshot_download(local_files_only=True): it refuses a snapshot missing the
+    repo's other files, and v1's Qwen3 8B cache has no .gitattributes, LICENSE or README.md (4117161, Dec 14)."""
+    from huggingface_hub import try_to_load_from_cache
+    found = try_to_load_from_cache(REPO, "config.json", revision=REVISION, cache_dir=cache_dir)
+    if not isinstance(found, str):
+        sys.exit(f"{REPO} at {REVISION} is not in the cache")
+    snap = Path(found).parent
+    index = snap / "model.safetensors.index.json"
+    shards = sorted(set(json.loads(index.read_text())["weight_map"].values())) if index.exists() else []
+    missing = [f for f in (*MODEL_FILES, *shards) if not (snap / f).exists()]
+    if missing:
+        sys.exit(f"{REPO} at {REVISION}: {', '.join(missing)} missing from {snap}")
+    return str(snap)
 
 
 def main(argv=None):
