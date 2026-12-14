@@ -424,8 +424,9 @@ def _rounded(p):
 
 
 def _calendars(rates, tokens, cuts, start):
-    """The calendar at Olmo's shape (most of the work), its jobs waiting the 1-GPU median ("expected") or the 4-GPU
-    median with the code days doubled ("slow"): 2-GPU jobs have no wait of their own yet."""
+    """The calendar at Olmo's shape (most of the work), its jobs waiting the median seen for jobs of the shape's GPUs
+    ("expected"; the smallest median if none of that size has run, as before Dec 14's 2-GPU dry runs) or the largest
+    median seen, with the code days doubled ("slow")."""
     import datetime
     r, t = {**RATES, **(rates or {})}, {**TOKENS, **(tokens or {})}
     meds = {g: median_wait(v)[0] for g, v in waits().items()}
@@ -433,7 +434,7 @@ def _calendars(rates, tokens, cuts, start):
     end = DRAIN * end_loss_minutes(r["olmo"], t["olmo"])
     ph = phase_hours(rates, tokens, cuts)
     out = {}
-    for name, g, scale in (("expected", min(meds), 1.0), ("slow", max(meds), 2.0)):
+    for name, g, scale in (("expected", gpus if gpus in meds else min(meds), 1.0), ("slow", max(meds), 2.0)):
         eff = shape(gpus, hours, STARTUP_MIN, end_min=end, wait_min=meds[g])["effective_gpus"]
         out[name] = {"effective_gpus": round(eff, 2), "wait_of": f"{g}-GPU median", "code_scale": scale,
                      "phases": {p: [a.strftime("%Y-%m-%d %H:%M"), b.strftime("%Y-%m-%d %H:%M")]
@@ -442,8 +443,8 @@ def _calendars(rates, tokens, cuts, start):
 
 
 def _shapes_with_waits(rates, tokens):
-    """Each shape considered in PLAN section 3, at the median wait seen for its GPUs a job (2-GPU jobs have none yet,
-    so they're shown at the 1-GPU and the 4-GPU medians)."""
+    """Each shape considered in PLAN section 3, at the median wait seen for its GPUs a job (a size with no wait seen yet
+    is shown at every size's median)."""
     ws = waits()
     meds = {g: median_wait(v) for g, v in ws.items()}
     r, t = {**RATES, **(rates or {})}, {**TOKENS, **(tokens or {})}

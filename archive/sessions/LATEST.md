@@ -163,3 +163,47 @@ STATE.md.
   - 4009187 `v2-gen-m1dry-qwen3-8b`, submitted 23:40:16.
   - They also measure the first 2-GPU waits.
 - **B3's Qwen3 8B data** comes after the confidence runs: its pass 1 uses their samples that end on the key.
+
+## 6. The dry runs failed; the runner fixed; the dry runs again (Dec 14, 01:21-01:32)
+
+- **The first dry runs ran to their 45-minute limit and saved nothing** (sacct TIMEOUT; no run file, no summary):
+  - 4009175 (Olmo): wait 7.7 minutes, start 23:47:51, engine ready 23:50:29, ended 00:33:02;
+  - 4009187 (Qwen3 8B): wait 55.1 minutes (it started 2.4 minutes after 4009175 ended, on the same nodes), engine
+    ready 00:38:17, ended 01:20:33;
+  - 3.01 GPU-hours on line M1 between them. The ledger is now 10.17 of 800.
+- **Why** (read in vLLM 0.31's own source on Sol, `v1/engine/llm_engine.py`, `input_processor.py`,
+  `output_processor.py`, `core_client.py`):
+  - `LLMEngine.add_request` returns an internal id, the id passed plus 8 random characters
+    (`assign_request_id`, "to ensure uniqueness"). Each `RequestOutput` carries the id passed in.
+  - `gen.py` keyed its live runs by the returned id. So every output was unknown and no run was saved.
+  - Once the engine had finished every run, `step()` → `get_output()` waited on an empty queue for ever. So the
+    runner never came back to its deadline check, and wrote no summary.
+  - The tests' fake engine returned the id it was given, so they didn't catch it.
+  - A separate problem: with `-G a100:2` and no `-N 1`, each job got one GPU on each of two nodes (sg005, sg016),
+    with `-c` and `--mem` counted per node. The script saw one GPU and ran one engine.
+- **The fix** (commit 426151d; pushed; synced to Sol, `V2_COMMIT`):
+  - runs are keyed by the id passed in;
+  - an output the loop didn't add stops the job at once (`stopped_by` "unknown_output");
+  - the loop never calls `step()` while the engine has nothing unfinished (`stopped_by` "engine_empty"), as vLLM's
+    own `LLM.generate` does;
+  - `gen.sbatch` and `startup.sbatch` ask for one node (`#SBATCH -N 1`).
+  - The fake engine now returns an internal id and raises where vLLM would block. With it, 11 of the 14 runner tests
+    failed before the fix; all pass after. Research v2's tests: 182 pass, 4 xfail.
+- **The dry runs again,** through `gate.py` (ok; live jobs 0, then 1), 2 GPUs on one node × 0:45, drain 10 minutes:
+  4027367 `v2-gen-m1dry-olmo` (submitted 01:27:00) and 4027395 `v2-gen-m1dry-qwen3-8b` (01:27:06). Both were pending
+  at 01:27. A watcher reports when they end.
+- **The waits and the calendar:**
+  - the first 2-GPU waits are 7.7 and 55.1 minutes, a median of 31.4 (`waits.tsv`). They were for any two GPUs, so a
+    one-node job may wait longer;
+  - `compute_plan._calendars` now waits each job its own size's median (2-GPU), not the 1-GPU one; test added;
+  - Phase 5 would end about Dec 25 (Dec 30 if slow, Dec 31 with reruns); at 16 hours of sessions a day, about Dec 29
+    (Jan 1 at the slow waits). Each is a day later than on Dec 13.
+  - Against 2 × 4 h at the 2-GPU median, 4 × 2 h breaks even at a 4-GPU wait of about 145 minutes for Qwen3 8B and
+    136 for Olmo. The one 4-GPU wait, at least 87.8, is a lower bound, so Qwen3 8B stays at 2 × 4 h.
+- **The projection** with the 3.0 spent: about 693, 7 under 700 and 107 under 800. M1 before its verdict, about 67.
+- **E1 at 01:30:** Thinking 461 and Instruct 593 saved, 0 errors. Instruct would end about Dec 15 02:00, and
+  Thinking on the morning of Dec 15.
+- **Slips:** two times were written before `date` was read and then corrected: COMPUTE's header (01:31 → 01:30) and
+  PLAN's shapes table (01:30 → 01:29). An `ssh sol` (the alias doesn't resolve here) failed with "Host key
+  verification failed"; the session's form, `ssh -o BatchMode=yes login.sol.rc.asu.edu`, worked. Nothing was changed
+  in `known_hosts`.

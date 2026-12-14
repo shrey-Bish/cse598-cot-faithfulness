@@ -1,15 +1,16 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-13 23:28 MST, by Ritik.
+**Last updated:** 2026-12-14 01:30 MST, by Ritik.
 
-**Used so far:** 7.16 of 800 GPU-hours, all Phase 0 (the ledger's 11 finished jobs; 3994383 is pending).
+**Used so far:** 10.17 of 800 GPU-hours: Phase 0 7.16, and 3.01 on line M1 for Phase 2's first two dry runs, which
+saved nothing (the ledger's 14 rows; two dry runs, 4027367 and 4027395, are pending).
 
 ## Budget
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 7.16 |
-| M1, before its validation verdict | 150 | 0 |
+| The whole phase | 800 | 10.17 |
+| M1, before its validation verdict | 150 | 3.01 (the failed dry runs) |
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
@@ -33,14 +34,16 @@ every method passes, after four cuts in his order:
 - B6's test is at three r;
 - B4's test is on Olmo only.
 
-The cuts are F's amendment 2 and E2's amendment 4. The margin is about 10 under 700 and 110 under 800. Each method
+The cuts are F's amendment 2 and E2's amendment 4. The margin is about 10 under 700 and 110 under 800; with the
+3.0 GPU-hours the failed dry runs spent (Dec 14), about 7 and 107. Each method
 stays well under its 150 before its verdict (M3c the most, about 67).
 
 **Queue waits** (from submit to start; [`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv), a row per
 v2 job, updated when a job starts):
 - **1-GPU jobs:** 10, median 0.25 minutes (0 to 8.1).
 - **4-GPU jobs:** 1, 3994383, cancelled while pending at 23:39 by PLAN §3's rule: at least 87.8 minutes.
-- **2-GPU jobs:** none yet.
+- **2-GPU jobs:** 2, 4009175 and 4009187, median 31.4 minutes (7.7 and 55.1). They had no `-N 1` and took any two
+  GPUs, one on each of two nodes, so a one-node job's wait may be longer.
 
 PLAN §3 uses the medians for the job shape and the calendar.
 
@@ -177,5 +180,7 @@ One row per job, retries included (at most 2 per job).
 | Dec 13 | 3992575 | class_cse59888883fall2026 | Phase 0, startup round 2, `all` (`v2-startup-all`, 0:45; packed, warm cache, 3 tasks) | 1 | 0:03:08 | 0.05 | COMPLETED: startup 134.5 s (unpack 12, imports 6, the engine 116: weights 89, compile 1.2 from the warm cache); 3 tasks the same | |
 | Dec 13 | 3994020 | class_cse59888883fall2026 | Phase 0, startup, `all4` (4 engines, `--procs 4`; 4 GPUs, 32 CPUs, 266 GB) | 4 | 0 | 0 | CANCELLED at 22:11 while pending: its reason turned to `QOSMaxCpuPerJobLimit`, though 32 CPUs is the QoS's maximum; resubmitted with 16 | |
 | Dec 13 | 3994383 | class_cse59888883fall2026 | Phase 0, startup, `all4` (the same, 16 CPUs) | 4 | 0 | 0 | CANCELLED at 23:39:44 while pending (87.8 minutes), by PLAN §3's rule, so that Phase 2's first jobs could go in. It waited for a whole free A100 node (4 GPUs, 48 CPUs, 515 GB); its reason alternated between Resources, `QOSMaxCpuPerJobLimit` at 16 CPUs (not explained) and nodes down, drained or reserved; `squeue --start` moved from 23:40 to 00:35. Not measured: a 4-GPU job's start | 3994020 |
-| Dec 13 | 4009175 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Olmo (`v2-gen-m1dry-olmo`: 5 questions × seeds 3–7, `gen.sbatch`, 2 engines, drain 10 min; limit 0:45, 16 CPUs, 138 GB) | 2 | | | submitted 23:40:11 | |
-| Dec 13 | 4009187 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`: 5 questions × seeds 0–7; the same shape) | 2 | | | submitted 23:40:16 | |
+| Dec 13 | 4009175 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Olmo (`v2-gen-m1dry-olmo`: 5 questions × seeds 3–7, `gen.sbatch`, drain 10 min; limit 0:45, 16 CPUs, 138 GB) | 2 | 45:11 | 1.506 | TIMEOUT, nothing saved. Started 23:47:51 (wait 7.7 min) on sg005 and sg016, one GPU each (no `-N 1`), so one engine ran. The engine was ready at 23:50:29 and generated, but `gen.py` keyed its runs by the id vLLM 0.31's `add_request` returns (the id passed plus 8 random characters), while outputs carry the id passed: every output was unknown, and once the engine had finished, `step()` waited for ever and the deadline check never came round. Fixed in 426151d. MaxRSS 17.6 GB | |
+| Dec 13 | 4009187 | class_cse59888883fall2026 | Phase 2, M1's confidence runs, dry run, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`: 5 questions × seeds 0–7; the same shape) | 2 | 45:09 | 1.505 | TIMEOUT, nothing saved, for the same reason. Started 00:35:24 (wait 55.1 min, 2.4 min after 4009175 ended, on the same two nodes); engine ready 00:38:17. MaxRSS 22.0 GB | |
+| Dec 14 | 4027367 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Olmo (`v2-gen-m1dry-olmo`; 426151d: runs matched by the id passed in, a stop on an unknown output or an empty engine, `-N 1`) | 2 | | | submitted 01:27:00 | 4009175 |
+| Dec 14 | 4027395 | class_cse59888883fall2026 | Phase 2, M1's confidence dry run again, Qwen3 8B (`v2-gen-m1dry-qwen3-8b`; the same) | 2 | | | submitted 01:27:06 | 4009187 |

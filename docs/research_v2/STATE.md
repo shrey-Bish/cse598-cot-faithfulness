@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-13 23:29 MST, by Ritik.
+**Last updated:** 2026-12-14 01:30 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -98,24 +98,31 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 
 ## Running
 
-- **Phase 2's dry runs** (M1's confidence runs, 5 questions a model; `gen.sbatch`, 2 GPUs, 0:45; line M1), on
-  `class_cse59888883fall2026`, submitted 23:40: **4009175** `v2-gen-m1dry-olmo` and **4009187**
-  `v2-gen-m1dry-qwen3-8b`. Output in `/scratch/ragarw68/cse598-v2/out/m1conf-dry`, with each job's summary
-  (`job_<id>_s<i>.json`).
+- **Phase 2's dry runs, second try** (M1's confidence runs, 5 questions a model; `gen.sbatch` at 426151d, 2 GPUs on
+  one node, 0:45; line M1), on `class_cse59888883fall2026`, submitted Dec 14, 01:27: **4027367** `v2-gen-m1dry-olmo`
+  and **4027395** `v2-gen-m1dry-qwen3-8b`, both pending at 01:27. Output in `/scratch/ragarw68/cse598-v2/out/m1conf-dry`,
+  with each job's summary (`job_<id>_s<i>.json`).
+- **The first try failed:** 4009175 and 4009187 ran to their 45-minute limit and saved nothing (3.01 GPU-hours).
+  - `gen.py` keyed its runs by the id vLLM 0.31's `add_request` returns (the id passed plus 8 random characters),
+    while outputs carry the id passed. So every output was unknown, and once the engine was empty, `step()` waited
+    for ever, before the deadline check.
+  - Without `-N 1`, each job also got one GPU on each of two nodes.
+  - Fixed in 426151d: runs matched by the id passed; a stop on an unknown output or an empty engine; `-N 1`. The
+    fake engine in the tests now behaves like vLLM's.
 - **3994383** (`v2-startup-all4`) was cancelled while pending at 23:39 (87.8 minutes; PLAN §3's rule).
 - **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
-  - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 287 saved at 23:29.
-  - Instruct: PID 20402 (its caffeinate 20404), from 20:52 after the resume test; 392 saved at 23:29.
+  - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 461 saved at 01:30 (Dec 14).
+  - Instruct: PID 20402 (its caffeinate 20404), from 20:52 after the resume test; 593 saved at 01:30.
   - Each run saved once, 0 errors.
   - Logs: `cot-disclosure/logs/e1_full_<setting>.log`.
   - Resumable: a rerun skips saved runs (tested).
   - To stop: kill those PIDs, never a pattern. To restart a setting: the same command, offline as above.
-  - About 1.2 Thinking and 1.75 Instruct runs a minute while both run (22:13-23:29). Instruct would end in about a
-    day, around Dec 15 00:00, and Thinking, with the four slots then, about Dec 15 midday. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
+  - About 1.4 Thinking and 1.7 Instruct runs a minute while both run (23:29-01:30). Instruct would end about Dec 15
+    02:00, and Thinking, with the four slots then, on the morning of Dec 15. If the Mac can't stay up, E1 on Sol is proposed as a dated amendment with its GPU-hour cost,
     and waits for Ritik's go.
 - **The pack (a):** done Dec 13, 19:36 (27 parts, 4.7 GB; 87,333 files, the environment's count; 8.81 GB).
-- **GPU-hours used:** 7.16 of 800, all Phase 0 (`research_v2/sol/ledger.tsv`).
+- **GPU-hours used:** 10.17 of 800: Phase 0 7.16, line M1 3.01 (the failed dry runs) (`research_v2/sol/ledger.tsv`).
 
 ## Next
 
@@ -164,8 +171,9 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 5. **Phase 2 (now; Ritik's go, Dec 13, 23:12):**
    - ~~the Sol generation runner~~ (done 23:39: `research_v2/gen.py`, `sol/gen.sbatch`; tested). All 530 Olmo
      prompts match v1's Step 6 prompts by sha256 and token count;
-   - the dry runs (5 questions a model), submitted 23:40 (4009175, 4009187). Next, read them: runs saved, tokens,
-     `prompt_tokens + max_tokens` within 32,768, no unknown outputs, the 2-GPU wait. Then the full runs at
+   - the dry runs (5 questions a model): the first try (4009175, 4009187) failed and was fixed (Running, above);
+     the second, 4027367 and 4027395, submitted Dec 14, 01:27. Next, read them: runs saved, tokens,
+     `prompt_tokens + max_tokens` within 32,768, no unknown outputs, the one-node 2-GPU wait. Then the full runs at
      2 GPUs × 4 h, Olmo 2,650 runs (about 20 GPU-hours) and Qwen3 8B 4,240 (about 9);
    - M1's confidence runs (Olmo: 5 more samples on v1's 530 training questions; Qwen3 8B: 8), at 2 GPUs × 4 h;
    - B3's Qwen3 8B training data;
@@ -194,14 +202,14 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    - To stop it: `touch /scratch/ragarw68/trackA/feeder.stop` (RUNBOOK §0), or remove the entry with `scrontab -e`.
      Ritik's call.
 7. **The CSE 598 allocation's end date** (Dec 13, 23:29). Sol doesn't show it to a user, and the calendar runs to
-   Dec 24 (Dec 29 if slow, Dec 31 with reruns). The spring 2026 CSE 579 class account is still among Ritik's accounts,
+   Dec 25 (Dec 30 if slow, Dec 31 with reruns; a day later than on Dec 13, from the first 2-GPU waits). The spring 2026 CSE 579 class account is still among Ritik's accounts,
    a sign that class accounts outlast their semester. Could Ritik confirm the date with the course staff or Research
    Computing?
 8. **Pending jobs beyond the 2** (Dec 13). `gate.py` counts running and pending jobs against Ritik's cap of 2, so
    no job can wait in the queue behind two running ones, and the GPUs sit idle between a job's end and the next
    submission. The QoS allows 10 submitted. May jobs wait in the queue beyond the 2 running (for example 2 running and
    up to 4 pending)? With the cap as it is, the calendar holds only while a session runs, and Phase 5 would end about
-   Dec 28 at 16 hours of sessions a day (PLAN §3).
+   Dec 29 at 16 hours of sessions a day (PLAN §3).
 
 ## Rules (the brief, Dec 13)
 

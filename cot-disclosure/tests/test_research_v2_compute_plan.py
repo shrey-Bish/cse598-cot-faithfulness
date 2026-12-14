@@ -234,6 +234,17 @@ def test_median_wait_of_a_pending_job_is_a_lower_bound():
 def test_waits_file_gives_the_medians_seen():
     ws = cp.waits()
     assert cp.median_wait(ws[1]) == (pytest.approx(0.25), False) and len(ws[1]) == 10
+    assert cp.median_wait(ws[2]) == (pytest.approx(31.4), False) and len(ws[2]) == 2         # Dec 13-14's dry runs
+
+
+def test_calendar_waits_its_own_shapes_median_when_there_is_one(monkeypatch):
+    rates, tokens = measured()
+    seen = {1: [(0.25, False)], 2: [(7.67, False), (55.13, False)], 4: [(87.8, True)]}
+    monkeypatch.setattr(cp, "waits", lambda path=None: seen)
+    cal = cp._calendars(rates, tokens, cp.ORDER, "2026-12-14")
+    assert cal["expected"]["wait_of"] == "2-GPU median" and cal["slow"]["wait_of"] == "4-GPU median"
+    monkeypatch.setattr(cp, "waits", lambda path=None: {g: v for g, v in seen.items() if g != 2})
+    assert cp._calendars(rates, tokens, cp.ORDER, "2026-12-14")["expected"]["wait_of"] == "1-GPU median"
 
 
 def test_calendar_runs_the_phases_one_after_another():

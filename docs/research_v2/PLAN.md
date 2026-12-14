@@ -65,8 +65,8 @@
 | 1b | The method code and unit tests, the item draws | none | Dec 13–15 |
 | 2 | Data: M1's confidence runs, B3's Qwen3 8B training data | Sol | Dec 14 (slow: to Dec 15) |
 | 3 | E1 (Voyager and Sol); B1, B3 and B0 on validation; B4's tuning; M3a; M4 | Sol, Voyager | Dec 14–17 (slow: Dec 15–19) |
-| 4 | M1, then M3b and M3c, each to its validation verdict (M2 isn't run: F's amendment 2) | Sol | Dec 17–19 (slow: Dec 19–23) |
-| 5 | F's test (read once), v2's E2, the reviewer-against-checker reading | Sol, Voyager | Dec 19–24 (slow: Dec 23–29) |
+| 4 | M1, then M3b and M3c, each to its validation verdict (M2 isn't run: F's amendment 2) | Sol | Dec 17–20 (slow: Dec 19–23) |
+| 5 | F's test (read once), v2's E2, the reviewer-against-checker reading | Sol, Voyager | Dec 20–25 (slow: Dec 23–30) |
 | — | The results against the pre-registered rules; a paper outline from what held | none | at Phase 5's end |
 
 **The job shape (Dec 13, from the bench and the startup measurements; the session log 2044, §7-8):**
@@ -99,7 +99,10 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 |---|---|---|---|
 | 1 | 10 | 0.25 minutes | 0 to 8.1 |
 | 4 | 1 (3994383, cancelled while pending) | at least 87.8 minutes | |
-| 2 | none yet | between the two; the first Phase 2 jobs measure it | |
+| 2 | 2 (4009175, 4009187: Phase 2's first dry runs, Dec 13-14) | 31.4 minutes | 7.7 to 55.1 |
+
+- **The 2-GPU waits** were for any two GPUs: those jobs had no `-N 1`, and each got one GPU on each of two nodes.
+  `gen.sbatch` now asks for one node, so a 2-GPU job's wait may be longer than these.
 
 - **3994383's** `squeue --start` moved from 23:40 to 00:14, then to 00:35. It was cancelled at 23:39 while
   still pending, by the rule below. Its reason alternates between Resources and QOSMaxCpuPerJobLimit, though it asks for 16 CPUs, under the
@@ -107,19 +110,19 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 - **A wait isn't billed, but it is time.** The GPUs doing work on average are the GPUs at once × (1 − the share
   lost) × the job's length / (its length + the wait) (`shape`'s `effective_gpus`):
 
-  | Shape, at the median wait of | Olmo | Qwen3 8B |
+  | Shape, at the median wait of its own size (Dec 14, 01:29) | Olmo | Qwen3 8B |
   |---|---|---|
-  | 4 × 2 h, the 4-GPU median (at least 70, at 23:22) | 4.49 | 4.82 |
-  | 2 × 4 h, the 1-GPU median | 3.78 | 3.91 |
-  | 2 × 4 h, the 4-GPU median | 2.92 | 3.02 |
-  | 1 × 8 h, the 1-GPU median | 1.94 | 1.98 |
+  | 4 × 2 h, the 4-GPU median (at least 87.8) | 4.11 | 4.41 |
+  | 2 × 4 h, the 2-GPU median (31.4) | 3.34 | 3.46 |
+  | 1 × 8 h, the 1-GPU median (0.25) | 1.94 | 1.98 |
 
 - **Olmo stays at 2 × 4 h.** 4 × 2 h would have more GPUs at work, but it loses 11%: about 17 GPU-hours more, which
   takes the projection to 706.9, over 700 (§4).
-- **Qwen3 8B: 4 × 2 h while the 4-GPU median wait stays under about 115 minutes,** the break-even against 2 × 4 h at
-  the 1-GPU median. Otherwise it's 2 × 4 h, which loses less (2.2%; the projection would be 688.1). The one 4-GPU
-  job waited at least 87.8 minutes and never started, so Qwen3 8B's Phase 2 jobs run at 2 × 4 h. The 4-GPU shape is
-  tried again only if a later 4-GPU job's wait brings the median under 115.
+- **Qwen3 8B: 4 × 2 h only while the 4-GPU median wait is known to be under the break-even** against 2 × 4 h at the
+  2-GPU median: about 145 minutes (136 for Olmo; about 115 when 2-GPU jobs were assumed to wait like 1-GPU ones).
+  Otherwise it's 2 × 4 h, which loses less (2.2%; the projection would be 688.1). The one 4-GPU job's 87.8 minutes
+  is a lower bound: it never started, so whether it is under the break-even isn't known. Qwen3 8B's Phase 2 jobs run
+  at 2 × 4 h; a 4-GPU job is tried again only when one more 4-GPU wait would settle it.
 - **3994383 stayed queued while it cost nothing.** Still pending when Phase 2's first jobs were ready, it was
   cancelled (an own v2 job, 23:39:44), and its wait recorded as a lower bound.
 
@@ -131,30 +134,33 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
   - the days of code, dry runs and verdicts the jobs don't overlap: half a day for Phase 2, a day each for Phases 3
     and 4, half a day for Phase 5.
 
-| Phase | Expected: 2-GPU jobs wait like 1-GPU ones (3.8 GPUs at work) | Slow: they wait like the 4-GPU job, and code takes twice as long (2.9) |
+| Phase | Expected: 2-GPU jobs wait the 2-GPU median, 31.4 minutes (3.3 GPUs at work) | Slow: they wait like the 4-GPU job, and code takes twice as long (2.8) |
 |---|---|---|
 | 2 | Dec 14 | Dec 14 – Dec 15 |
 | 3 | Dec 14 – Dec 17 | Dec 15 – Dec 19 |
-| 4 | Dec 17 – Dec 19 | Dec 19 – Dec 23 |
-| 5 | Dec 19 – Dec 24 | Dec 23 – Dec 29 |
+| 4 | Dec 17 – Dec 20 | Dec 19 – Dec 23 |
+| 5 | Dec 20 – Dec 25 | Dec 23 – Dec 30 |
 
-- **Phase 5 would end about Dec 24, and by Dec 29 in the slow case, if the GPUs are kept busy (below).** Reruns that used the whole margin (about 110
-  GPU-hours to 800) would add about a day and a half to the slow case, to about Dec 31.
+- **Phase 5 would end about Dec 25, and by Dec 30 in the slow case, if the GPUs are kept busy (below).** These moved a
+  day on Dec 14 (from Dec 24 and Dec 29), when the first 2-GPU waits replaced the 1-GPU median. Reruns that used the
+  whole margin (about 107 GPU-hours to 800) would take the slow case to about Dec 31.
 - **Assumed:**
   - the GPUs are kept busy. `gate.py` allows 2 live jobs, running or pending (Ritik's cap), so jobs can't be queued
     ahead: the next one goes in when one ends. A watcher in a running session does that, through `gate.py`, and only
     after its chain's last job saved runs. Hours with no session leave the GPUs idle. At 16 hours of sessions a day,
-    the expected case's 3.8 GPUs at work fall to about 2.5, below the slow case's 2.9. Phase 5 would then end about
-    Dec 28, or Dec 31 with the slow case's waits.
+    the expected case's 3.3 GPUs at work fall to about 2.2, below the slow case's 2.8. Phase 5 would then end about
+    Dec 29, or Jan 1 with the slow case's waits.
   - The QoS itself allows 10 submitted jobs. Letting pending jobs wait beyond the 2 (2 running, more queued) would
     remove the idle hours. That is Ritik's decision (STATE's question 8);
-  - the dry runs pass the first time;
+  - the dry runs pass on their second try. The first two (4009175, 4009187) ran to their limit and saved nothing:
+    the runner keyed its runs by the id vLLM returns, not the one passed in (fixed Dec 14, commit 426151d). They
+    cost 3.0 GPU-hours and about 2 hours;
   - no Sol outage.
 - **The CSE 598 allocation's end date isn't known.**
   - Sol doesn't show it to a user: `sacctmgr show account` is refused, and `myaccounts` lists no dates.
   - One sign that it outlasts the semester: the spring 2026 class account for CSE 579 is still among Ritik's Sol
     accounts in December.
-  - Ritik could confirm the date with the course staff or ASU Research Computing. If it ends before Dec 31, Phase 5
+  - Ritik could confirm the date with the course staff or ASU Research Computing. If it ends before Jan 1, Phase 5
     is the part at risk.
 
 ## 4. Compute
@@ -270,6 +276,9 @@ if all four hold; otherwise cut M2 first, keeping M1, M3 and M4 whole, then the 
   - **Cut 2 on Olmo instead** would save about 22 fewer (711.9 after cut 4), over 700.
 - **The margin:** about 10 under 700, and 110 (14%) under the 800 budget, for reruns and failures. The jobs' start and
   end are about 19 of the 690 (Olmo 15, Qwen3 8B 3).
+- **Spent outside the plan so far** (Dec 14): Phase 2's first two dry runs, 3.0 GPU-hours on line M1, which saved
+  nothing (their runs are still to make). With them the projection is about 693: 7 under 700, 107 under 800. M1
+  before its verdict: about 67.
 - **Each method before its verdict** (`before_verdict`; F §9's cap is 150), all well under:
 
   | M1 | M3a | M3b | M3c | M4 | M2 |
