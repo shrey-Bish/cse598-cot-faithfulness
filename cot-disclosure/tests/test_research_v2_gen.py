@@ -24,15 +24,22 @@ class Clock:
 
 class Params:
     top_p, top_k = 0.95, 20
-    temperature = seed = max_tokens = output_kind = None
+    temperature = seed = max_tokens = output_kind = logprobs = None
 
     def clone(self):
         return copy.copy(self)
 
 
 class C:
-    def __init__(self, text, token_ids, finish_reason):
-        self.text, self.token_ids, self.finish_reason = text, token_ids, finish_reason
+    def __init__(self, text, token_ids, finish_reason, logprobs=None):
+        self.text, self.token_ids, self.finish_reason, self.logprobs = text, token_ids, finish_reason, logprobs
+
+
+class LP:
+    """vLLM's Logprob: a token's log-probability and its rank."""
+
+    def __init__(self, logprob, rank):
+        self.logprob, self.rank = logprob, rank
 
 
 class Out:
@@ -51,13 +58,15 @@ class Engine:
     every live request gets one token ("t"); a request finishes after `length(seed)` tokens. Each step takes `step_s`
     seconds of the fake clock. rename: outputs carry an id that wasn't passed in; drop: requests are lost."""
 
-    def __init__(self, clock, length=lambda seed: 3, step_s=1.0, rename=False, drop=False):
+    def __init__(self, clock, length=lambda seed: 3, step_s=1.0, rename=False, drop=False, temperature=0.6):
         self.clock, self.length, self.step_s, self.rename, self.drop = clock, length, step_s, rename, drop
-        self.live, self.added, self.max_live, self.steps = {}, [], 0, 0
+        self.temperature = temperature
+        self.live, self.added, self.max_live, self.steps, self.params = {}, [], 0, 0, []
 
     def add_request(self, rid, prompt, p, lora_request=None):
-        assert p.output_kind == "delta" and p.temperature == 0.6
+        assert p.output_kind == "delta" and p.temperature == self.temperature
         self.added.append((rid, p.seed, p.max_tokens))
+        self.params.append(p)
         self.loras = getattr(self, "loras", []) + [lora_request]
         if not self.drop:
             self.live[rid + "#x" if self.rename else rid] = {"p": p, "n": 0, "first": True}
@@ -76,7 +85,8 @@ class Engine:
         for rid, st in list(self.live.items()):
             st["n"] += 1
             done = st["n"] >= self.length(st["p"].seed)
-            outs.append(Out(rid, C("t", [7], "stop" if done else None), done, [1, 2, 3] if st["first"] else None))
+            lps = [{7: LP(-0.25, 1), 9: LP(-1.5, 2)}] if st["p"].logprobs else None     # each delta's own positions
+            outs.append(Out(rid, C("t", [7], "stop" if done else None, lps), done, [1, 2, 3] if st["first"] else None))
             st["first"] = False
             if done:
                 del self.live[rid]
@@ -320,3 +330,28 @@ def test_the_cli_reads_lora_names_and_paths():
     assert gen.parse_loras(["b3=out/b3-train-qwen3-8b/final/adapter"]) == {"b3": "out/b3-train-qwen3-8b/final/adapter"}
     with pytest.raises(SystemExit, match="NAME=PATH"):
         gen.parse_loras(["b3"])
+
+
+def test_a_run_asking_for_logprobs_saves_its_prompt_and_token_ids_and_top_logprobs(tmp_path):
+    # B3's serving check (designs/B_baselines.md, Dec 15): vLLM's greedy tokens and their top log-probabilities, kept
+    # with the run (numbers; the ids are model text, so they stay in the gitignored outputs)
+    clock = Clock()
+    eng = Engine(clock, temperature=0.0)
+    rs = [{**r, "temperature": 0.0, "max_tokens": 20, "logprobs": 5} for r in runs(2, task="lorachk")] + runs(1)
+    for r in rs[2:]:
+        r["temperature"] = 0.0
+    s = go(rs, tmp_path, clock, eng)
+    assert s["finished"] == 3 and [p.logprobs for p in eng.params] == [5, 5, None]
+    r = gen.saved(tmp_path, "lorachk", "olmo")["lorachk:olmo:q0:3"]
+    assert r["logprobs"] == 5 and r["prompt_token_ids"] == [1, 2, 3] and r["token_ids"] == [7, 7, 7]
+    assert r["top_logprobs"] == [[[7, -0.25, 1], [9, -1.5, 2]]] * 3
+    plain = gen.saved(tmp_path, "m1conf", "olmo")["m1conf:olmo:q0:3"]
+    assert not {"logprobs", "prompt_token_ids", "token_ids", "top_logprobs"} & set(plain)
+
+
+def test_a_tasks_file_keeps_a_runs_adapter_and_logprobs_fields_only_when_it_has_them(tmp_path):
+    rs = runs(1) + [{**runs(1, task="b3val")[0], "lora": "b3", "lora_sha256": "ab" * 32, "logprobs": 5}]
+    gen.write_runs(tmp_path / "t.jsonl.gz", rs)
+    got = gen.load_runs([tmp_path / "t.jsonl.gz"])
+    assert set(got[0]) == set(gen.FIELDS)
+    assert set(got[1]) == set(gen.FIELDS) | {"lora", "lora_sha256", "logprobs"} and got[1]["logprobs"] == 5

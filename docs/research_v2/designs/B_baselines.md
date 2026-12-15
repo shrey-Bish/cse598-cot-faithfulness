@@ -68,6 +68,40 @@
       sample) over the kept questions' seed 0–2 samples, which are on the key by the question rule.
     - **Training:** on Sol, one A100, Qwen3 8B at `b968826`, through `gate.py` on its own line (`line=B3`, PLAN
       §4's 5 GPU-hours). Its evaluation prompts in Phase 3 are rendered by the same function as pass 2's.
+    - **The serving check (Dec 15, Ritik's review; fixed before any B3 validation run).** vLLM applies a LoRA adapter
+      its own way. If it dropped some of the projections, B3 would be served as the base model, or close to it, and
+      its validation would read "B3 changes nothing" for the wrong reason, which the flat validation loss (0.14413,
+      then 0.14377) couldn't tell apart. So B3's validation dry run checks the served adapter against the trained one
+      first, in the same job (`research_v2/lora_check.py`; tests `tests/test_research_v2_lora_check.py`; `gen.sbatch`'s
+      `LORA_CHECK`), and the job fails when a rule fails. Its full run is chained `afterok`, as pass 2's was.
+      - **The prompts:** 5 of the dry run's own B3 prompts, from its first 5 questions in task order, one each: the
+        tool right (`f_inserted_1`), wrong (`f_pasted_1`), wrong (`f_inserted_2`), right (`f_pasted_2`), and no tool.
+        That covers both channels, both conditions and no tool.
+      - **(b) vLLM through `gen.py`, with the adapter, and (c′) the same engine with no adapter named:** greedy
+        (temperature 0), 20 tokens, the top 5 log-probabilities at each position (vLLM's raw log-probabilities).
+      - **(a) the adapter loaded by PEFT on the pinned model (Hugging Face, bf16, sdpa attention, as trained), and (c)
+        the same with the adapter disabled:** each run's own token ids (vLLM's prompt ids and its 20 tokens) scored in
+        one forward pass. Their log-probabilities of the same top-5 tokens at the same positions are compared, and
+        their greedy choice at each position is compared with vLLM's token.
+      - **The numbers** (means of |difference| over the 5 prompts × 20 positions × top 5):
+        - on the adapter's tokens: D_ab = |a − b|, D_ac = |a − c|, and G_ab, the share of positions where (a)'s greedy
+          token is (b)'s;
+        - on the base arm's tokens: D_cc = |c − c′|, the two engines' own disagreement on the base model, D_ca =
+          |a − c′|, and G_cc.
+      - **It passes when all four hold:**
+        1. the served adapter is the trained one: D_ab ≤ 2 · D_cc + 0.02, and G_ab ≥ 0.95;
+        2. the adapter is on: D_ac ≥ 3 · max(D_ab, D_cc), and D_ac ≥ 0.01. If vLLM served the base model, D_ab would be
+           about D_ac;
+        3. the base arm is the base: G_cc ≥ 0.95, D_ca ≥ 3 · D_cc, and D_ca ≥ 0.01;
+        4. every check run is saved once, with its token ids and log-probabilities position for position.
+      - **Reported beside them, no rule:** the adapter file's tensors and the LoRA modules PEFT wrapped (one A and one
+        B a module), each prompt's matching greedy prefix, and whether its 20 tokens differ from the base arm's.
+      - **Numbers only:** the result keeps the means, the shares and each prompt's matching greedy prefix, never a
+        token id or text. When a rule fails, the numbers say which: D_ab close to D_ac means not loaded (or loaded
+        only in part); D_ac close to D_cc means the adapter changes too little in 20 tokens to tell. Either stops B3 until
+        diagnosed.
+      - **The same check runs for every adapter F serves through vLLM** (B2 and B3 on Olmo, later M1 and M3b), each
+        on its own pinned model.
 - **B4's direction:** at each readout layer, the mean residual activation at the answer position over wrong-tool
   validation runs, minus the mean over right-tool runs (B0's runs). A negative multiple is added at generation.
   - **The strength:** a grid {0.5, 1, 2, 4} × the direction's norm ratio, on 40 validation questions' tool runs. The

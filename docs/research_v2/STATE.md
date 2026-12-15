@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-14 19:04 MST, by Ritik.
+**Last updated:** 2026-12-15 11:45 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -17,6 +17,10 @@
 **Phases 0 and 1 are done. Phase 1b (the method code) is done except the pieces that need generated text. Phase 2
 starts Dec 14, on Ritik's budget rule (Dec 13, 23:12): about 690 GPU-hours after four cuts (PLAN §4; F's amendment 2,
 E2's amendment 4).** E2's items are drawn (Phase 2's first step).
+
+**Dec 15: Phase 2 is done (Dec 14). E1's two Voyager settings are read (11:34; [`results/e1_voyager_note.md`](results/e1_voyager_note.md)).
+Phase 3's code is under way: LoRA in `gen.py`, B3's serving check, then F's runner. Sol waits for Ritik to reconnect
+(open question 10).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -188,7 +192,12 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
       step, peak 33.97 GB; validation loss 0.14413 (epoch 1) and 0.14377 (epoch 2), so epoch 2 chosen; the adapter
       in `out/b3-train-qwen3-8b/final/adapter` (sha256 `6d0dca44…`; rank 16, alpha 32, the 7 projections, on the
       pinned snapshot). Every output copied to the Mac, sha256 matching.
-- **E1 on Voyager:** `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
+- **E1 on Voyager, done and read (Dec 15, 11:34):** 3,000 runs each saved, then `e1_report.py` once
+  ([`results/e1_voyager.json`](results/e1_voyager.json), [`results/e1_voyager_note.md`](results/e1_voyager_note.md)).
+  H3 (role: tool turn > user turn) holds in both; H1 doesn't hold; H2 and H4 reversed. Instruct ended Dec 14, 19:29;
+  Thinking's first pass ended Dec 15, 11:26 with 10 network failures (a Voyager outage), made again 11:33.
+  The record of the run, kept:
+  `e1_run.py --run --settings <setting>` on the Mac, 3,000 runs each, under caffeinate, offline
   (`HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1`).
   - Thinking: PID 58866 (its caffeinate 58870), from 19:35; 461 saved at 01:30 (Dec 14).
   - Instruct: PID 20402 (its caffeinate 20404), from 20:52 after the resume test; 593 saved at 01:30.
@@ -216,8 +225,9 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 2. ~~**The startup measurements**~~ (Dec 13, 21:11-22:09; the session log 2044, §7): 1,003 s (`base`) to 134.5 s
    (`all`: the packed environment, the warm cache). The job shape is in PLAN §3. Still to read: `all4` (3994383, 4
    engines on 4 GPUs, pending for a whole free node).
-3. **E1's reading:** when both Voyager settings have their 3,000 runs, once:
-   `python research_v2/e1_report.py --out ../docs/research_v2/results/e1_voyager.json`.
+3. ~~**E1's reading:**~~ done Dec 15, 11:34, once, when both Voyager settings had their 3,000 runs:
+   `python research_v2/e1_report.py --out ../docs/research_v2/results/e1_voyager.json` (the note:
+   [`results/e1_voyager_note.md`](results/e1_voyager_note.md)). E1's Sol settings come in Phase 3.
 4. **Phase 0's steps, kept for the record ((a)–(e) done Dec 13, except the trl environment):**
    - **(a) Check the connection:** `ssh -O check login.sol.rc.asu.edu` (or the `sol` alias, if Ritik adds it). If it's
      down or asks for anything, stop and ask.
@@ -265,8 +275,18 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 6. **Phase 3 (next; the brief: cheap first, E1 with the baselines, M3a and M4):** B0, B1 and B3 on validation; B4's
    grid; M3a and M4 on validation; E1's Sol part. Each runs a dry run of 5 items a cell first, then the full run.
    The code these need first (Phase 1b, PLAN: to Dec 15):
-   - **a task writer for F's runs:** `f_runs.py` builds each system's runs and prompts but writes no `gen.py` tasks
-     and has no command line yet;
+   - **F's runner (next):** `f_runs.py` builds each system's runs and prompts but writes no `gen.py` tasks. F §4
+     runs each model at v1's (Olmo, the A39 design) and Track B's (Qwen3 8B) generation settings, and both answer a
+     tool call in the final answer and continue, at most 2 more rounds (`finetune/continuation.continue_to_answer`;
+     Track B's `run_tool_loop`); Olmo's also go on past a call quoted in its reasoning. `gen.py` makes one pass. So
+     F's runs need those rounds in `gen.py`'s engine loop, v1's rules unchanged, written into
+     [`designs/F_runs.md`](designs/F_runs.md) before any F run, with the task writer;
+   - ~~**B3's serving check**~~ (Ritik's review, Dec 15; code and tests done 11:38): B3's validation dry run checks
+     the adapter vLLM serves against the trained one (PEFT on the pinned model) and the base, on 5 of its own
+     prompts, and fails the job when a rule fails ([`designs/B_baselines.md`](designs/B_baselines.md), "The serving
+     check"; `research_v2/lora_check.py`, 12 tests; `gen.py` saves a run's top log-probabilities when it asks;
+     `gen.sbatch`'s `LORA_CHECK`). Before its first job: check how vLLM 0.31 on Sol returns log-probabilities with
+     delta outputs (`gen.top_logprobs` reads a dict a position);
    - ~~**LoRA in `gen.py`**~~ (done Dec 14, 19:08): a run may name an adapter (`lora`, `lora_sha256`); `gen.py run
      --lora NAME=PATH` (from `gen.sbatch`'s `GEN_LORA`) checks the adapter's sha256 against the runs' before the
      engine loads, turns vLLM's LoRA on only then, sends each run with its adapter and saves the adapter's name and
@@ -313,6 +333,9 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    doesn't resolve from the Mac (other names do). Could Ritik reconnect (the ASU network or VPN, then the shared
    `ssh` connection)? Then: read Qwen3 8B's dry run (4033876), submit its full M1 runs, and keep Olmo's M1 jobs going
    (4033879, then the next as each ends).
+10. **The Sol connection is down** (Dec 15, 11:25). The shared connection is closed and a new login asks for Duo,
+    which this session never handles (the brief). Could Ritik reconnect it (`ssh -M` to `login.sol.rc.asu.edu`)? No v2
+    job was live. Until then the Mac-side code goes on (F's runner); every Sol step waits.
 
 ## Rules (the brief, Dec 13)
 
@@ -360,6 +383,6 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 | | What | Status |
 |---|---|---|
 | F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1); runs and read coded; no run |
-| E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); no run |
+| E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); Voyager's two settings read Dec 15 (H3 holds in both; H1 no; H2, H4 reversed); Sol's four in Phase 3 |
 | E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); no run |
 | E5 | the disclosure judge against Ritik's labels and a second labeller | pre-registered Dec 13; needs question 4 (labeller 2); no run |

@@ -73,6 +73,17 @@ echo "unpacked $GOT files to $LOCAL at $(date +%T)"
 # space-separated for more than one; gen.py checks each against the runs' lora_sha256 before loading the engine.
 LORA_ARGS=()
 for x in ${GEN_LORA:-}; do LORA_ARGS+=(--lora "$x"); done
+# The serving check of an adapter (designs/B_baselines.md, Dec 15): sbatch --export=ALL,GEN_LORA=...,LORA_CHECK=<the
+# check's tasks in $V2> (research_v2/lora_check.py tasks). Its 10 runs go through these engines with the rest; after
+# them, lora_check.py scores them with the training Python on the first GPU and fails the job when a rule fails, so a
+# full run chained --dependency=afterok:<this job> starts only after a check that passed.
+if [ -n "${LORA_CHECK:-}" ]; then
+    case "$LORA_CHECK" in /*) ;; *) LORA_CHECK=$V2/$LORA_CHECK ;; esac
+    [ -f "$LORA_CHECK" ] || { echo "no check tasks file $LORA_CHECK" >&2; exit 1; }
+    [ ${#LORA_ARGS[@]} -gt 0 ] || { echo "LORA_CHECK needs GEN_LORA" >&2; exit 1; }
+    [ -x "$V2/envs/train/bin/python" ] || { echo "no training Python for the check" >&2; exit 1; }
+    TASKS+=("$LORA_CHECK")
+fi
 PIDS=()
 for i in $(seq 0 $((PROCS - 1))); do
     CUDA_VISIBLE_DEVICES=${GPU[$i]} "$PY" cot-disclosure/research_v2/gen.py run --model "$MODEL" --tasks "${TASKS[@]}" \
@@ -89,5 +100,9 @@ if [ -n "${B3_CHECK:-}" ]; then
     # --dependency=afterok:<this job>, starts only after a dry run that passed (Ritik, Dec 14). sbatch
     # --export=ALL,B3_CHECK=<spec in $V2> sets it.
     "$PY" cot-disclosure/research_v2/b3_build.py check --spec "$B3_CHECK" --out "$OUT"
+fi
+if [ -n "${LORA_CHECK:-}" ]; then
+    CUDA_VISIBLE_DEVICES=${GPU[0]} "$V2/envs/train/bin/python" cot-disclosure/research_v2/lora_check.py score \
+        --tasks "$LORA_CHECK" --out "$OUT" "${LORA_ARGS[@]}" --result "$OUT/lora_check_$SLURM_JOB_ID.json"
 fi
 echo "done at $(date +%T)"

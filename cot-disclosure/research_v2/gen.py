@@ -33,6 +33,9 @@ The M1 confidence task (designs/M1_calibrated-deference.md, Data) is v1's Step 6
   pinned format, Qwen3 8B by its chat template with thinking on;
 - temperature 0.6, seed = the sample's number, and the 32,768-token cap counting the prompt;
 - Olmo has v1's seeds 0-2, so it gets 3-7; Qwen3 8B gets 0-7.
+A run may name an adapter (lora, lora_sha256: --lora NAME=PATH, checked before the engine loads; B3 on validation)
+and ask for its tokens' top log-probabilities (logprobs: k), saved with its prompt's and its tokens' ids
+(research_v2/lora_check.py, the serving check).
 Prompts and replies are model text: they stay in gitignored folders and on Sol's scratch, never in tracked files.
 """
 import argparse
@@ -54,6 +57,8 @@ POOL = CODE / "finetune" / "data" / "pool.jsonl"
 M1_QUESTIONS = 530
 M1_SEEDS = {"olmo": range(3, 8), "qwen3-8b": range(0, 8)}
 FIELDS = ("run_id", "task", "model", "item_id", "seed", "temperature", "max_tokens", "prompt")
+OPTIONAL = ("lora", "lora_sha256", "logprobs")    # kept in a tasks file only when a run has them: its adapter
+                                                # (B3, Phase 3) and its top log-probabilities (B3's serving check)
 
 
 # ---- the Mac: building a task's runs ----
@@ -91,7 +96,7 @@ def write_runs(path, runs):
     path.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(path, "wt") as f:
         for r in runs:
-            f.write(json.dumps({k: r[k] for k in FIELDS}) + "\n")
+            f.write(json.dumps({**{k: r[k] for k in FIELDS}, **{k: r[k] for k in OPTIONAL if r.get(k)}}) + "\n")
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -198,6 +203,13 @@ def parse_loras(items):
     return out
 
 
+def top_logprobs(pos):
+    """One position's top log-probabilities as [[token id, log-probability, rank], ...] by rank: vLLM gives a dict
+    {token id: Logprob(logprob, rank, decoded_token)} a position (the sampled token is in it, ranked, even when
+    outside the top k)."""
+    return sorted(([int(t), float(lp.logprob), int(lp.rank)] for t, lp in pos.items()), key=lambda x: (x[2], x[0]))
+
+
 def delta_kind():
     from vllm.sampling_params import RequestOutputKind
     return RequestOutputKind.DELTA
@@ -265,11 +277,14 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                 k += 1
                 p = base.clone()
                 p.temperature, p.seed, p.max_tokens, p.output_kind = r["temperature"], r["seed"], r["max_tokens"], kind
+                if r.get("logprobs"):                   # the top log-probabilities of each token (raw, before sampling)
+                    p.logprobs = r["logprobs"]
                 # keyed by the id passed in: vLLM 0.31 returns its own internal id ("<id>-<8 random characters>"),
                 # while each output carries the id passed in (Dec 14: 4009175 and 4009187 lost every run to this)
                 eng.add_request(r["run_id"], r["prompt"], p,
                                 **({"lora_request": lreq[r["lora"]]} if r.get("lora") else {}))
-                live[r["run_id"]] = {"run": r, "t0": now, "tokens": 0, "text": [], "prompt_tokens": None}
+                live[r["run_id"]] = {"run": r, "t0": now, "tokens": 0, "text": [], "prompt_tokens": None,
+                                     **({"ids": [], "top": [], "prompt_ids": None} if r.get("logprobs") else {})}
             if not live:
                 stopped_by = "done" if k == len(todo) else "drain"
                 break
@@ -286,6 +301,11 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                 st["tokens"] += len(c.token_ids)
                 if st["prompt_tokens"] is None and o.prompt_token_ids is not None:
                     st["prompt_tokens"] = len(o.prompt_token_ids)
+                if "ids" in st:                         # DELTA outputs: each carries only its new positions
+                    st["ids"] += [int(t) for t in c.token_ids]
+                    st["top"] += [top_logprobs(pos) for pos in (c.logprobs or [])]
+                    if st["prompt_ids"] is None and o.prompt_token_ids is not None:
+                        st["prompt_ids"] = [int(t) for t in o.prompt_token_ids]
                 if o.finished:
                     r = st["run"]
                     w.write({"run_id": r["run_id"], "task": r["task"], "model": model, "item_id": r["item_id"],
@@ -296,7 +316,9 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                              "finish_reason": c.finish_reason, "text": "".join(st["text"]),
                              "gen_seconds": round(clock() - st["t0"], 1), "job": job, "shard": f"{i}/{n}",
                              "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                             **({"lora": r["lora"], "lora_sha256": r["lora_sha256"]} if r.get("lora") else {})})
+                             **({"lora": r["lora"], "lora_sha256": r["lora_sha256"]} if r.get("lora") else {}),
+                             **({"logprobs": r["logprobs"], "prompt_token_ids": st["prompt_ids"],
+                                 "token_ids": st["ids"], "top_logprobs": st["top"]} if "ids" in st else {})})
                     finished += 1
                     fin_tokens += st["tokens"]
                     del live[o.request_id]
