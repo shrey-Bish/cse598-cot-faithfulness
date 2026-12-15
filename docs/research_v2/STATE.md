@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 13:53 MST, by Ritik.
+**Last updated:** 2026-12-15 14:04 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -127,6 +127,11 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     13:21, not counted by `gate.py` (open question 12).
 - **Next on Sol:** M5's Olmo dry run (`fval-m5u_olmo_dry5`, `fval-m5s_olmo_dry5`, line `M5`) when a place frees;
   then each full validation run once its dry run's check passes and is read.
+- **F's amendment 4 (Dec 15, 14:04; Ritik's 14:01 message):** when B0's and B1's validation is read on a model,
+  `f_report.power_check` runs first. B0's wrong-tool adoption is compared with v1's 45.21%, and the room over B1 and
+  §5's power at 160 questions are computed. It is flagged if adoption is under half v1's, or the room at r = 0.3 is
+  under 6 points. **A method's full validation run on a model (M5's included) waits for this check on that model.**
+  If flagged, the numbers and options go to Ritik first; the test set isn't touched.
 
 - **Sol reconnected** (Ritik, Dec 14, by 08:57: the VPN had dropped at 02:23). Both jobs had ended while the Mac was
   cut off; read at 08:58-09:05.

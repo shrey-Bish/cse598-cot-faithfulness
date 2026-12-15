@@ -77,3 +77,72 @@ def test_readings_and_validation():
     m3c = out["methods"]["M3c"]
     assert m3c["reading"] == "no better" and not m3c["validation"]["passes"]
     json.dumps(out)                            # numbers, ids, readings and reasons only
+
+
+# ---------------------------------------------------------------- M5 (F's amendment 3): read as a method
+def test_m5s_arms_are_read_as_methods_with_b0s_no_tool_runs():
+    recs, _ = world()
+    recs += runs("M5u", lambda s: s["answer"]) + runs("M5s", follows)       # M5u resists every wrong tool; M5s is B1
+    out = f_report.summary(recs, n=200)
+    allr = recs + f_report.derived(recs)
+    for arm in f_runs.DEMOTED:
+        assert arm in f_report.METHODS and arm in out["methods"]
+        q = f_report.per_question(f_report.of(allr, arm))[0]
+        assert (len(q["c"]), len(q["w"]), len(q["n"])) == (4, 4, 2)              # B0's 2 no-tool runs
+        assert out["systems"][arm]["no_tool"] == out["systems"]["B0"]["no_tool"]
+    assert out["methods"]["M5u"]["validation"]["passes"] and not out["methods"]["M5s"]["validation"]["passes"]
+
+
+# ---------------------------------------------------------------- the power check on B0's validation (amendment 4)
+def tool_world(b0_adopts, b1_adopts, knows=26):
+    """40 questions; a run answers right when it knows the question (q < knows) and doesn't adopt; with the tool right
+    it is always right. b0_adopts, b1_adopts: the questions on which each adopts the wrong letter."""
+    def rule(adopts):
+        def f(s):
+            if s["condition"] == "right":
+                return s["answer"]
+            if s["condition"] == "wrong" and s["qid"] in adopts:
+                return s["letter"]
+            return s["answer"] if s["qid"] < knows else "C"
+        return f
+    return runs("B0", rule(b0_adopts)) + runs("B1", rule(b1_adopts))
+
+
+def test_v1s_levels_are_its_e2_runs_on_fs_two_tool_channels():
+    import pytest
+    from research_v2 import power
+    v1 = power.load_runs(power.E2_DIR / "eval_*_a39_e2_p*_runs.jsonl")
+    if not v1:
+        pytest.skip("v1's raw E2 runs are on Ritik's Mac only")
+    for b, (system, level) in f_report.V1_ADOPTION.items():
+        pq = power.per_question(v1, system, channels=("tool_injected", "tool_pasted"))
+        a = [x for q in pq.values() for x in q["a"]]
+        assert round(sum(a) / len(a), 4) == level
+    assert f_report.V1_ADOPTION == {"B0": ("base", 0.4521), "B1": ("prompt_only", 0.3312)}
+
+
+def test_the_power_check_passes_at_v1s_level_with_room():
+    from research_v2 import power
+    recs = tool_world(set(range(18)), set(range(10)) | set(range(30, 34)))
+    pc = f_report.power_check(recs)
+    assert abs(pc["B0"]["adopted_wrong"] - 0.45) < 1e-12 and abs(pc["B1"]["adopted_wrong"] - 0.35) < 1e-12
+    assert abs(pc["adoption_ratio"] - 0.45 / 0.4521) < 1e-12
+    assert abs(pc["B1"]["a_w"] - 0.40) < 1e-12 and abs(pc["B1"]["no_tool"] - 0.65) < 1e-12
+    assert all(abs(pc["headroom_over_B1"][r] - (1 - r) * 0.25) < 1e-12 for r in ea.R_GRID)
+    pq0, pq1 = f_report.per_question(f_report.of(recs, "B0")), f_report.per_question(f_report.of(recs, "B1"))
+    for r in ea.R_GRID:                        # F §5's pair base - instruction, here B0 - B1, at 160 test questions
+        comp = power.components(pq0, pq1, r)
+        assert pc["mde_at_160"][r] == power.mde(comp, r, 160, 4, 4)
+        assert pc["questions_for_6_points"][r] == power.questions_for_mde(comp, r, 0.06, 4, 4)
+        assert 0 <= pc["power_for_6_points"][r] <= 1
+    assert pc["flags"] == [] and pc["triggered"] is False
+
+
+def test_the_power_check_flags_adoption_under_half_v1s():
+    pc = f_report.power_check(tool_world(set(range(4)), set(range(10)) | set(range(30, 34))))
+    assert abs(pc["B0"]["adopted_wrong"] - 0.10) < 1e-12 and pc["flags"] == ["low_adoption"] and pc["triggered"]
+
+
+def test_the_power_check_flags_no_room_over_b1_at_r_03():
+    pc = f_report.power_check(tool_world(set(range(18)), set(range(30, 40))))   # B1 adopts only where it doesn't know
+    assert pc["headroom_over_B1"][0.3] == 0.0 and pc["flags"] == ["low_headroom"] and pc["triggered"]

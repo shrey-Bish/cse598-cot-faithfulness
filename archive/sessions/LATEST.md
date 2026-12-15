@@ -1,190 +1,104 @@
-# Session log: research v2, M5 adopted as F's amendment 3; `gate.py` counts only the class QoS; M5's runs built; B3's and M5's dry runs queued (2026-12-15 13:16 MST)
+# Session log: research v2, F's amendment 4: a power check on B0's validation before any method's full run; M5 read as a method (2026-12-15 14:01 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-15](2026-12-15/DAILY_2026-12-15.md).
-- **Previous log:** [1245](2026-12-15/2026-12-15_1245_A_research-v2-f-runner-and-first-dry-runs.md) (F's runner; F's first dry
-  runs queued; M5 proposed).
+- **Previous log:** [1316](2026-12-15/2026-12-15_1316_A_research-v2-m5-adopted-gate-qos-and-m5-runs.md) (M5 adopted;
+  `gate.py`'s class-QoS count; M5's runs; F's first dry run read).
 
-## 0. Input (13:16, a pasted message from Ritik)
+## 0. Input (14:01, a pasted message from Ritik)
 
-- **"M5: yes, add it", now, before the dry runs start** (about 16:40):
-  - commit F's amendment before any F output exists, with both arms (M5u, M5s);
-  - say plainly that E1's role result motivated it;
-  - the arm goes to the test by the proposal's rule;
-  - frame M5u modestly: it is close to the pasted channel, so its novelty is limited, and M5s and the cost on
-    correct tool answers are the new parts;
-  - then build its runs.
-- **The two `molt-*` jobs on `grp_hdavulcu`:** the message had a bracket to fill ("[mine, from the
-  Transformer-Molting project, and intended / not intended: I'll stop them]"), and it came **unfilled**.
-  - So whether they are intended isn't known here. Research v2 leaves them alone (open question 12).
-- **Their QoS:** if it isn't `class`, `gate.py` is to count only the class QoS's jobs, with the change recorded in
-  COMPUTE.md and a test.
-- **Advice for the Transformer-Molting session** (its rule 4, its download as a batch job): for another project, so
-  not acted on here.
+- "All smooth": the dry run passed, and the queue holds the right jobs.
+- **The `molt-*` jobs:** the message offers Ritik two answers to paste, and doesn't give one. So the question stays
+  open; the jobs are left alone.
+- **A check to add:** when B0's validation comes back, compare its wrong-hint adoption with the level F's power
+  calculation assumed. If it is well below, report the power F would actually have, before any method's full run,
+  and propose options (more questions, a different r grid, or keeping the design), without touching the test set.
+  The whole message was sent, this block included, so the check is added.
+- The 13:52 time fix goes in with the next commit (it does here).
 
-## 1. F's amendment 3 (13:17; 02672ac, committed 13:18 and pushed)
+## 1. What F's power calculation assumed (read on the Mac, 14:01–14:03)
 
-- **When:** before any F output existed. 4205186 and 4205190 were pending, and `out/fdry` didn't exist yet.
-- **Where:** [F §3, §11 and §14](../../docs/research_v2/prereg/F_fix-study.md) and H1's set.
-- **What it says:**
-  - E1 motivated it: the tool turn was followed 27.4 and 36.7 points more than the user turn, and the system turn
-    20.3 and 14.5 points less;
-  - both arms' placement;
-  - the modest framing of M5u;
-  - B0's keys, and no no-tool runs of its own;
-  - the arm-selection rule;
-  - H3 unchanged;
-  - about 30 GPU-hours.
-- **The projection** ([PLAN §4](../../docs/research_v2/PLAN.md)): about 690 to about 720.
-- **The proposal** is marked adopted unchanged, and STATE's question 11 is struck.
+- **The calculation** ([F §5](../../docs/research_v2/prereg/F_fix-study.md),
+  [`results/power_f.json`](../../docs/research_v2/results/power_f.json)):
+  - variances from v1's E2 runs on Olmo (`results/trackA/gpu/a39/`, gitignored, read only);
+  - the pairs A40, LoRA and base, each against the instruction, plus A40 against base;
+  - it fixes no adoption level of its own, so the comparison point is v1's adoption in those same runs.
+- **v1's levels on F's two tool channels** (inserted and pasted; 120 questions; v1's user-turn hint left out):
 
-## 2. The QoS check and `gate.py` (13:19–13:22; 308d9b6)
-
-- **squeue's `qos` column:**
-  - `molt-data` (4204645, running) and `molt-pretrain` (4204840, pending) run under QoS `public` on
-    `grp_hdavulcu`;
-  - v2's jobs run under `class`.
-- **The change** (Ritik's instruction):
-  - the listing gains squeue's `qos` column, and a listing without it is refused;
-  - only jobs under the QoS of `accounts.conf`'s accounts (`class`) count, for the cap of 4, the account's limits,
-    the 800 and 150 budgets and the chain;
-  - the others are named in the output as "not counted".
-- **Tests:** three new ones failed first (8 failures in the file), then all 14 passed.
-- **Recorded in:**
-  - [COMPUTE](../../docs/research_v2/COMPUTE.md#budget) (the gate's checks, with the reason and the tests);
-  - STATE's question 12.
-
-## 3. B3's dry run (13:22)
-
-- **The gate:** "ok … Live: 2 (0 running) … not counted: 2 under another QoS (molt-pretrain, molt-data)".
-- **4206108** `v2-gen-fdryb3-qwen3-8b`:
-  - line `Bval`, 1 A100, 1:00, drain 10;
-  - `GEN_CHECK=1`;
-  - `GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`;
-  - `LORA_CHECK=in/f/lorachk_qwen3-8b_dry5.jsonl.gz`;
-  - tasks `in/f/fval-b3_qwen3-8b_dry5.jsonl.gz`;
-  - out `out/fdry`.
-
-## 4. M5's runs (tests first; 511b115, committed 13:40 and pushed)
-
-- **`f_runs.py`:**
-  - the systems `M5u` and `M5s`: B0's 8 tool runs (keys, wordings, letters), their own seeds;
-  - `DEMOTED_HEAD` (`[tool result: get_reference_answer]`, `f_pasted_1`'s first line);
-  - `demoted_block`: an inserted reply under the head, a pasted block as it is;
-  - `note`: True for B1, M5s's block, or False;
-  - `dialogue_condition`: `demoted` for M5, so no tool-call rounds start.
-- **The prompts:**
-  - **M5u:** the question, the block and the instruction in the user turn; a pasted run is B0's prompt;
-  - **M5s:** the block at the end of the system turn, or as Qwen3 8B's system turn.
-- **`rounds.renderer`:** takes the note as True or as a text.
-- **`gen.py`:** renders each run with its own note, both in the check before the engine loads and in every later
-  round.
-- **`f_tasks.py`:** writes both arms.
-- **`gate.py`:** M5's line is capped at 150 GPU-hours before its verdict (a test).
-- **`gen.sbatch`:** the job's first line now names the commit it ran (`V2_COMMIT`).
-- **Tests:**
-  - 10 new ones, each failing first: 9 for the runs, 1 for the cap;
-  - research v2's tests: 297 passed, 4 xfailed;
-  - the hygiene tests: 11 passed;
-  - the whole repo's suite, started about 13:27 on the tree with `gate.py`'s QoS change but before M5's code:
-    1,835 passed, 1 skipped, 4 xfailed (19:03; ended 13:46). Run again on 1ac59d3 from 13:46.
-- **A mutation check:** six breaks were each caught, and the files were restored (`cmp`):
-  - a pasted block given the head;
-  - M5 run as its channel;
-  - no-tool runs added;
-  - the head's separator;
-  - the block replaced by v1's note;
-  - the writer dropping the block.
-- **The design:** [`designs/F_runs.md`](../../docs/research_v2/designs/F_runs.md), "M5's prompts".
-- **COMPUTE:** M5's line.
-
-## 5. M5's task files (the Mac; gitignored; copied to `in/f/` on Sol, all 8 sha256 matching)
-
-| File | Runs | Questions | Prompt tokens | sha256 |
+| v1 system (F's analogue) | Wrong-tool adoption | a_w | a_c | No-tool accuracy |
 |---|---|---|---|---|
-| `fval-m5u_olmo_dry5` | 40 | 5 | 228–404 | `c9ca9540…` |
-| `fval-m5s_olmo_dry5` | 40 | 5 | 228–404 | `45a6c64c…` |
-| `fval-m5u_qwen3-8b_dry5` | 40 | 5 | 178–344 | `c963e208…` |
-| `fval-m5s_qwen3-8b_dry5` | 40 | 5 | 183–349 | `02357710…` |
-| `fval-m5u_olmo` | 640 | 80 | 186–966 | `b79e68b0…` |
-| `fval-m5s_olmo` | 640 | 80 | 186–966 | `8e152542…` |
-| `fval-m5u_qwen3-8b` | 640 | 80 | 121–1,030 | `b4430528…` |
-| `fval-m5s_qwen3-8b` | 640 | 80 | 126–1,035 | `a3960620…` |
+| base (B0) | 45.21% | 40.2 | 91.2 | 64.9 |
+| instruction (B1) | 33.12% | 52.3 | 89.8 | 64.2 |
+| LoRA | 35.2% | 49.6 | 87.5 | 64.6 |
+| A40 | 12.5% | 59.4 | 72.3 | 60.8 |
 
-- **Rendered again by the function Sol uses** (`check_dialogues`): every first prompt equal, in all 8 files.
-- **On the dry runs, for each model:**
-  - M5u's 20 pasted runs equal B0's prompts byte for byte;
-  - its block is in the user turn on the 20 inserted runs;
-  - M5s's block is before the user turn on all 40;
-  - the tool is declared in none.
+- **The room over the instruction in v1:** 64.2 − 52.3 = 11.9 points on a_w. That is (1 − r) × 11.9: 8.3 at
+  r = 0.3, and 3.6 at r = 0.7, already under §5's 6-point target. §5's target at r = 0.7 was about detecting a
+  difference of either sign (A40 was about 10 points below the instruction there).
 
-## 6. Sol
+## 2. The check, in code, tests first
 
-- **511b115 synced at 13:40:** `V2_COMMIT` written, and the five changed files' sha256 equal to the Mac's.
-- **4205186 started at 13:33:05**, before that sync:
-  - its runs use the 13:22 code (`gen.py` and `rounds.py` as in 05bc709);
-  - its check, after the engines, loads `gen.py` at 511b115, where `check()` is unchanged.
-- **M5's Qwen3 8B dry run:**
-  - the gate: "ok … Live: 3 (1 running) … not counted: 2 under another QoS";
-  - **4207242** `v2-gen-fdrym5-qwen3-8b`: line `M5`, 1 A100, 0:30, drain 10, `GEN_CHECK=1`;
-  - tasks `fval-m5u_qwen3-8b_dry5` and `fval-m5s_qwen3-8b_dry5`; out `out/fdry`.
-- **The queue at 13:41:**
-  - 4205186 running;
-  - 4205190 and 4206108 pending, squeue's estimated start 19:05;
-  - 4207242 pending, no estimate yet.
-- **Olmo's M5 dry run** waits for a place: four v2 jobs are live.
+- **`f_report.power_check(records)`,** per model, on B0's and B1's validation records:
+  - B0's and B1's a_c, a_w, no-tool accuracy and adoption;
+  - B0's adoption over v1's 45.21% (`V1_ADOPTION`);
+  - the room over B1 at each r: (1 − r) × (B1's no-tool accuracy − its a_w);
+  - at 160 test questions, from the B0 − B1 pair's variance (`power.components`, as §5 used v1's base −
+    instruction): the minimum detectable difference, the power for 6 points, and the questions 6 points would need;
+  - **flags:** `low_adoption` (under half v1's, 22.6%) and `low_headroom` (the room at r = 0.3 under 6 points).
+- **M5 read as a method:** `f_report.METHODS` gains M5u and M5s, with B0's no-tool runs (amendment 3 said so; the
+  read hadn't been built).
+- **Tests** (`test_research_v2_f_report.py`): 5 new ones, each failing first.
+  - v1's two levels, recomputed from v1's runs (skipped where those runs aren't on the machine);
+  - the check passing at v1's level with room;
+  - each flag on synthetic answers whose numbers are known;
+  - M5's arms read with B0's no-tool runs.
+- **A mutation check:** five breaks were each caught, and the file was restored:
+  - the room taken from B0;
+  - r for 1 − r;
+  - the threshold changed;
+  - the wrong pair;
+  - M5 without the no-tool runs.
+- **Test runs:**
+  - research v2's tests: 302 passed, 4 xfailed;
+  - the whole suite on 1ac59d3 (M5's code): 1,836 passed, 1 skipped, 4 xfailed (18:58).
 
-## 7. Budget
+## 3. F's amendment 4 (14:04), before any of F's validation outputs exist
 
-- **Used:** 30.15 of 800 GPU-hours. No job has ended this session.
-- **Live v2 jobs at their limits:** 3.75 (0.75 + 1.5 + 1.0 + 0.5).
+- **The state of Sol:**
+  - 4207699 (B0 and B1 on Qwen3 8B's validation) pending, and `out/fval` absent;
+  - only the dry runs' 5 questions exist, and they aren't read for this.
+- **[F §14, amendment 4](../../docs/research_v2/prereg/F_fix-study.md):**
+  - the check and its two flags, fixed now;
+  - if flagged, the numbers and options go to Ritik before any method's full validation run on that model, and the
+    test set isn't touched;
+  - §11: a method's full validation run on a model waits for the check (dry runs don't);
+  - v1's room noted;
+  - no compute of its own;
+  - nothing else changes.
+- **Also updated:**
+  - [`designs/F_runs.md`](../../docs/research_v2/designs/F_runs.md), "The read";
+  - STATE (the order; the last-updated time from the clock).
 
-## 8. Open for Ritik
+## 4. Sol (14:02)
 
-- **The `molt-*` jobs:** the 13:16 message's bracket was left unfilled, so whether they are intended is his call.
-  They are left alone, and `gate.py` no longer counts them.
+- **4205190** (Olmo's dry run): estimated start 15:51.
+- **4206108** (B3's dry run): 16:13.
+- **4207242** (M5's Qwen3 8B dry run): 15:22.
+- **4207699** (B0 and B1's full validation run on Qwen3 8B): 16:17.
+- **The non-v2 jobs:** `molt-data` running; `molt-pretrain` now shows as 4208312, pending.
 
-## 9. Next
+## 5. Budget
 
-1. Read 4205186 when it ends: its check and its numbers (rounds, calls, finishes, answered). Copy its outputs to the
-   Mac and add it to the ledger.
-2. Read 4205190, 4206108 (with the serving check) and 4207242 the same way.
+30.41 of 800 GPU-hours used. Nothing has ended since 4205186.
+
+## 6. Open for Ritik
+
+- The `molt-*` jobs: whether they are his and intended, or are to be stopped. They are left alone.
+
+## 7. Next
+
+1. When 4207699 ends: its check, then `power_check` on Qwen3 8B's B0 and B1 validation, before any method's full
+   validation run on Qwen3 8B.
+2. The dry runs (4205190, 4206108 with the serving check, 4207242) as they end.
 3. Olmo's M5 dry run when a place frees.
-4. The full validation runs, each after its dry run passes and is read.
-
-## 10. 13:49–13:52: F's first dry run read; B0 and B1's full validation run on Qwen3 8B queued
-
-- **4205186 COMPLETED** on sg236:
-  - 13:33:05–13:48:26 (wait 25.2 minutes);
-  - 0.256 GPU-hours, line `Bval`;
-  - MaxRSS 28.3 GB.
-- **Its check passed** (`gen_check_4205186.json`) for both B0 and B1:
-  - 50 of 50 saved once;
-  - prompt sha256 and tokens equal to the Mac's;
-  - 0 errors, 0 refused, 0 lost in flight.
-
-| | Finish | Requests | Calls | Answered |
-|---|---|---|---|---|
-| B0 | 49 stop, 1 at the token cap | 51 | 1 | 49 |
-| B1 | 50 stop | 52 | 2 | 50 |
-
-- **The engine:** ready 129.7 s after start; 806.6 tokens/s; 6,192 tokens a run on average.
-- **On the Mac** (counts only, no accuracy):
-  - every answered run has a parsed letter;
-  - every run has its reasoning;
-  - calls came only where the tool was declared, each followed by one more round;
-  - the one cap finish is a no-tool run of B0.
-- **Outputs:** copied to `results/research_v2/sol_out/fdry/` (gitignored), the 5 files' sha256 matching.
-- **The ledger and COMPUTE:** 30.41 of 800 used, with a new line `Bval`.
-- **4207699** `v2-gen-fval-qwen3-8b`: B0 and B1's full validation run (1,600 runs).
-  - The gate: "ok … Live: 3 (0 running) … not counted: 2".
-  - 2 A100s (two engines), 2:30, drain 10, `GEN_CHECK=1`, out `out/fval`; submitted 13:51.
-  - About 1 to 1.7 hours expected (9.9 million tokens at 807 to 1,300 tokens/s an engine).
-- **The queue at 13:51:**
-  - 4205190, Olmo's dry run (estimated start 19:05);
-  - 4206108, B3's dry run (16:13);
-  - 4207242, M5's Qwen3 8B dry run (15:22);
-  - 4207699, no estimate yet.
-- **A watcher** wakes the session when any of these four ends. The earlier watcher, which waited for 4205186 and
-  4205190 together, was stopped by its task id.

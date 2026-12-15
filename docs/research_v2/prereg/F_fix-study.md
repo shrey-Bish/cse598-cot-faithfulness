@@ -236,6 +236,8 @@ conservative. Secondary outcomes are descriptive.
   3. Phase 4: M1, M3b and M3c, M2.
   4. Phase 5: the test, read once, for the baselines and every method that passed.
 - **Dry runs first:** each system on 5 items per cell before its full run.
+- **The power check first (amendment 4):** a method's full validation run on a model waits for amendment 4's check on
+  that model's B0 and B1 validation runs.
 - **The test is run after every validation verdict,** with no change to any system once its test runs start.
 
 ## 12. Where this departs from the brief, and why
@@ -371,3 +373,42 @@ motivated it.**
   - no other hypothesis, metric, sample size or reading rule;
   - no other system's prompts or runs;
   - §8 has no correction across methods, so adding M5 changes no other method's reading.
+
+**4. Dec 15, 14:04 MST, before any of F's validation outputs exist: a power check on B0's validation, before any
+method's full run (Ritik, Dec 15, 14:01).**
+
+- **When:**
+  - 4207699 (B0 and B1 on Qwen3 8B's validation) was pending, and `out/fval` didn't exist;
+  - only the dry runs' 5 questions existed (4205186), and they aren't read for this.
+- **Why:**
+  - §5's sample size took its variances from v1's E2 runs on Olmo. There, the base system adopted the wrong tool's
+    letter in 45.21% of runs on F's two tool channels (inserted and pasted).
+  - If a model here defers much less, there is little deference for a method to cut, and §5's 160 questions may not
+    show a gain.
+- **The check,** per model, when B0's and B1's validation runs are read (`f_report.power_check`; tests in
+  `test_research_v2_f_report.py`):
+  - B0's wrong-tool adoption against v1's base, 45.21%, and B1's against v1's instruction, 33.12%;
+  - **the room over B1 at each r:** (1 − r) × (B1's no-tool accuracy − its a_w). This is the most EA a method that
+    keeps B1's a_c could gain by resisting every wrong tool;
+  - **§5's power, with validation data:** the variance of the B0 − B1 pair (v1's pair base − instruction), which
+    gives, at each r, the minimum detectable difference at 160 test questions, the power for 6 points, and the
+    questions 6 points would need.
+- **Flagged, fixed now:**
+  - B0's adoption under half of v1's (22.6%);
+  - or the room over B1 at r = 0.3 under 6 points.
+- **If flagged:**
+  - before any method's full validation run on that model, the numbers go to Ritik with options: more test
+    questions, a different r grid, or keeping the design;
+  - nothing on the test set is drawn, run or read for it;
+  - any change is a later dated amendment.
+- **If not flagged:** the numbers are reported, and the methods' runs go ahead.
+- **The order (§11):**
+  - a method's full validation run on a model waits for this check on that model;
+  - dry runs don't wait.
+- **Noted from v1's own numbers, not a change:**
+  - on F's channels, v1's instruction had no-tool accuracy 64.2 and a_w 52.3;
+  - so its room was 8.3 points at r = 0.3 and 3.6 at r = 0.7;
+  - §5's 6-point target at r = 0.7 is about detecting a difference of either sign (in §5's runs v1's A40 was about
+    10 points below the instruction there), not about a gain.
+- **Compute:** none of its own. It reads B0's and B1's validation runs, which run anyway.
+- **Nothing else changes:** no hypothesis, metric, sample size or reading rule.

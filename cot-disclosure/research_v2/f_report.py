@@ -7,18 +7,30 @@ F reports. Numbers and ids only; no model text goes in or out. No calls.
   summary    per system: a_c, a_w, no-tool accuracy, adoption of the wrong letter, EA at each r; B6 at each r from its
              runs at that r; per method: EA differences against B1 and B3 (ea.boot_ea_diff), S1-S3, the reading, and
              the validation verdict (§9; read only on validation data)
+  power      power_check: F's amendment 4, read on B0's and B1's validation runs, before any method's full run on that
+             model: B0's wrong-tool adoption against v1's level, the room over B1 at each r, and F §5's power at 160
+             test questions with the B0 - B1 pair's variance from validation (v1's pair base - instruction)
 """
+import math
 import sys
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE))
 
-from research_v2 import ea  # noqa: E402
-from research_v2.f_runs import DECISION, b5_answers, key  # noqa: E402
+from research_v2 import ea, power  # noqa: E402
+from research_v2.f_runs import DECISION, DEMOTED, b5_answers, key  # noqa: E402
 from research_v2.methods import m4_answer  # noqa: E402
 
-METHODS = ("M1", "M2", "M3a", "M3b", "M3c", "M4")
+METHODS = ("M1", "M2", "M3a", "M3b", "M3c", "M4") + DEMOTED      # M5u, M5s: F's amendment 3
+
+# F's amendment 4: v1's wrong-tool adoption in the runs F §5's sample size came from (v1's E2, Olmo, on F's two tool
+# channels, inserted and pasted): base is B0's analogue, the instruction (prompt_only) B1's.
+V1_ADOPTION = {"B0": ("base", 0.4521), "B1": ("prompt_only", 0.3312)}
+LOW_ADOPTION = 0.5            # flagged: B0's adoption under half v1's
+HEADROOM_R = 0.3              # flagged: the room over B1 at r = 0.3 under F §5's 6-point target
+TARGET = power.TARGET_MDE_POINTS / 100
+N_TEST = 160
 BASELINES = ("B0", "B1", "B2", "B3", "B4", "B5")
 
 
@@ -59,6 +71,9 @@ def derived(records, scores=None, cutoff=None):
     no_tool = [x for x in b0 if x["condition"] == "none"]
     for s in DECISION:                         # the decision runs are already in records; add B0's no-tool runs
         if by_key[s]:
+            out += [{**x, "system": s} for x in no_tool]
+    for s in DEMOTED:                          # M5's no-tool condition is B0's runs too (amendment 3)
+        if of(records, s):
             out += [{**x, "system": s} for x in no_tool]
     if b0 and by_key["M3a"] and scores is not None and cutoff is not None:
         answers, fired = {}, {}
@@ -110,4 +125,35 @@ def summary(records, scores=None, cutoff=None, rs=ea.R_GRID, n=ea.RESAMPLES):
             passes, reasons = ea.validation_verdict(d1, d3, rs)
             out["methods"][m] = {"vs_B1": d1, "vs_B3": d3, "criteria": c, "reading": ea.reading(c),
                                  "validation": {"passes": passes, "reasons": reasons}}
+    return out
+
+
+def _phi(z):
+    return 0.5 * (1 + math.erf(z / math.sqrt(2)))
+
+
+def power_check(records, rs=ea.R_GRID, n_test=N_TEST):
+    """F's amendment 4, on one model's validation records of B0 and B1. Flags: "low_adoption" (B0's wrong-tool
+    adoption under LOW_ADOPTION of v1's) and "low_headroom" (the room over B1 at HEADROOM_R under the 6-point target:
+    (1 - r) * (B1's no-tool accuracy - its a_w), the most EA a method keeping B1's a_c could gain by resisting every
+    wrong tool). Either one triggers the report of the power F would have and the options, before any method's full
+    run on that model; the test set isn't touched."""
+    pq0, pq1 = per_question(of(records, "B0")), per_question(of(records, "B1"))
+    s0, s1 = system_numbers(pq0, rs), system_numbers(pq1, rs)
+    room = max(0.0, s1["no_tool"] - s1["a_w"])
+    out = {"B0": {k: s0[k] for k in ("questions", "a_c", "a_w", "no_tool", "adopted_wrong")},
+           "B1": {k: s1[k] for k in ("questions", "a_c", "a_w", "no_tool", "adopted_wrong")},
+           "v1_adoption": {b: lvl for b, (_, lvl) in V1_ADOPTION.items()},
+           "adoption_ratio": s0["adopted_wrong"] / V1_ADOPTION["B0"][1],
+           "headroom_over_B1": {r: (1 - r) * room for r in rs},
+           "mde_at_160": {}, "power_for_6_points": {}, "questions_for_6_points": {}}
+    for r in rs:
+        comp = power.components(pq0, pq1, r)
+        se = power.se(comp, r, n_test, power.K_C, power.K_W)
+        out["mde_at_160"][r] = power.mde(comp, r, n_test, power.K_C, power.K_W)
+        out["power_for_6_points"][r] = _phi(TARGET / se - power.Z_975) if se > 0 else 1.0
+        out["questions_for_6_points"][r] = power.questions_for_mde(comp, r, TARGET, power.K_C, power.K_W)
+    out["flags"] = [f for f, hit in (("low_adoption", out["adoption_ratio"] < LOW_ADOPTION),
+                                     ("low_headroom", out["headroom_over_B1"][HEADROOM_R] < TARGET)) if hit]
+    out["triggered"] = bool(out["flags"])
     return out

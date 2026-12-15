@@ -205,7 +205,8 @@ works on numbers and ids only.
 - **Derived systems:**
   - B5: B0's answer and the paired blind answer;
   - M3a and M3b: their decision passes, with B0's no-tool runs;
-  - M4: B0's runs, with M3a's decision where the probe fires.
+  - M4: B0's runs, with M3a's decision where the probe fires;
+  - M5u and M5s (amendment 3): read as methods, with B0's no-tool runs.
 - **Per system:** a_c, a_w, no-tool accuracy, adoption of the wrong letter, EA at each r. B5's flag rate and M4's
   trigger rate are added.
 - **B6:** its numbers at each r, from its runs at that r.
@@ -215,3 +216,12 @@ works on numbers and ids only.
   - the validation verdict, read on validation data only.
 - **Tested on synthetic answers with known numbers.** Examples: a perfect method "beats the trade-off" and passes
   validation; a copy of B1 is "no better" and fails; each derived run counts once.
+- **The power check (F's amendment 4; `power_check`),** per model, on B0's and B1's validation runs, before any
+  method's full validation run on that model:
+  - B0's wrong-tool adoption against v1's 45.21% (`V1_ADOPTION`, v1's E2 base on F's two tool channels; a test
+    recomputes it from v1's runs when they are on the Mac);
+  - the room over B1 at each r;
+  - F §5's minimum detectable difference, power for 6 points and questions needed, at 160 test questions, from the
+    B0 − B1 pair's variance;
+  - flagged when B0's adoption is under half v1's, or the room at r = 0.3 is under 6 points;
+  - five mutations of its rules were each caught.
