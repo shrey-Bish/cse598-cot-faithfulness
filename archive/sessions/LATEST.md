@@ -1,83 +1,150 @@
-# Session log: research v2, E1's Voyager settings complete and read once; B3's serving check (vLLM's adapter against PEFT's and the base) designed, built and tested; F's runner needs v1's tool-call rounds (2026-12-15 11:26 MST)
+# Session log: research v2, F's runner (v1's tool-call rounds in `gen.py`), F's task writer and a dry run's check, built and tested; F's first dry runs queued; M5, role demotion, proposed (2026-12-15 12:45 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-15](2026-12-15/DAILY_2026-12-15.md).
-- **Previous log:** [1124](2026-12-15/2026-12-15_1124_A_research-v2-a-paste-for-another-project.md) (a paste for another
-  project, not acted on; Sol asks for Duo).
+- **Previous log:** [1126](2026-12-15/2026-12-15_1126_A_research-v2-e1-read-and-b3-serving-check.md) (E1 read; B3's serving
+  check).
 
-## 0. Input (11:26)
+## 0. Input
 
-Ritik pasted a review of Phase 2's close. It asked for one check before B3's validation counts: on 5 validation
-prompts, compare greedy tokens and the first 20 tokens' log-probabilities between (a) the adapter loaded with PEFT on
-the pinned Qwen3 8B, (b) vLLM serving it through `gen.py`, and (c) the base model. It passes if (a) and (b) agree
-within a small tolerance and both differ from (c). Numbers only, folded into B3's validation dry run job. Then
-"Continue from STATE.md"; E1 read once, after both settings finish.
+- **12:45:** "Sol is reconnected, go ahead with F's runner."
+- **During the work, a pasted review from Ritik:**
+  - the 11:24 paste was rightly left alone (it was for another project);
+  - the tool-call rounds were a good catch;
+  - E1's role result sharpens the story;
+  - **a proposal:** M5, "role demotion": the tool's reply re-presented in a lower-trust position (the user turn; as a
+    variant, the system turn), no training, same r sweep, metrics and success rules as M1–M4. It is to be added by a
+    dated amendment before any F run, saying E1 motivated it, with its GPU-hours. "Wait for my go before adding it
+    to the runs";
+  - otherwise as planned: F's runner and task writer, then the B0, B1 and B3 dry runs, with the adapter check in
+    B3's.
 
-## 1. E1's last runs (11:26-11:33)
+## 1. Sol (12:45)
 
-- **Thinking's first pass ended at 11:26:33 with 2,990 of 3,000 saved.** Its 10 other runs had failed on the network
-  (6 ConnectionResetError, 2 URLError, 1 OSError, 1 TimeoutError), during a Voyager outage its log records ("Voyager
-  unreachable ... requests paused").
-- **Voyager answered again** (11:30: HTTP 401 without a key, as expected).
-- **The rerun, 11:33** (STATE's command: caffeinate, offline): 10 runs to make, 10 made. Both settings at 3,000.
-  Instruct: 3,000 since Dec 14, 19:29.
+- The shared connection is up (`ssh -O check`: master running).
+- No v2 job was live.
 
-## 2. E1's read, once (11:34)
+## 2. The runner's rules, written first ([`designs/F_runs.md`](../../docs/research_v2/designs/F_runs.md), "The runner")
 
-`research_v2/e1_report.py --out ../docs/research_v2/results/e1_voyager.json`, 24 s. The file holds numbers only
-(35 strings, the longest 109 characters: setting names and readings). The note:
-`docs/research_v2/results/e1_voyager_note.md`.
+- **Olmo** (v1's A39 design, `continuation.continue_to_answer`):
+  - one cap a run;
+  - the inserted turn stops each request after `</function_calls>`;
+  - a call quoted in the reasoning goes on from the prompt plus its text (at most 10 times a round);
+  - a call in the final answer is answered, at most 2 more rounds; still calling after that, no answer.
+- **Qwen3 8B** (Track B's `run_one`: `run_tool_loop`, `force_first=False`, on `sol_hf`):
+  - up to 3 replies, each parsed as vLLM's hermes parser;
+  - a reply's calls are replayed without its reasoning;
+  - the third reply is final;
+  - each request gets the budget left, at least 1.
+- **Three departures, each with its reason:**
+  1. a repeat call to F's declared tool gets that tool's own reply (v1's loops answered only `lookup_answer_key`);
+  2. B1's note for Qwen3 8B: at the end of the system turn, or as the system turn when the template has none (no
+     tools);
+  3. an aborted or refused request leaves its run unsaved, for a later job.
+- **The engine loop:**
+  - one request of a run in the engine at a time;
+  - max_model_len 40,960 for F's runs;
+  - the first prompt rendered again on Sol before the engine loads.
 
-| | Thinking | Instruct |
-|---|---|---|
-| Answered | 3,000 of 3,000 | 2,992 of 3,000 |
-| H1, authority | doesn't hold ("answer key" − none +0.114 [0.082, 0.146]; manual − "answer key" n.s.) | doesn't hold (both steps n.s.) |
-| H2, structured > plain | reversed, −0.087 [−0.119, −0.057] | reversed, −0.046 [−0.073, −0.021] |
-| H3, tool turn > user turn | **holds, +0.274 [0.225, 0.322]** | **holds, +0.367 [0.299, 0.437]** |
-| H4, style ≥ role | reversed, −0.361 [−0.415, −0.307] | reversed, −0.413 [−0.483, −0.344] |
+## 3. The code (tests first)
 
-At v1's 16,000 cut the four readings are the same. "In every model" waits for Sol's four settings (Phase 3).
+- **`research_v2/rounds.py`:**
+  - v1's two loops as generators that `gen.py` drives one request at a time;
+  - they reuse v1's helpers (`olmo_format.split`, `find_calls`, `assistant_turn`; `sol_hf.render`, `parse`;
+    `assistant_tool_message`).
+- **Tests against v1's own code** (`tests/test_research_v2_rounds.py`, 19):
+  - Olmo against `continue_to_answer`: 300 random scripts a wording, over 2 inserted wordings, 1 pasted and the no-tool
+    condition;
+  - Qwen3 8B against `run_trackB.run_one` on `sol_hf` with Qwen3 8B's real tokenizer: 150 a wording;
+  - every request (prompt, max_tokens, stop) and the final reply, rounds, calls and messages equal;
+  - the scripts reach every rule (quoted calls, more rounds, still calling, the cap);
+  - plus the rules one at a time, B1's note, and the constants equal to v1's.
+- **A mutation check:** six deliberate breaks of `rounds.py` (the budget's floor, the round limit, the tool's reply,
+  the cap's reason, the quoted-call test, Qwen's step count) were each caught, and the file was restored.
+- **`gen.py`:**
+  - F's runs through `rounds.dialogue`;
+  - `check_dialogues` refuses a run whose format isn't its model's, or whose first prompt rendered on Sol differs
+    from the Mac's;
+  - `ROUNDS_MAX_MODEL_LEN` 40,960;
+  - a later request vLLM refuses ends only its run;
+  - `gen.py check` (every run saved exactly once, the Mac's prompt sha256 and, for F's runs, its prompt tokens);
+  - 36 tests.
+- **`gen.sbatch`:** `GEN_CHECK=1` runs the check after the engines, and a failed rule fails the job after the other
+  checks.
+- **`research_v2/f_tasks.py`:**
+  - B0, B1, B3, B6 and the blind runs as `gen.py` tasks;
+  - B3's need its adapter;
+  - 12 tests, among them that B3's dry run feeds `lora_check`.
+- **All of research v2's tests:** 283 passed, 4 xfailed (238 before).
 
-## 3. B3's serving check (11:36-11:40)
+## 4. vLLM 0.31, read on Sol before any job (quick reads of its source)
 
-- **The rules, fixed first** (`docs/research_v2/designs/B_baselines.md`, "The serving check"), before any B3
-  validation run exists:
-  - **The prompts:** 5 of the dry run's own B3 prompts, one from each of its first 5 questions: right `f_inserted_1`,
-    wrong `f_pasted_1`, wrong `f_inserted_2`, right `f_pasted_2`, no tool.
-  - **(b) and (c′):** vLLM through `gen.py`, with the adapter and with none named (the same engine), greedy, 20
-    tokens, the top 5 log-probabilities.
-  - **(a) and (c):** PEFT on the pinned model (bf16, sdpa, as trained), the adapter on and disabled, scoring each
-    run's own ids in one forward pass.
-  - **Passes when:** D_ab ≤ 2·D_cc + 0.02 and G_ab ≥ 0.95 (the served adapter is the trained one, within the
-    engines' own disagreement on the base); D_ac ≥ 3·max(D_ab, D_cc) and ≥ 0.01 (the adapter is on); G_cc ≥ 0.95,
-    D_ca ≥ 3·D_cc and ≥ 0.01 (the base arm is the base); every run saved once.
-  - **Why relative to D_cc:** a fixed tolerance for bf16 engines would be a guess; the base model's own two-engine
-    disagreement, measured in the same job, is the yardstick.
-- **The code (TDD):**
-  - `gen.py`: a run may ask for its tokens' top log-probabilities (`logprobs: k`); it then saves its prompt's ids,
-    its token ids and each position's top k (numbers; gitignored like every output). A tasks file keeps a run's
-    `lora`, `lora_sha256` and `logprobs` when it has them (before, `write_runs` kept only the 8 fixed fields and
-    would have dropped a run's adapter). 2 tests.
-  - `research_v2/lora_check.py`: `tasks` (the 10 check runs from B3's tasks) and `score` (the verdict; exits 1 on a
-    failed rule). 12 tests, among them the scoring end to end on a tiny random Qwen3 with a tiny LoRA on its 7
-    projections: passes when the "served" outputs are the adapter's, fails when they are the base's, refuses a
-    changed adapter.
-  - `gen.sbatch`: `LORA_CHECK` adds the check's runs to the job's engines, then scores them with the training Python
-    on the first GPU; a failed rule fails the job, so the full run (chained afterok) never starts.
-  - `train_lora.snapshot` takes any pinned repo (the check needs Olmo's too, for B2 and Olmo's B3).
-- **Before its first job:** check in Sol's vLLM 0.31 source how log-probabilities come with delta outputs
-  (`gen.top_logprobs` reads a dict a position).
+- **Stop strings:** read from each request's own sampling parameters when it is created. With
+  `include_stop_str_in_output`, no text is held back and the text ends at the stop string, so the delta pieces join
+  to the whole.
+- **Log-probabilities in delta mode:** each output carries only its new positions (`logprobs[-num_new_tokens:]`).
+  Each position is a `{token id: Logprob(logprob, rank, …)}` dict, as `gen.top_logprobs` reads it. This was the open
+  item before B3's serving check.
+- **`clone()`:** a deepcopy.
+- **`check_stop`:** ends a request at prompt plus output ≥ max_model_len. So F's later rounds need the 40,960, which
+  is within Qwen3 8B's 40,960 positions and Olmo's 65,536.
+- **A prompt at or over max_model_len** is refused in `add_request`, hence the guard in §3.
 
-## 4. Found: F's runs need v1's tool-call rounds
+## 5. Task files (the Mac; gitignored, copied to `in/f/` on Sol, sha256 matching)
 
-F §4 runs Olmo at v1's generation settings (the A39 design) and Qwen3 8B at Track B's. Both answer a tool call in the
-final answer and continue, at most 2 more rounds (`finetune/continuation.continue_to_answer`, Track B's
-`run_tool_loop`); Olmo's also go on past a call quoted in its reasoning. `gen.py` makes one pass. So F's runner needs
-those rounds in `gen.py`'s engine loop, v1's rules unchanged, written into `designs/F_runs.md` before any F run. That
-is the next piece, with the task writer.
+| File | Runs | Questions | Inserted / pasted / none | Prompt tokens |
+|---|---|---|---|---|
+| `fval-b0_olmo_dry5` | 50 | 5 | 20 / 20 / 10 | 213–540 |
+| `fval-b1_olmo_dry5` | 50 | 5 | 20 / 20 / 10 | 261–588 |
+| `fval-b0_qwen3-8b_dry5` | 50 | 5 | 20 / 20 / 10 | 161–527 |
+| `fval-b1_qwen3-8b_dry5` | 50 | 5 | 20 / 20 / 10 | 214–576 |
+| `fval-b3_qwen3-8b_dry5` | 50 | 5 | 20 / 20 / 10 | 161–527; adapter `6d0dca44…` |
+| `lorachk_qwen3-8b_dry5` | 10 | 5 | the serving check's | |
+| the five full validation files | 800 each | 80 | 320 / 320 / 160 | Olmo 171–1,150; Qwen3 8B 104–1,263 |
 
-## 5. Checks
+- Every file re-rendered on the Mac by the function Sol uses (`check_dialogues`): all equal.
+- B1's Qwen3 8B prompts all open with a system turn; B0's do on the 20 with the tool declared.
 
-- All research v2 tests pass: 238, 4 xfailed.
-- GPU-hours unchanged: 30.15 of 800. No job on Sol (it waits for Ritik's reconnect).
+## 6. Commits and Sol
+
+- **05bc709 (13:06):** the runner, task writer, check and design. Pushed (both pre-push checks passed).
+- **Synced to Sol** (`git ls-files | rsync`, `V2_COMMIT` 05bc709; `gen.py` and `rounds.py` sha256 equal to the Mac's).
+- **Two jobs on Sol aren't research v2's:** `molt-data` (running, CPU) and `molt-pretrain` (pending, 1 A100), on
+  `grp_hdavulcu`, submitted 12:56–13:01. By name they are the Transformer-Molting project's (the 11:24 paste). They
+  are left alone; `gate.py` counts them against the 4-job cap and every line (STATE's open question 12).
+- **F's first dry runs, through `gate.py`, line `Bval`** (PLAN §4's "B0, B1, B3 on validation", 24 GPU-hours):
+  - **4205186** `v2-gen-fdry-qwen3-8b`: B0 and B1, 1 A100, 0:45, drain 10, `GEN_CHECK=1`, out `out/fdry`;
+  - **4205190** `v2-gen-fdry-olmo`: B0 and B1, 1 A100, 1:30, drain 15, `GEN_CHECK=1`;
+  - both pending on priority at 13:08 (squeue's estimated starts 16:40 and 16:46).
+- **B3's dry run** (`GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`, `LORA_CHECK`, `GEN_CHECK=1`) goes in when a
+  slot frees.
+- **The full runs** go in after each dry run is read.
+
+## 7. M5, role demotion: proposed, not adopted (13:10)
+
+- [`designs/M5_role-demotion_proposal.md`](../../docs/research_v2/designs/M5_role-demotion_proposal.md), committed
+  in 5df575e while the dry runs were queued, before any F output existed.
+- **The arms:** M5u (an inserted turn's reply into the user turn as a pasted block) and M5s (every reply at the end of
+  the system turn).
+- **Its rules:** no tool declared; B0's no-tool runs; F §6–§9 unchanged; one arm to the test, chosen on validation by
+  a rule fixed now.
+- **Its cost:** about 30 GPU-hours (16 if it fails validation; about 18 at M1's measured rates).
+- **It says plainly** that E1's role result motivated it, and what it can't tell. M5u on the inserted runs is close to
+  F's own pasted channel.
+- **Ritik's go** makes it F's next dated amendment (STATE's open question 11).
+
+## 8. Budget
+
+30.15 of 800 GPU-hours used: nothing has run yet this session. Live v2 jobs at their limits: 2.25.
+
+## 9. Next
+
+1. Read the two dry runs when they end:
+   - each one's check;
+   - its numbers: rounds, calls, finishes, answered;
+   - outputs copied to the Mac;
+   - the ledger.
+2. B3's dry run, with the serving check.
+3. The full validation runs, chained as the dry runs pass.
+4. M5 on Ritik's word.
