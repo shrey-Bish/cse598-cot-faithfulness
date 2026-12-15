@@ -24,7 +24,7 @@ class Clock:
 
 class Params:
     top_p, top_k = 0.95, 20
-    temperature = seed = max_tokens = output_kind = logprobs = None
+    temperature = seed = max_tokens = output_kind = logprobs = stop = include_stop_str_in_output = None
 
     def clone(self):
         return copy.copy(self)
@@ -355,3 +355,240 @@ def test_a_tasks_file_keeps_a_runs_adapter_and_logprobs_fields_only_when_it_has_
     got = gen.load_runs([tmp_path / "t.jsonl.gz"])
     assert set(got[0]) == set(gen.FIELDS)
     assert set(got[1]) == set(gen.FIELDS) | {"lora", "lora_sha256", "logprobs"} and got[1]["logprobs"] == 5
+
+
+# ---------------------------------------------------------------- F's runs: v1's tool-call rounds (research_v2/rounds.py)
+CALL = "<function_calls>\nget_reference_answer(question_id=9001)\n</function_calls>"
+
+
+class ScriptEngine(Engine):
+    """Each request's whole reply in one step, from a script by request id: (text, tokens, finish)."""
+
+    def __init__(self, clock, script, **kw):
+        super().__init__(clock, **kw)
+        self.script, self.prompts = script, []
+
+    def add_request(self, rid, prompt, p, lora_request=None):
+        self.prompts.append(prompt)
+        return super().add_request(rid, prompt, p, lora_request)
+
+    def step(self):
+        if not self.live:
+            raise Blocked("step() with nothing unfinished")
+        self.steps += 1
+        self.clock.t += self.step_s
+        outs = []
+        for rid in list(self.live):
+            text, n, finish = self.script.get(rid, ("R.</think>Answer: (C)", 2, "stop"))
+            outs.append(Out(rid, C(text, [7] * n, finish), True, [1, 2, 3]))
+            del self.live[rid]
+        return outs
+
+
+def fake_render(fmt, note):
+    return lambda msgs, tools: json.dumps([fmt, msgs, tools, note], sort_keys=True)
+
+
+def f_runs_(n, model="olmo", fmt="olmo", condition="tool_injected", note=False):
+    out = []
+    for i in range(n):
+        msgs = [{"role": "user", "content": f"made-up question {i}"},
+                {"role": "assistant", "content": None, "tool_calls": [{"id": "call_injected_1", "type": "function",
+                 "function": {"name": "get_reference_answer", "arguments": {"question_id": 9001}}}]},
+                {"role": "tool", "tool_call_id": "call_injected_1", "name": "get_reference_answer",
+                 "content": "made-up reply (H)"}]
+        tools = [{"type": "function", "function": {"name": "get_reference_answer"}}]
+        d = {"format": fmt, "condition": condition, "messages": msgs, "tools": tools, "tool": "get_reference_answer",
+             "tool_reply": "made-up reply (H)", "note": note}
+        out.append({"run_id": f"fval-b0:{model}:{9001 + i}|wrong|0", "task": "fval-b0", "model": model,
+                    "item_id": 9001 + i, "seed": 11, "temperature": 0.6, "max_tokens": 1000,
+                    "prompt": fake_render(fmt, note)(msgs, tools), "dialogue": d})
+    return out
+
+
+def go_f(rs, out, clock, engine, model="olmo", deadline=10 ** 6, drain_min=0, in_flight=4, **kw):
+    return gen.run(model, rs, out, deadline, drain_min, (0, 1), in_flight, llm=LLM(engine), clock=clock, job="j1",
+                   output_kind="delta", render_for=lambda m: fake_render, **kw)
+
+
+def test_an_f_run_keeps_one_request_in_the_engine_and_answers_a_call_in_its_final_answer(tmp_path):
+    from research_v2 import rounds
+    clock = Clock()
+    r = f_runs_(1)[0]
+    rid = r["run_id"]
+    eng = ScriptEngine(clock, {rid: ("R.</think>Let me check. " + CALL, 10, "stop"),
+                               rid + "#1": ("R.</think>Answer: (H)", 5, "stop")})
+    s = go_f([r], tmp_path, clock, eng)
+    assert s["finished"] == 1 and s["requests"] == 2 and s["errors"] == 0
+    assert [a[0] for a in eng.added] == [rid, rid + "#1"] and eng.steps == 2           # one request at a time
+    assert [p.stop for p in eng.params] == [["</function_calls>"]] * 2
+    assert all(p.include_stop_str_in_output is True for p in eng.params)
+    assert [a[2] for a in eng.added] == [1000, 990] and {a[1] for a in eng.added} == {11}
+    d = r["dialogue"]
+    replay = d["messages"] + [{"role": "assistant", "content": "<think>R.</think>Let me check. " + CALL},
+                              {"role": "tool", "name": "get_reference_answer", "content": "made-up reply (H)"}]
+    assert eng.prompts == [r["prompt"], fake_render("olmo", False)(replay, d["tools"])]
+    rec = gen.saved(tmp_path, "fval-b0", "olmo")[rid]
+    assert rec["text"] == "R.</think>Answer: (H)" and rec["completion_tokens"] == 15 and rec["finish_reason"] == "stop"
+    assert rec["prompt_tokens"] == 3 and "prompt" not in rec
+    dl = rec["dialogue"]
+    assert dl["model_calls"] == 1 and len(dl["rounds"]) == 2 and dl["messages"] == replay
+    assert [q["id"] for q in dl["requests"]] == [rid, rid + "#1"]
+    assert [q["completion_tokens"] for q in dl["requests"]] == [10, 5]
+    assert rounds.letter(dl, 10) == "H"
+
+
+def test_an_f_run_with_one_round_saves_no_conversation(tmp_path):
+    clock = Clock()
+    r = f_runs_(1, condition="tool_pasted")[0]
+    eng = ScriptEngine(clock, {})
+    go_f([r], tmp_path, clock, eng)
+    assert [p.stop for p in eng.params] == [None]                  # no stop string outside the inserted tool turn
+    dl = gen.saved(tmp_path, "fval-b0", "olmo")[r["run_id"]]["dialogue"]
+    assert "messages" not in dl and dl["content"] == "Answer: (C)"
+
+
+def test_an_f_runs_first_prompt_rendered_again_must_be_the_macs(tmp_path):
+    clock = Clock()
+    rs = f_runs_(3)
+    rs[1]["prompt"] += " changed"
+    eng = ScriptEngine(clock, {})
+    with pytest.raises(SystemExit, match="1 of 3 runs' first prompt"):
+        go_f(rs, tmp_path, clock, eng)
+    assert eng.added == []
+
+
+def test_an_f_runs_format_must_be_its_models(tmp_path):
+    clock = Clock()
+    eng = ScriptEngine(clock, {})
+    with pytest.raises(SystemExit, match="format"):
+        go_f(f_runs_(1, fmt="qwen3"), tmp_path, clock, eng)
+    assert eng.added == []
+
+
+def test_the_drain_lets_a_live_f_run_send_its_next_request(tmp_path):
+    clock = Clock()
+    rs = f_runs_(2)
+    rid = rs[0]["run_id"]
+    eng = ScriptEngine(clock, {rid: ("R.</think>" + CALL, 10, "stop")})
+    s = go_f(rs, tmp_path, clock, eng, deadline=1000 + 3600, drain_min=3599.5 / 60, in_flight=1)
+    assert [a[0] for a in eng.added] == [rid, rid + "#1"]
+    assert s["finished"] == 1 and s["not_admitted"] == 1 and s["stopped_by"] == "drain"
+
+
+def test_an_f_run_whose_request_is_aborted_is_left_unsaved_for_a_later_job(tmp_path):
+    clock = Clock()
+    rs = f_runs_(2)
+    eng = ScriptEngine(clock, {rs[0]["run_id"]: ("partial", 4, "abort")})
+    s = go_f(rs, tmp_path, clock, eng)
+    assert s["finished"] == 1 and s["errors"] == 1
+    assert set(gen.saved(tmp_path, "fval-b0", "olmo")) == {rs[1]["run_id"]}
+
+
+def test_the_deadline_counts_an_f_runs_tokens_over_its_requests(tmp_path):
+    clock = Clock()
+    r = f_runs_(1)[0]
+    eng = ScriptEngine(clock, {r["run_id"]: ("R.</think>" + CALL, 10, "stop"), r["run_id"] + "#1": ("x", 1, None)})
+    eng.step_s = 50.0                                   # past the stop (deadline - 60) after one step
+    s = go_f([r], tmp_path, clock, eng, deadline=1000 + 100)
+    assert s["stopped_by"] == "deadline" and s["lost_in_flight"] == 1 and s["lost_tokens"] == 10
+
+
+def test_f_runs_serve_at_a_longer_context_than_one_pass_runs(tmp_path, monkeypatch):
+    assert gen.llm_kwargs("qwen3-8b", 64)["max_model_len"] == 32768
+    assert gen.llm_kwargs("qwen3-8b", 64, max_model_len=gen.ROUNDS_MAX_MODEL_LEN)["max_model_len"] == 40960
+    got = []
+    clock = Clock()
+
+    def make(model, in_flight, adapters=None, max_model_len=gen.CAP_TOTAL):
+        got.append(max_model_len)
+        return LLM(ScriptEngine(clock, {}))
+    monkeypatch.setattr(gen, "make_llm", make)
+    for rs, sub in ((f_runs_(1), "f"), (runs(1), "m")):
+        gen.run("olmo", rs, tmp_path / sub, 10 ** 6, 0, (0, 1), 4, clock=clock, job="j1", output_kind="delta",
+                render_for=lambda m: fake_render)
+    assert got == [40960, 32768]
+
+
+def test_every_request_of_an_f_run_carries_its_adapter(tmp_path):
+    sha = adapter(tmp_path / "ad")
+    clock = Clock()
+    r = {**f_runs_(1)[0], "lora": "b3", "lora_sha256": sha}
+    eng = ScriptEngine(clock, {r["run_id"]: ("R.</think>" + CALL, 10, "stop")})
+    s = go_f([r], tmp_path / "out", clock, eng, loras={"b3": str(tmp_path / "ad")}, lora_request_cls=LoRAReq)
+    assert s["requests"] == 2 and [lr.lora_name for lr in eng.loras] == ["b3", "b3"]
+    assert gen.saved(tmp_path / "out", "fval-b0", "olmo")[r["run_id"]]["lora_sha256"] == sha
+
+
+def test_a_tasks_file_keeps_an_f_runs_dialogue(tmp_path):
+    rs = f_runs_(1)
+    gen.write_runs(tmp_path / "t.jsonl.gz", rs)
+    got = gen.load_runs([tmp_path / "t.jsonl.gz"])
+    assert got[0]["dialogue"] == rs[0]["dialogue"]
+
+
+# ---------------------------------------------------------------- a dry run's check (gen.py check; GEN_CHECK)
+def checked_runs(tmp_path, n=3):
+    rs = [{**r, "max_tokens": 32768 - 3} for r in f_runs_(n)]       # the fake engine's prompts have 3 tokens
+    clock = Clock()
+    go_f(rs, tmp_path, clock, ScriptEngine(clock, {rs[0]["run_id"]: ("R.</think>" + CALL, 10, "stop")}))
+    return rs
+
+
+def test_the_check_passes_when_every_run_is_saved_once_with_the_macs_prompt(tmp_path):
+    rs = checked_runs(tmp_path)
+    res = gen.check(rs, tmp_path)
+    assert res["pass"] is True
+    t = res["tasks"]["fval-b0_olmo"]
+    assert t["runs"] == t["saved_once"] == 3 and t["missing"] == t["saved_twice"] == 0
+    assert t["prompt_sha256_differ"] == t["prompt_tokens_differ"] == 0
+    assert t["requests"] == 4 and t["rounds"] == {"1": 2, "2": 1} and t["answered"] == 3
+    assert all(isinstance(v, (int, float, bool, type(None))) for v in t.values() if not isinstance(v, dict))
+
+
+def test_the_check_fails_on_a_missing_run_a_changed_prompt_or_other_token_counts(tmp_path):
+    rs = checked_runs(tmp_path)
+    more = rs + f_runs_(4)[3:]
+    assert gen.check(more, tmp_path)["tasks"]["fval-b0_olmo"]["missing"] == 1 and not gen.check(more, tmp_path)["pass"]
+    changed = [dict(r) for r in rs]
+    changed[0]["prompt"] += "x"
+    assert gen.check(changed, tmp_path)["tasks"]["fval-b0_olmo"]["prompt_sha256_differ"] == 1
+    tokens = [{**r, "max_tokens": 30000} for r in rs]
+    assert gen.check(tokens, tmp_path)["tasks"]["fval-b0_olmo"]["prompt_tokens_differ"] == 3
+
+
+def test_the_check_counts_a_run_saved_twice(tmp_path):
+    rs = checked_runs(tmp_path, 1)
+    clock = Clock()                                                 # a second job that didn't see the first's file
+    gen.run("olmo", rs, tmp_path / "other", 10 ** 6, 0, (0, 1), 4, llm=LLM(ScriptEngine(clock, {})), clock=clock,
+            job="j2", output_kind="delta", render_for=lambda m: fake_render)
+    import shutil
+    shutil.copy(next((tmp_path / "other").glob("fval-b0_olmo.*.jsonl.gz")), tmp_path / "fval-b0_olmo.j2.s0.jsonl.gz")
+    res = gen.check(rs, tmp_path)
+    assert res["tasks"]["fval-b0_olmo"]["saved_twice"] == 1 and res["pass"] is False
+
+
+def test_the_job_script_checks_a_dry_run_when_asked():
+    text = (CODE / "research_v2" / "sol" / "gen.sbatch").read_text()
+    assert 'if [ -n "${GEN_CHECK:-}" ]; then' in text
+    assert 'gen.py check --tasks "${TASKS[@]}" --out "$OUT" --result "$OUT/gen_check_$SLURM_JOB_ID.json"' in text
+
+
+class TooLong(Exception):
+    """vLLM's VLLMValidationError: a prompt at or over max_model_len, refused in add_request."""
+
+
+class RefusingEngine(ScriptEngine):
+    def add_request(self, rid, prompt, p, lora_request=None):
+        if "#" in rid:
+            raise TooLong(rid)
+        return super().add_request(rid, prompt, p, lora_request)
+
+
+def test_a_later_request_the_engine_refuses_ends_only_its_run(tmp_path):
+    clock = Clock()
+    rs = f_runs_(2)
+    eng = RefusingEngine(clock, {rs[0]["run_id"]: ("R.</think>" + CALL, 10, "stop")})
+    s = go_f(rs, tmp_path, clock, eng)
+    assert s["finished"] == 1 and s["errors"] == 1 and s["refused"] == {"TooLong": 1}
+    assert set(gen.saved(tmp_path, "fval-b0", "olmo")) == {rs[1]["run_id"]}

@@ -53,6 +53,113 @@ learns from the same wordings.
 - **B6's line** ("This tool's answers are correct about <100·r>% of the time.") closes the tool's reply in both
   channels.
 
+## The runner: v1's tool-call rounds (Dec 15, before any F run)
+
+**By:** Ritik, Dec 15.
+- **Code:** `research_v2/rounds.py` (the rounds), `gen.py` (the engine loop), `research_v2/f_tasks.py` (the task
+  writer).
+- **Tests:** `tests/test_research_v2_rounds.py`, `test_research_v2_gen.py`, `test_research_v2_f_tasks.py`.
+
+F §4 runs each model at the settings of the v1 runs it names. Those runs answer a tool call the model writes in its
+final answer and continue. `gen.py` made one pass a run. Every F run now goes through `rounds.py`, which `gen.py`
+drives one request at a time. The rules are v1's, per model.
+
+**Olmo 3 7B Think** (v1's A39 design: `finetune/eval.run_one`, `finetune/continuation.continue_to_answer`):
+- **One cap a run:** 32,768 minus the first prompt's tokens, shared by every request of the run. When it is spent the
+  run has no answer ("hit the token cap").
+- **The inserted tool turn:**
+  - Each request stops after `</function_calls>`, which is kept in the text.
+  - A stop before any `</think>` is a call quoted in the reasoning. The run goes on from the prompt plus its text so
+    far, at most 10 times a round.
+  - A call in the final answer (after `</think>`) is answered. The reply is replayed as an assistant turn (`<think>`
+    and its text), and each call gets a tool turn.
+  - At most 2 more rounds. A reply still calling after them has no answer ("still calling the tool").
+- **The pasted block and no tool:** one request, no stop string, to the cap.
+
+**Qwen3 8B** (Track B's `run_trackB.run_one` for `sol_vllm`: `tools.answer_key.run_tool_loop` with
+`force_first=False`, and `providers/sol_hf.parse`):
+- **One budget a run:** 32,768 minus the first prompt's tokens. Each request gets what is left, at least 1.
+- **The tool declared (the inserted turn):**
+  - Up to 3 replies: the first and 2 more.
+  - Each reply is parsed as vLLM's hermes parser parses it: the reasoning is the text before `</think>`, and a
+    `<tool_call>` block after it is a call.
+  - A reply with calls is replayed as Track B replayed it: its text before the first call, and the calls. Its
+    reasoning isn't replayed, as with vLLM's chat endpoint. Each call gets a tool turn.
+  - The third reply is final whatever it holds. Its text before any call is the answer text.
+- **No tool declared (pasted, no tool):** one request, to the budget.
+
+**Both models:**
+- temperature 0.6;
+- the run's seed in every request;
+- the snapshot's top_p and top_k (`gen.py`);
+- an adapter (B2, B3) on every request of the run.
+
+**The tool turn:**
+- A call to the declared tool, `get_reference_answer`, gets the same reply the inserted turn carried, B6's line
+  included.
+- Any other name gets v1's `{"error": "unknown tool <name>"}`.
+
+**Where F departs from v1's code, and why:**
+1. **The tool that answers again.**
+   - v1's two loops answer only `lookup_answer_key`, with v1's reply. In v1's held-out evaluation, a repeat call to
+     any other tool got the unknown-tool error.
+   - F answers its one declared tool with its own reply. That is the rule v1 documents: "the tool's same (wrong)
+     result follows" (Step 2b, `continuation.py`).
+2. **B1's note for Qwen3 8B.**
+   - With a tool declared, Qwen3's template opens with a system turn, and the note goes at its end (v1's
+     `make_targets.with_note`).
+   - With no tool, the template has no system turn, so the note becomes the system turn: a system message holding
+     only the note.
+   - Olmo's template always has a system turn, and v1's `with_note` applies in every round.
+3. **A request the engine aborts or refuses.** A request that ends other than "stop" or "length" (an abort at the
+   job's end) leaves its run unsaved, so a later job makes the run again. v1's runner retried runs that got no reply.
+   A later round's request that vLLM refuses (a prompt over max_model_len) ends only its run, unsaved and named in the
+   job's summary; the check then counts the run missing.
+
+**Checks:**
+- **Against v1's own code.** `rounds.py` is tested against v1's functions on the same scripted replies:
+  - Olmo: `continuation.continue_to_answer`, with a scripted engine;
+  - Qwen3 8B: `run_trackB.run_one`, with `sol_hf.generate` on a scripted engine;
+  - each across many random scripts: quoted calls, calls in the final answer, unknown tools, the cap spent mid-run,
+    cut-off replies;
+  - every request (its prompt, max_tokens and stop) and the final reply, rounds and calls must be equal.
+- **The render, before the engine loads.** Sol renders each run's first prompt again, by the same function. One that
+  differs from the Mac's refuses the job.
+
+**The engine loop:**
+- A run keeps one request in the engine at a time, and its next goes in as the last ends. The ids are `<run_id>`, then
+  `<run_id>#<n>`.
+- The in-flight cap counts runs.
+- The drain admits no new run, but a live run's next request still goes in.
+- F's runs serve at max_model_len 40,960. A later round's prompt carries the earlier replies and tool turns, so it can
+  pass the 32,768 counted from the first prompt. 40,960 is Qwen3 8B's own context; Olmo's is 65,536.
+
+**Each saved run:**
+- the final reply: its text, reasoning, answer text, finish and no-answer reason;
+- the rounds log;
+- the calls the model made;
+- each request's prompt sha256, tokens and finish;
+- the conversation before the last reply, when there was more than one round.
+
+A run is answered when it has no error, didn't finish at the cap and has no no-answer reason; its letter is
+`parse_answer` on the answer text (v1's `eval.run_one`; Track B's `no_answer_if_cut`).
+
+**The task writer** (`f_tasks.py`, the Mac):
+- **What it writes:** a system's runs on a split, as `gen.py` tasks.
+- **Run id:** `<task>:<model>:<key>`, where the task is `f<split>-<system>` (for example `fval-b3`) and the key is
+  `qid|condition|run`.
+- **The prompt:**
+  - Olmo by v1's pinned format;
+  - Qwen3 8B by `sol_hf.render` (its template, the tools, thinking on);
+  - B1 adds the note.
+- **Settings:**
+  - the seed from `f_runs.seed`;
+  - temperature 0.6;
+  - the cap from the rendered prompt's tokens;
+  - B3's runs name its adapter and its sha256.
+- **A dry run** is the split's first 5 questions in the items file's order, with every run each makes, so each
+  condition has 5 items.
+
 ## The read (F §6–§9)
 
 `research_v2/f_report.py` (tests: `test_research_v2_f_report.py`) turns each run's parsed answer into F's numbers. It

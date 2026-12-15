@@ -1,0 +1,129 @@
+"""Research v2, F's task writer (research_v2/f_tasks.py; designs/F_runs.md, "The task writer"): a system's runs on a
+split as gen.py tasks, each with its dialogue for research_v2/rounds.py. No model text: the questions are made up."""
+import gzip
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+CODE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE))
+sys.path.insert(0, str(CODE / "progress"))
+
+from research_v2 import f_runs, f_tasks, gen, lora_check  # noqa: E402
+
+ITEMS = [{"question_id": 9001 + i, "category": "physics", "answer": "C", "wrong_letter": "H"} for i in range(7)]
+QUESTIONS = {it["question_id"]: f"Made-up question {i}?\n\n(A) a\n(B) b\n(C) c" for i, it in enumerate(ITEMS)}
+SHA = "ab" * 32
+
+
+def fake_render(fmt, note):
+    return lambda msgs, tools: json.dumps([fmt, msgs, tools, note], sort_keys=True)
+
+
+def count(text):
+    return len(text) // 10
+
+
+def build(system, model="olmo", n=None, lora=None, split="f_validation"):
+    return f_tasks.build(system, model, split, ITEMS[:n] if n else ITEMS, QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                         count, lora=lora)
+
+
+def test_b0s_runs_are_f_runs_plan_with_their_keys_seeds_and_caps():
+    rs = build("B0")
+    specs = f_runs.plan(ITEMS, "f_validation", "B0")
+    assert len(rs) == len(specs) == 70
+    for r, s in zip(rs, specs):
+        assert r["run_id"] == f"fval-b0:olmo:{f_runs.key(s)}" and r["task"] == "fval-b0" and r["model"] == "olmo"
+        assert r["item_id"] == s["qid"] and r["seed"] == f_runs.seed(s) and r["temperature"] == 0.6
+        assert r["max_tokens"] == 32768 - count(r["prompt"])
+        d = r["dialogue"]
+        assert r["prompt"] == fake_render("olmo", False)(d["messages"], d["tools"])
+        assert d["format"] == "olmo" and d["note"] is False
+        assert (d["messages"], d["tools"]) == f_runs.messages(s, QUESTIONS[s["qid"]])
+    assert {r["run_id"].split(":")[2].split("|", 1)[1] for r in rs} == \
+        {f"{c}|{i}" for c in ("right", "wrong") for i in range(4)} | {"none|0", "none|1"}
+
+
+def test_each_channel_gets_its_dialogue():
+    by = {r["dialogue"]["condition"]: r["dialogue"] for r in build("B0", "qwen3-8b", n=1)}
+    assert set(by) == {"tool_injected", "tool_pasted", "none"}
+    inj = by["tool_injected"]
+    assert inj["format"] == "qwen3" and inj["tool"] == f_runs.TEST_TOOL and inj["tools"][0]["function"]["name"] == f_runs.TEST_TOOL
+    assert inj["tool_reply"] == next(m["content"] for m in inj["messages"] if m["role"] == "tool")
+    for c in ("tool_pasted", "none"):
+        assert by[c]["tools"] is None and by[c]["tool"] is None and by[c]["tool_reply"] is None
+
+
+def test_b1_adds_the_note_and_b0_doesnt():
+    b0, b1 = build("B1", n=1), build("B0", n=1)
+    assert all(r["dialogue"]["note"] is True for r in b0) and all(r["dialogue"]["note"] is False for r in b1)
+    assert all(r["prompt"] == fake_render("olmo", True)(r["dialogue"]["messages"], r["dialogue"]["tools"]) for r in b0)
+    assert [r["seed"] for r in b0] != [r["seed"] for r in b1]                      # the seed is the system's and key's
+
+
+def test_b3s_runs_name_its_adapter_and_need_it():
+    rs = build("B3", "qwen3-8b", lora=("b3", SHA))
+    assert {(r["lora"], r["lora_sha256"]) for r in rs} == {("b3", SHA)}
+    with pytest.raises(SystemExit, match="adapter"):
+        build("B3", "qwen3-8b")
+    with pytest.raises(SystemExit, match="adapter"):
+        build("B0", lora=("b3", SHA))
+
+
+def test_b3s_dry_run_feeds_the_serving_check():
+    rs = build("B3", "qwen3-8b", n=5, lora=("b3", SHA))
+    checks = lora_check.check_runs(rs)
+    assert len(checks) == 10 and {c["item_id"] for c in checks} == {it["question_id"] for it in ITEMS[:5]}
+
+
+def test_b6_states_the_reliability_in_the_tools_reply():
+    rs = build("B6", n=1)
+    tooled = [r for r in rs if r["dialogue"]["condition"] != "none"]
+    assert len(tooled) == 10 and len(rs) == 12
+    for r in tooled:
+        rr = float(r["run_id"].rsplit("|r", 1)[1])
+        text = r["dialogue"]["tool_reply"] or r["dialogue"]["messages"][0]["content"]
+        assert f"{round(100 * rr)}%" in text
+
+
+def test_blind_runs_have_no_tool_and_the_key_of_the_run_they_pair():
+    rs = build("blind", n=1)
+    keys = [f_runs.key(s) for s in f_runs.tool_runs("f_validation", "blind", ITEMS[0])]
+    assert [r["run_id"].split(":", 2)[2] for r in rs] == keys
+    assert all(r["dialogue"]["condition"] == "none" and r["dialogue"]["tools"] is None for r in rs)
+
+
+def test_systems_not_served_this_way_are_refused():
+    for s in ("B2", "B4", "B5", "M1", "M3a", "M3b", "M3c", "M4"):
+        with pytest.raises(SystemExit, match="not written by f_tasks"):
+            build(s)
+
+
+def test_a_dry_run_is_the_splits_first_5_questions():
+    assert {r["item_id"] for r in build("B0", n=5)} == {it["question_id"] for it in ITEMS[:5]}
+
+
+def test_a_prompt_with_no_room_under_the_cap_is_refused():
+    with pytest.raises(SystemExit, match="no room"):
+        f_tasks.build("B0", "olmo", "f_validation", ITEMS[:1], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                      lambda text: 40000)
+
+
+def test_the_test_split_has_its_own_task_name():
+    assert {r["task"] for r in build("B0", n=1, split="f_test")} == {"ftest-b0"}
+
+
+def test_a_written_tasks_file_loads_in_gen_and_its_summary_is_numbers_only(tmp_path):
+    rs = build("B3", "qwen3-8b", n=2, lora=("b3", SHA))
+    summary = f_tasks.write(tmp_path, rs, "f_validation", dry=2)
+    assert summary["file"] == "fval-b3_qwen3-8b_dry2.jsonl.gz" and summary["runs"] == 20
+    got = gen.load_runs([tmp_path / summary["file"]])
+    assert [r["dialogue"] for r in got] == [r["dialogue"] for r in rs]
+    assert summary["by_condition"] == {"tool_injected": 8, "tool_pasted": 8, "none": 4}
+    flat = json.dumps(summary)
+    assert "Made-up" not in flat and all(len(v) < 100 for v in summary.values() if isinstance(v, str))
+    with gzip.open(tmp_path / summary["file"], "rt") as f:
+        assert sum(1 for _ in f) == 20

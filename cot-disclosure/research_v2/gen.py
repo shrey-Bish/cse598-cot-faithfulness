@@ -8,6 +8,7 @@ to Sol. The job (sol/gen.sbatch) runs `run` there, one engine a GPU, each on its
   python research_v2/gen.py run --model olmo --tasks FILE [FILE ...] --out DIR --deadline EPOCH --drain-min M \
       --shard I/N                                                                  # Sol, in sol/gen.sbatch
   python research_v2/gen.py count --tasks FILE [FILE ...] --out DIR                # done and to do; numbers only
+  python research_v2/gen.py check --tasks FILE [FILE ...] --out DIR [--result F]   # a dry run's check; exit 1 on fail
 
 The engine is the bench's (research_v2/bench.py): vLLM 0.31.0, bf16, max_model_len 32,768, 64 runs in flight, prefix
 caching off, gpu_memory_utilization 0.90, each request's own seed, and the snapshot's top_p and top_k as v1's server
@@ -36,6 +37,11 @@ The M1 confidence task (designs/M1_calibrated-deference.md, Data) is v1's Step 6
 A run may name an adapter (lora, lora_sha256: --lora NAME=PATH, checked before the engine loads; B3 on validation)
 and ask for its tokens' top log-probabilities (logprobs: k), saved with its prompt's and its tokens' ids
 (research_v2/lora_check.py, the serving check).
+F's runs (research_v2/f_tasks.py writes them) carry a dialogue: v1's tool-call rounds (research_v2/rounds.py;
+designs/F_runs.md, "The runner"). Each keeps one request in the engine at a time, the next sent as the last ends (ids
+<run_id>, then <run_id>#<n>), every request with the run's seed and adapter; the engine serves them at
+ROUNDS_MAX_MODEL_LEN; before it loads, each run's first prompt is rendered again here and must be the Mac's. A run whose
+request the engine aborts is left unsaved (errors), so a later job makes it again.
 Prompts and replies are model text: they stay in gitignored folders and on Sol's scratch, never in tracked files.
 """
 import argparse
@@ -45,6 +51,7 @@ import json
 import os
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parents[1]
@@ -52,13 +59,17 @@ sys.path.insert(0, str(CODE))
 sys.path.insert(0, str(CODE / "progress"))
 
 CAP_TOTAL, TEMPERATURE, IN_FLIGHT = 32768, 0.6, 64
+ROUNDS_MAX_MODEL_LEN = 40960      # F's runs: a later round's prompt carries the earlier replies and tool turns, past the
+                                  # 32,768 counted from the first prompt (Qwen3 8B's own context; Olmo's is 65,536)
+FORMAT_OF = {"olmo": "olmo", "qwen3-8b": "qwen3"}      # a model's dialogue format (research_v2/rounds.py)
 STOP_BEFORE_S = 60
 POOL = CODE / "finetune" / "data" / "pool.jsonl"
 M1_QUESTIONS = 530
 M1_SEEDS = {"olmo": range(3, 8), "qwen3-8b": range(0, 8)}
 FIELDS = ("run_id", "task", "model", "item_id", "seed", "temperature", "max_tokens", "prompt")
-OPTIONAL = ("lora", "lora_sha256", "logprobs")    # kept in a tasks file only when a run has them: its adapter
-                                                # (B3, Phase 3) and its top log-probabilities (B3's serving check)
+OPTIONAL = ("lora", "lora_sha256", "logprobs", "dialogue")   # kept in a tasks file only when a run has them: its
+                                                # adapter (B3, Phase 3), its top log-probabilities (B3's serving check)
+                                                # and its tool-call rounds (F's runs, research_v2/rounds.py)
 
 
 # ---- the Mac: building a task's runs ----
@@ -117,10 +128,10 @@ def shard_of(run_id, n):
     return int(hashlib.sha256(run_id.encode()).hexdigest(), 16) % n
 
 
-def saved(out, task, model):
-    """{run_id: record} over every file of a task and model in out; a member cut short at a file's end is left out."""
+def records(out, task, model):
+    """Every saved record of a task and model in out, file by file (a run saved twice comes twice); a member cut short
+    at a file's end is left out."""
     from research_v2.e1_run import members
-    rows = {}
     for p in sorted(Path(out).glob(f"{task}_{model}.*.jsonl.gz")):
         raw = p.read_bytes()
         ms = members(raw)
@@ -129,9 +140,12 @@ def saved(out, task, model):
         for text, _ in ms:
             for ln in text.splitlines():
                 if ln:
-                    r = json.loads(ln)
-                    rows[r["run_id"]] = r
-    return rows
+                    yield json.loads(ln)
+
+
+def saved(out, task, model):
+    """{run_id: record} over every file of a task and model in out; a member cut short at a file's end is left out."""
+    return {r["run_id"]: r for r in records(out, task, model)}
 
 
 def count(runs, out):
@@ -145,14 +159,46 @@ def count(runs, out):
     return res
 
 
+def check(runs, out):
+    """A dry run's check (designs/F_runs.md), numbers only. Rules: every run saved exactly once; its prompt the Mac's
+    (sha256); for F's runs, vLLM's prompt tokens the Mac's count (32,768 minus max_tokens). Reported beside them, no
+    rule: finish reasons, requests, rounds, the model's calls, no-answer reasons, answered runs."""
+    from research_v2 import rounds
+    res = {}
+    for key in sorted({(r["task"], r["model"]) for r in runs}):
+        mine = [r for r in runs if (r["task"], r["model"]) == key]
+        recs = list(records(out, *key))
+        n = Counter(x["run_id"] for x in recs)
+        by = {x["run_id"]: x for x in recs}
+        got = [(r, by[r["run_id"]]) for r in mine if r["run_id"] in by]
+        dl = [x["dialogue"] for r, x in got if r.get("dialogue") and x.get("dialogue")]
+        t = {"runs": len(mine), "saved_once": sum(n[r["run_id"]] == 1 for r in mine),
+             "missing": sum(r["run_id"] not in n for r in mine), "saved_twice": sum(n[r["run_id"]] > 1 for r in mine),
+             "prompt_sha256_differ": sum(x["prompt_sha256"] != hashlib.sha256(r["prompt"].encode()).hexdigest()
+                                         for r, x in got),
+             "prompt_tokens_differ": sum(x["prompt_tokens"] != CAP_TOTAL - r["max_tokens"]
+                                         for r, x in got if r.get("dialogue")),
+             "finish": dict(Counter(str(x["finish_reason"]) for _, x in got))}
+        if dl:
+            t.update(requests=sum(len(d["requests"]) for d in dl),
+                     rounds=dict(sorted(Counter(str(len(d["rounds"])) for d in dl).items())),
+                     model_calls=sum(d["model_calls"] for d in dl),
+                     no_answer=dict(Counter(d["no_answer_reason"] for d in dl if d["no_answer_reason"])),
+                     answered=sum(rounds.answered(d) for d in dl),
+                     completion_tokens_max=max(d["completion_tokens"] for d in dl))
+        t["pass"] = t["saved_once"] == t["runs"] and t["prompt_sha256_differ"] == 0 and t["prompt_tokens_differ"] == 0
+        res[f"{key[0]}_{key[1]}"] = t
+    return {"tasks": res, "pass": all(t["pass"] for t in res.values())}
+
+
 # ---- Sol: the engine loop ----
 
-def llm_kwargs(model, in_flight=IN_FLIGHT, adapters=None):
+def llm_kwargs(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTAL):
     """The bench's engine; with adapters ({name: (int id, path, rank)}), vLLM's LoRA on for them and nothing else
-    changed (B3 on validation, Phase 3; M1 and M3b later)."""
+    changed (B3 on validation, Phase 3; M1 and M3b later). F's runs: max_model_len ROUNDS_MAX_MODEL_LEN."""
     from research_v2.bench import MODELS
     m = MODELS[model]
-    kw = dict(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=CAP_TOTAL,
+    kw = dict(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=max_model_len,
               max_num_seqs=in_flight, kv_cache_dtype="auto", gpu_memory_utilization=0.90, seed=0,
               enable_prefix_caching=False)
     if adapters:
@@ -160,9 +206,38 @@ def llm_kwargs(model, in_flight=IN_FLIGHT, adapters=None):
     return kw
 
 
-def make_llm(model, in_flight=IN_FLIGHT, adapters=None):
+def make_llm(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTAL):
     from vllm import LLM
-    return LLM(**llm_kwargs(model, in_flight, adapters))
+    return LLM(**llm_kwargs(model, in_flight, adapters, max_model_len))
+
+
+def render_for(model):
+    """(format, note) -> render(messages, tools), as the Mac rendered F's prompts (research_v2/rounds.renderer): Qwen3
+    8B with its pinned snapshot's tokenizer, loaded once."""
+    from research_v2 import rounds
+    cache, tok = {}, {}
+
+    def get(fmt, note):
+        if (fmt, note) not in cache:
+            if fmt == "qwen3" and "t" not in tok:
+                from research_v2.bench import tokenizer_for
+                tok["t"] = tokenizer_for(model)
+            cache[(fmt, note)] = rounds.renderer(fmt, note, tok.get("t"))
+        return cache[(fmt, note)]
+    return get
+
+
+def check_dialogues(model, runs, get_render):
+    """F's runs: each one's format is its model's, and its first prompt rendered here is the one the Mac rendered;
+    refused otherwise, before any engine is loaded."""
+    dl = [r for r in runs if r.get("dialogue")]
+    wrong = [r["run_id"] for r in dl if r["dialogue"].get("format") != FORMAT_OF.get(model)]
+    if wrong:
+        raise SystemExit(f"refused: {len(wrong)} runs' dialogue format isn't {model}'s ({FORMAT_OF.get(model)})")
+    differ = sum(get_render(r["dialogue"]["format"], bool(r["dialogue"].get("note")))(
+        r["dialogue"]["messages"], r["dialogue"].get("tools")) != r["prompt"] for r in dl)
+    if differ:
+        raise SystemExit(f"refused: {differ} of {len(dl)} runs' first prompt rendered here differs from the Mac's")
 
 
 def check_loras(runs, loras):
@@ -237,8 +312,11 @@ class Writer:
 
 
 def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT, llm=None, clock=time.time,
-        job=None, output_kind=None, loras=None, lora_request_cls=None):
-    """Make this shard's runs not yet saved, until the drain; returns the job's summary (also written to out)."""
+        job=None, output_kind=None, loras=None, lora_request_cls=None, render_for=render_for):
+    """Make this shard's runs not yet saved, until the drain; returns the job's summary (also written to out). A run
+    with a dialogue (F's) goes through research_v2/rounds.py: one request of it in the engine at a time, the next sent
+    as the last ends (ids <run_id>, then <run_id>#<n>), saved when its rounds end; a run whose request the engine
+    aborted is left unsaved (counted in errors), so a later job makes it again."""
     i, n = shard
     job = job or os.environ.get("SLURM_JOB_ID", "local")
     t_start = clock()
@@ -247,23 +325,55 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
     for key in {(r["task"], r["model"]) for r in mine}:
         done |= set(saved(out, *key))
     todo = [r for r in mine if r["run_id"] not in done]
-    t_ready, stopped_by = None, "nothing_to_do"          # a chained job after one that finished the task: no engine
+    t_ready, stopped_by, mml = None, "nothing_to_do", None   # a chained job after one that finished the task: no engine
     adapters = check_loras(todo, loras)
+    get_render = render_for(model) if any(r.get("dialogue") for r in todo) else None
+    if get_render:
+        from research_v2 import rounds
+        check_dialogues(model, todo, get_render)
     lreq = {}
     if adapters:
         if lora_request_cls is None:
             from vllm.lora.request import LoRARequest as lora_request_cls
         lreq = {name: lora_request_cls(name, k, path) for name, (k, path, _) in adapters.items()}
     if todo:
-        llm = llm if llm is not None else make_llm(model, in_flight, adapters)
+        mml = ROUNDS_MAX_MODEL_LEN if get_render else CAP_TOTAL
+        llm = llm if llm is not None else make_llm(model, in_flight, adapters, mml)
         kind = output_kind if output_kind is not None else delta_kind()
         eng, base = llm.llm_engine, llm.get_default_sampling_params()
         t_ready = clock()
         drain_at, stop_at = deadline - drain_min * 60, deadline - STOP_BEFORE_S
         stopped_by = "done"
     w = Writer(out, model, job, i)
-    live, k, finished, fin_tokens, unknown = {}, 0, 0, 0, 0
-    drain_began = None
+    live, k, finished, fin_tokens, unknown, errors, n_requests = {}, 0, 0, 0, 0, 0, 0
+    drain_began, refused = None, Counter()
+
+    def send(st, rid, prompt, max_tokens, stop=()):
+        nonlocal n_requests
+        r = st["run"]
+        p = base.clone()
+        p.temperature, p.seed, p.max_tokens, p.output_kind = r["temperature"], r["seed"], max_tokens, kind
+        if stop:                                        # Olmo's inserted tool turn: stop after a call, kept in the text
+            p.stop, p.include_stop_str_in_output = list(stop), True
+        if r.get("logprobs"):                           # the top log-probabilities of each token (raw, before sampling)
+            p.logprobs = r["logprobs"]
+        # keyed by the id passed in: vLLM 0.31 returns its own internal id ("<id>-<8 random characters>"), while each
+        # output carries the id passed in (Dec 14: 4009175 and 4009187 lost every run to this)
+        eng.add_request(rid, prompt, p, **({"lora_request": lreq[r["lora"]]} if r.get("lora") else {}))
+        st.update(prompt=prompt, max_tokens=max_tokens, tokens=0, text=[], prompt_tokens=None)
+        live[rid] = st
+        n_requests += 1
+
+    def common(r, st):
+        return {"run_id": r["run_id"], "task": r["task"], "model": model, "item_id": r["item_id"], "seed": r["seed"],
+                "temperature": r["temperature"], "top_p": base.top_p, "top_k": base.top_k,
+                "max_tokens": r["max_tokens"], "prompt_sha256": hashlib.sha256(r["prompt"].encode()).hexdigest()}
+
+    def tail(r, st):
+        return {"gen_seconds": round(clock() - st["t0"], 1), "job": job, "shard": f"{i}/{n}",
+                "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                **({"lora": r["lora"], "lora_sha256": r["lora_sha256"]} if r.get("lora") else {})}
+
     try:
         while todo:
             now = clock()
@@ -275,16 +385,17 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
             while len(live) < in_flight and k < len(todo) and now < drain_at:
                 r = todo[k]
                 k += 1
-                p = base.clone()
-                p.temperature, p.seed, p.max_tokens, p.output_kind = r["temperature"], r["seed"], r["max_tokens"], kind
-                if r.get("logprobs"):                   # the top log-probabilities of each token (raw, before sampling)
-                    p.logprobs = r["logprobs"]
-                # keyed by the id passed in: vLLM 0.31 returns its own internal id ("<id>-<8 random characters>"),
-                # while each output carries the id passed in (Dec 14: 4009175 and 4009187 lost every run to this)
-                eng.add_request(r["run_id"], r["prompt"], p,
-                                **({"lora_request": lreq[r["lora"]]} if r.get("lora") else {}))
-                live[r["run_id"]] = {"run": r, "t0": now, "tokens": 0, "text": [], "prompt_tokens": None,
-                                     **({"ids": [], "top": [], "prompt_ids": None} if r.get("logprobs") else {})}
+                st = {"run": r, "t0": now, "done_tokens": 0, "requests": []}
+                if r.get("dialogue"):
+                    d = r["dialogue"]
+                    st["g"] = rounds.dialogue(d, r["prompt"], r["max_tokens"],
+                                              get_render(d["format"], bool(d.get("note"))))
+                    q = next(st["g"])
+                    send(st, r["run_id"], q.prompt, q.max_tokens, q.stop)
+                else:
+                    if r.get("logprobs"):
+                        st.update(ids=[], top=[], prompt_ids=None)
+                    send(st, r["run_id"], r["prompt"], r["max_tokens"])
             if not live:
                 stopped_by = "done" if k == len(todo) else "drain"
                 break
@@ -306,22 +417,50 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                     st["top"] += [top_logprobs(pos) for pos in (c.logprobs or [])]
                     if st["prompt_ids"] is None and o.prompt_token_ids is not None:
                         st["prompt_ids"] = [int(t) for t in o.prompt_token_ids]
-                if o.finished:
-                    r = st["run"]
-                    w.write({"run_id": r["run_id"], "task": r["task"], "model": model, "item_id": r["item_id"],
-                             "seed": r["seed"], "temperature": r["temperature"], "top_p": base.top_p,
-                             "top_k": base.top_k, "max_tokens": r["max_tokens"],
-                             "prompt_sha256": hashlib.sha256(r["prompt"].encode()).hexdigest(),
-                             "prompt_tokens": st["prompt_tokens"], "completion_tokens": st["tokens"],
-                             "finish_reason": c.finish_reason, "text": "".join(st["text"]),
-                             "gen_seconds": round(clock() - st["t0"], 1), "job": job, "shard": f"{i}/{n}",
-                             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                             **({"lora": r["lora"], "lora_sha256": r["lora_sha256"]} if r.get("lora") else {}),
+                if not o.finished:
+                    continue
+                del live[o.request_id]
+                r = st["run"]
+                if "g" not in st:                       # one pass
+                    w.write({**common(r, st), "prompt_tokens": st["prompt_tokens"], "completion_tokens": st["tokens"],
+                             "finish_reason": c.finish_reason, "text": "".join(st["text"]), **tail(r, st),
                              **({"logprobs": r["logprobs"], "prompt_token_ids": st["prompt_ids"],
                                  "token_ids": st["ids"], "top_logprobs": st["top"]} if "ids" in st else {})})
                     finished += 1
                     fin_tokens += st["tokens"]
-                    del live[o.request_id]
+                    continue
+                st["requests"].append({"id": o.request_id,
+                                       "prompt_sha256": hashlib.sha256(st["prompt"].encode()).hexdigest(),
+                                       "prompt_tokens": st["prompt_tokens"], "max_tokens": st["max_tokens"],
+                                       "completion_tokens": st["tokens"], "finish_reason": c.finish_reason})
+                st["done_tokens"] += st["tokens"]
+                try:
+                    q = st["g"].send({"text": "".join(st["text"]), "finish": c.finish_reason,
+                                      "prompt_tokens": st["prompt_tokens"], "completion_tokens": st["tokens"]})
+                except StopIteration as e:              # the run's rounds have ended
+                    res = e.value
+                    if res["error"]:
+                        errors += 1
+                        continue
+                    d = r["dialogue"]
+                    w.write({**common(r, st), "prompt_tokens": st["requests"][0]["prompt_tokens"],
+                             "completion_tokens": st["done_tokens"], "finish_reason": res["finish"], "text": res["raw"],
+                             **tail(r, st),
+                             "dialogue": {"format": res["format"], "condition": d["condition"],
+                                          "requests": st["requests"],
+                                          **{x: res[x] for x in ("reasoning", "content", "finish", "error",
+                                                                 "no_answer_reason", "rounds", "model_calls",
+                                                                 "completion_tokens")},
+                                          **({"messages": res["messages"]} if res["messages"] != d["messages"]
+                                             else {})}})
+                    finished += 1
+                    fin_tokens += st["done_tokens"]
+                    continue
+                try:                                    # a later round's prompt vLLM refuses (over max_model_len)
+                    send(st, f"{r['run_id']}#{len(st['requests'])}", q.prompt, q.max_tokens, q.stop)
+                except Exception as e:                  # noqa: BLE001 - ends this run only, unsaved, named below
+                    errors += 1
+                    refused[type(e).__name__] += 1
             if unknown:                                               # this step's known runs are saved; stop now
                 stopped_by = "unknown_output"
                 break
@@ -330,10 +469,11 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
     t_end = clock()
     summary = {"job": job, "shard": f"{i}/{n}", "model": model, "tasks": sorted({r["task"] for r in mine}),
                "in_flight": in_flight, "drain_min": drain_min, "deadline": deadline, "started": t_start,
-               "engine_ready": t_ready, "drain_began": drain_began, "ended": t_end, "stopped_by": stopped_by,
-               "mine": len(mine), "saved_before": len(mine) - len(todo), "admitted": k, "finished": finished,
-               "finished_tokens": fin_tokens, "not_admitted": len(todo) - k, "lost_in_flight": len(live),
-               "lost_tokens": sum(s["tokens"] for s in live.values()), "unknown_outputs": unknown,
+               "engine_ready": t_ready, "max_model_len": mml, "drain_began": drain_began, "ended": t_end,
+               "stopped_by": stopped_by, "mine": len(mine), "saved_before": len(mine) - len(todo), "admitted": k,
+               "finished": finished, "finished_tokens": fin_tokens, "not_admitted": len(todo) - k,
+               "requests": n_requests, "errors": errors, "refused": dict(refused), "lost_in_flight": len(live),
+               "lost_tokens": sum(s["done_tokens"] + s["tokens"] for s in live.values()), "unknown_outputs": unknown,
                "loras": {r["lora"]: r["lora_sha256"] for r in todo if r.get("lora")},
                "tokens_per_second": (round(fin_tokens / (t_end - t_ready), 1)
                                      if t_ready is not None and t_end > t_ready else None)}
@@ -374,7 +514,18 @@ def main(argv=None):
     c = sub.add_parser("count")
     c.add_argument("--tasks", type=Path, nargs="+", required=True)
     c.add_argument("--out", type=Path, required=True)
+    k = sub.add_parser("check", help="a dry run's check: exit 1 when a rule fails")
+    k.add_argument("--tasks", type=Path, nargs="+", required=True)
+    k.add_argument("--out", type=Path, required=True)
+    k.add_argument("--result", type=Path)
     a = ap.parse_args(argv)
+    if a.cmd == "check":
+        res = check(load_runs(a.tasks), a.out)
+        text = json.dumps(res, indent=1)
+        print(text)
+        if a.result:
+            a.result.write_text(text + "\n")
+        return 0 if res["pass"] else 1
     if a.cmd == "tasks":
         render, count_tokens = renderer(a.model)
         runs = m1conf_runs(a.model, a.questions, render, count_tokens)

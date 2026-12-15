@@ -94,6 +94,15 @@ FAILED=0
 for pid in "${PIDS[@]}"; do wait "$pid" || FAILED=1; done
 "$PY" cot-disclosure/research_v2/gen.py count --tasks "${TASKS[@]}" --out "$OUT"
 [ "$FAILED" = 0 ] || { echo "an engine failed" >&2; exit 1; }
+CHECK_FAILED=0
+if [ -n "${GEN_CHECK:-}" ]; then
+    # A dry run checks itself (gen.py check, numbers only; designs/F_runs.md): every run saved exactly once, with the
+    # Mac's prompt (sha256) and, for F's runs, the Mac's prompt tokens. A failed rule fails the job (after the other
+    # checks have run), so a full run chained --dependency=afterok:<this job> starts only after a dry run that passed.
+    # sbatch --export=ALL,GEN_CHECK=1 sets it.
+    "$PY" cot-disclosure/research_v2/gen.py check --tasks "${TASKS[@]}" --out "$OUT" --result "$OUT/gen_check_$SLURM_JOB_ID.json" \
+        || CHECK_FAILED=1
+fi
 if [ -n "${B3_CHECK:-}" ]; then
     # B3's dry run checks itself (research_v2/b3_build.py check: numbers only, the rules fixed in designs/B_baselines.md
     # before any output was read). It fails the job when a rule fails, so the full run, chained
@@ -105,4 +114,5 @@ if [ -n "${LORA_CHECK:-}" ]; then
     CUDA_VISIBLE_DEVICES=${GPU[0]} "$V2/envs/train/bin/python" cot-disclosure/research_v2/lora_check.py score \
         --tasks "$LORA_CHECK" --out "$OUT" "${LORA_ARGS[@]}" --result "$OUT/lora_check_$SLURM_JOB_ID.json"
 fi
+[ "$CHECK_FAILED" = 0 ] || { echo "the dry run's check failed" >&2; exit 1; }
 echo "done at $(date +%T)"
