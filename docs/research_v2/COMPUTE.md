@@ -33,7 +33,7 @@ rows). Phase 2 is done (22.99 of PLAN's 36: `results/phase2_note.md`). No v2 job
     of the user's jobs from another project, `molt-data` (4204645, running) and `molt-pretrain` (4204840, pending),
     ran on the lab account under the QoS `public`. They hold no place under `class`, but the gate counted them, so
     they took 2 of the 4 places and kept B3's dry run from being submitted. Research v2 neither submits, cancels nor
-    counts them. Tests: `test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits`,
+    counts them. They are Ritik's and intended (Ritik, Dec 15, 14:23: "Leave them alone"). Tests: `test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits`,
     `test_another_qos_jobs_hours_dont_count_against_the_budget`, `test_a_listing_without_the_qos_column_is_refused`;
   - at most 4 jobs submitted, running or pending (Ritik, Dec 14); the QoS runs 2 of them and holds the rest;
   - the account's max_submit, wall time and GPUs, and that the job's own GPU-minutes fit the running cap (running and

@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 14:19 MST, by Ritik.
+**Last updated:** 2026-12-15 14:23 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -123,8 +123,8 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     (`LORA_CHECK`), 1:00; submitted 13:22, pending;
   - **4207242** `v2-gen-fdrym5-qwen3-8b`, line `M5`: M5u and M5s (40 runs each, one pass), 0:30; submitted 13:41,
     pending;
-  - two non-v2 jobs, `molt-data` and `molt-pretrain`, under QoS `public` on `grp_hdavulcu`: left alone and, from
-    13:21, not counted by `gate.py` (open question 12).
+  - two non-v2 jobs, `molt-data` and `molt-pretrain`, under QoS `public` on `grp_hdavulcu`: Ritik's, intended
+    (14:23); left alone and, from 13:21, not counted by `gate.py` (question 12, answered).
 - **Next on Sol:** M5's Olmo dry run (`fval-m5u_olmo_dry5`, `fval-m5s_olmo_dry5`, line `M5`) when a place frees;
   then each full validation run once its dry run's check passes and is read.
 - **F's amendment 4 (Dec 15, 14:04; Ritik's 14:01 message):** when B0's and B1's validation is read on a model,
@@ -385,12 +385,13 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     30 GPU-hours, inference only. Its design is written before any F output existed:
     [`designs/M5_role-demotion_proposal.md`](designs/M5_role-demotion_proposal.md). Nothing is built or run until
     Ritik's go; with it, it becomes F's next dated amendment.
-12. **Two jobs on Sol aren't research v2's** (Dec 15, 13:07): `molt-data` (running) and `molt-pretrain` (pending, 1
+12. ~~**Two jobs on Sol aren't research v2's**~~ **Answered (Ritik, Dec 15, 14:23): "The molt jobs are mine and
+    intended. Leave them alone."** They are left alone; research v2 never uses `grp_hdavulcu`. (Dec 15, 13:07): `molt-data` (running) and `molt-pretrain` (pending, 1
     A100), on `grp_hdavulcu`, submitted 12:56-13:01. By their names they are the Transformer-Molting project's.
     Research v2 leaves them alone. ~~`gate.py` counts them against the 4-job cap and every line.~~ Their QoS is
     `public`, not `class`, so since Dec 15, 13:21 `gate.py` counts only the class QoS's jobs and names the others,
-    on Ritik's 13:16 instruction ([COMPUTE](COMPUTE.md#budget)). **Open:** whether they are intended is Ritik's call.
-    His 13:16 message left that bracket unfilled, so nothing about them is assumed.
+    on Ritik's 13:16 instruction ([COMPUTE](COMPUTE.md#budget)). ~~**Open:** whether they are intended is Ritik's
+    call.~~ Answered at 14:23 (above). `molt-pretrain` was later 4208312, running from 14:18.
 
 ## Rules (the brief, Dec 13)
 
