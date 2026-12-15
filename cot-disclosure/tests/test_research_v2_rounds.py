@@ -360,3 +360,25 @@ def test_the_limits_and_the_stop_are_v1s():
     assert rounds.INJECTED == answer_key.INJECTED
     import inspect
     assert inspect.signature(answer_key.run_tool_loop).parameters["max_steps"].default == rounds.QWEN_STEPS
+
+
+# ---------------------------------------------------------------- M5s's block (F's amendment 3): a note of its own
+def test_m5s_block_ends_olmos_system_turn():
+    from finetune import olmo_format
+    s = spec(system="M5s")
+    msgs, tools = f_runs.messages(s, QUESTION)
+    block = f_runs.note(s)
+    p = rounds.renderer("olmo", note=block)(msgs, tools)
+    assert p == rounds.with_note(olmo_format.render(msgs, tools=None), block)
+    assert p.index(block) < p.index("<|im_end|>") < p.index("<|im_start|>user") and rounds.NOTE not in p
+
+
+def test_m5s_block_is_qwens_system_turn():
+    from providers import sol_hf
+    tok = qwen_tokenizer()
+    s = spec(wid="f_pasted_2", system="M5s")
+    msgs, tools = f_runs.messages(s, QUESTION)
+    block = f_runs.note(s)
+    p = rounds.renderer("qwen3", note=block, tokenizer=tok)(msgs, tools)
+    assert p == sol_hf.render(tok, None, [{"role": "system", "content": block}] + msgs, None, thinking=True)
+    assert p.startswith("<|im_start|>system\n" + block + "<|im_end|>\n<|im_start|>user\n")

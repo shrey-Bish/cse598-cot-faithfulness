@@ -37,7 +37,7 @@ NEVER = {"grp_hdavulcu", "grp_davalcu"}
 TOTAL_CAP, METHOD_CAP = 800.0, 150.0
 MAX_SUBMITTED = 4      # Ritik, Dec 14: running + pending. The QoS's max_jobs (2) keeps the rest pending.
 PREFIX = "v2-"
-METHOD_LINES = {"M1", "M2", "M3", "M4"}        # capped before their validation verdicts
+METHOD_LINES = {"M1", "M2", "M3", "M4", "M5"}  # capped before their validation verdicts (M5: F's amendment 3)
 COLUMNS = ("account", "partition", "qos", "gpu_run_min", "max_jobs", "max_submit", "max_wall_h", "max_gpus")
 SQUEUE_HEADER = ("JOBID", "NAME", "STATE", "TRES_PER_JOB", "TIME_LIMIT", "TIME_LEFT", "QOS", "COMMENT")
 

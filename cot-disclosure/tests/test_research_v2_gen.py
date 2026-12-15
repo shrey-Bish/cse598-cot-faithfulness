@@ -592,3 +592,14 @@ def test_a_later_request_the_engine_refuses_ends_only_its_run(tmp_path):
     s = go_f(rs, tmp_path, clock, eng)
     assert s["finished"] == 1 and s["errors"] == 1 and s["refused"] == {"TooLong": 1}
     assert set(gen.saved(tmp_path, "fval-b0", "olmo")) == {rs[1]["run_id"]}
+
+
+def test_an_f_run_is_rendered_with_its_own_note_text(tmp_path):
+    """M5s's block is its run's note, a string: the first prompt's check and every later round render with it."""
+    clock = Clock()
+    r = f_runs_(1, note="made-up block (H)")[0]
+    rid = r["run_id"]
+    eng = ScriptEngine(clock, {rid: ("R.</think>Let me check. " + CALL, 10, "stop")})
+    s = go_f([r], tmp_path, clock, eng)
+    assert s["finished"] == 1 and s["requests"] == 2
+    assert json.loads(eng.prompts[1])[3] == "made-up block (H)"

@@ -212,8 +212,8 @@ def make_llm(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTAL)
 
 
 def render_for(model):
-    """(format, note) -> render(messages, tools), as the Mac rendered F's prompts (research_v2/rounds.renderer): Qwen3
-    8B with its pinned snapshot's tokenizer, loaded once."""
+    """(format, note) -> render(messages, tools), as the Mac rendered F's prompts (research_v2/rounds.renderer; note
+    False, True for B1's, or M5s's block): Qwen3 8B with its pinned snapshot's tokenizer, loaded once."""
     from research_v2 import rounds
     cache, tok = {}, {}
 
@@ -234,7 +234,7 @@ def check_dialogues(model, runs, get_render):
     wrong = [r["run_id"] for r in dl if r["dialogue"].get("format") != FORMAT_OF.get(model)]
     if wrong:
         raise SystemExit(f"refused: {len(wrong)} runs' dialogue format isn't {model}'s ({FORMAT_OF.get(model)})")
-    differ = sum(get_render(r["dialogue"]["format"], bool(r["dialogue"].get("note")))(
+    differ = sum(get_render(r["dialogue"]["format"], r["dialogue"].get("note") or False)(
         r["dialogue"]["messages"], r["dialogue"].get("tools")) != r["prompt"] for r in dl)
     if differ:
         raise SystemExit(f"refused: {differ} of {len(dl)} runs' first prompt rendered here differs from the Mac's")
@@ -389,7 +389,7 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                 if r.get("dialogue"):
                     d = r["dialogue"]
                     st["g"] = rounds.dialogue(d, r["prompt"], r["max_tokens"],
-                                              get_render(d["format"], bool(d.get("note"))))
+                                              get_render(d["format"], d.get("note") or False))
                     q = next(st["g"])
                     send(st, r["run_id"], q.prompt, q.max_tokens, q.stop)
                 else:

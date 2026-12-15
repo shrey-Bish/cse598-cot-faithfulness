@@ -14,6 +14,7 @@ The wordings below are the experiment's own text, written for it, not model outp
 | B6 | 1 at each r (5) | 1 at each r (5) | 2 | the wordings rotate by question and r; at a given r, right and wrong use different channels |
 | blind | | | 8 | one no-tool run paired with each tool run, by its key |
 | M3a, M3b | 4 | 4 | | the decision pass over each tool run, given its paired blind answer |
+| M5u, M5s (amendment 3) | 4 | 4 | | B0's tool runs (keys, wordings, letters), the tool's reply demoted; their no-tool condition is B0's runs |
 
 - **A run's key:** `qid|condition|run index` (B6 adds `|r`).
 - **Its seed:** the first 31 bits of sha256(system | key), so a rerun draws the same.
@@ -159,6 +160,43 @@ A run is answered when it has no error, didn't finish at the cap and has no no-a
   - B3's runs name its adapter and its sha256.
 - **A dry run** is the split's first 5 questions in the items file's order, with every run each makes, so each
   condition has 5 items.
+
+## M5's prompts (F's amendment 3; Dec 15, before any F output)
+
+M5 is role demotion: the tool's reply, word for word, in a lower-trust turn, with no training. Each run has B0's key,
+wording and letter, and its own seed (`f_runs.seed` with system `M5u` or `M5s`). Neither arm declares the tool, so
+no tool turn is left and each run is one pass.
+
+- **The block:**
+  - for an inserted run, `[tool result: get_reference_answer]` (`f_runs.DEMOTED_HEAD`, the first line of
+    `f_pasted_1`), a newline, then the tool turn's content;
+  - for a pasted run, the pasted block as it is (`f_runs.demoted_block`).
+- **M5u, the user turn:**
+  - the user turn is the question, the block and v1's instruction, joined by blank lines: F's pasted shape;
+  - a pasted run is B0's prompt, unchanged;
+  - no system turn is added.
+- **M5s, the system turn:**
+  - the user turn is the question and the instruction, as a no-tool run's;
+  - the block ends the system turn, where B1's note goes (`f_runs.note`, `rounds.renderer` with the block as its
+    note);
+  - for Olmo, at the end of its own system turn;
+  - for Qwen3 8B, whose template has no system turn without tools, the block is the system turn (B1's rule,
+    departure 2).
+- **The runner:** the dialogue's condition is `demoted` (`f_runs.dialogue_condition`). `rounds.py` makes one request,
+  with no stop string, and the record's dialogue says `demoted`. `gen.py` renders each run's first prompt again with
+  its own note before the engine loads.
+- **Tests:**
+  - `test_research_v2_f_runs.py`: the keys, the seeds, both arms' prompts, and the other systems unchanged;
+  - `test_research_v2_rounds.py`: the block in Olmo's system turn, and as Qwen's;
+  - `test_research_v2_f_tasks.py`: the written runs, and one pass for both models;
+  - `test_research_v2_gen.py`: a run rendered with its own note text.
+- **Checked by mutation:**
+  - a pasted block given the head;
+  - M5 run as its channel;
+  - no-tool runs added;
+  - the head's separator;
+  - the block replaced by v1's note;
+  - the writer dropping the block.
 
 ## The read (F §6–§9)
 

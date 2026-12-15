@@ -4,11 +4,13 @@ dialogue for research_v2/rounds.py. Its first prompt is rendered by the function
 engine loads (gen.check_dialogues).
 
   python research_v2/f_tasks.py --system B0 --model olmo --split f_validation --out DIR [--questions 5]
+  python research_v2/f_tasks.py --system M5s --model qwen3-8b --split f_validation --out DIR      # M5u, M5s alike
   python research_v2/f_tasks.py --system B3 --model qwen3-8b --split f_validation --out DIR --questions 5 \\
       --lora b3=ADAPTER_DIR          # its adapter_model.safetensors' sha256 goes in each run (gen.py checks it on Sol)
 
   run id   <task>:<model>:<qid|condition|run>, the task f<split>-<system> (fval-b3, ftest-b0, ...)
-  prompt   Olmo by v1's pinned format, Qwen3 8B by sol_hf.render (thinking on); B1 adds v1's note (rounds.renderer)
+  prompt   Olmo by v1's pinned format, Qwen3 8B by sol_hf.render (thinking on); B1 adds v1's note, M5s its block
+           (f_runs.note, rounds.renderer); M5u and M5s declare no tool (F's amendment 3)
   seed     f_runs.seed; temperature 0.6; max_tokens 32,768 minus the prompt's tokens (one cap a run, every round)
 A dry run (--questions N) is the split's first N questions in the items file's order, with every run each makes.
 The tasks file holds model input text (questions, hints): it stays in gitignored folders and on Sol's scratch.
@@ -27,7 +29,7 @@ sys.path.insert(0, str(CODE / "progress"))
 from research_v2 import f_runs, gen  # noqa: E402
 
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
-WRITTEN = ("B0", "B1", "B3", "B6", "blind")     # the systems served by gen.py with a prompt of their own
+WRITTEN = ("B0", "B1", "B3", "B6", "blind", "M5u", "M5s")     # the systems served by gen.py with a prompt of their own
 ADAPTER = ("B3",)                               # its adapter on every request (B2, Olmo only, when its adapter is set)
 PREFIX = {"f_validation": "fval", "f_test": "ftest"}
 
@@ -45,16 +47,16 @@ def build(system, model, split, items, questions, get_render, count, lora=None):
         raise SystemExit(f"refused: unknown model {model!r}")
     if (system in ADAPTER) != (lora is not None):
         raise SystemExit(f"refused: {', '.join(ADAPTER)}'s runs need their adapter (--lora NAME=PATH), and only they")
-    fmt, note = gen.FORMAT_OF[model], system in f_runs.NOTED
-    render, task = get_render(fmt, note), task_name(split, system)
+    fmt, task = gen.FORMAT_OF[model], task_name(split, system)
     out = []
     for s in f_runs.plan(items, split, system):
         msgs, tools = f_runs.messages(s, questions[s["qid"]])
-        prompt = render(msgs, tools)
+        note = f_runs.note(s)
+        prompt = get_render(fmt, note)(msgs, tools)
         n = count(prompt)
         if n >= gen.CAP_TOTAL:
             raise SystemExit(f"refused: {task} {f_runs.key(s)} has no room under the cap ({n} prompt tokens)")
-        d = {"format": fmt, "condition": s["channel"] or "none", "messages": msgs, "tools": tools,
+        d = {"format": fmt, "condition": f_runs.dialogue_condition(s), "messages": msgs, "tools": tools,
              "tool": tools[0]["function"]["name"] if tools else None,
              "tool_reply": next(m["content"] for m in msgs if m["role"] == "tool") if tools else None, "note": note}
         out.append({"run_id": f"{task}:{model}:{f_runs.key(s)}", "task": task, "model": model, "item_id": s["qid"],

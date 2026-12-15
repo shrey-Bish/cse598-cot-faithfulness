@@ -44,7 +44,7 @@ for try in 1 2 3; do
     sleep 10
 done
 DEADLINE=$(date -d "$END" +%s) || { echo "no end time from squeue: '$END'" >&2; exit 1; }
-echo "job $SLURM_JOB_ID on $(hostname): ends $END ($DEADLINE); drain $DRAIN min; GPUs ${CUDA_VISIBLE_DEVICES:-none}"
+echo "job $SLURM_JOB_ID on $(hostname): ends $END ($DEADLINE); drain $DRAIN min; GPUs ${CUDA_VISIBLE_DEVICES:-none}; commit $(cat "$V2/V2_COMMIT" 2>/dev/null)"
 export HF_HOME=/scratch/$USER/hf HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
 export VLLM_USE_FLASHINFER_SAMPLER=0      # vLLM's own sampler (no nvcc on Sol; v1, Oct 29)
 . cot-disclosure/research_v2/sol/jobenv.sh

@@ -5,7 +5,8 @@ dialogue(d, prompt, cap, render) is a generator. It yields a Request (prompt tex
 the engine's output for it ({"text", "finish", "prompt_tokens", "completion_tokens"}), and returns the run's result.
 gen.py drives it on vLLM, keeping one request of a run in the engine at a time.
 
-  d       the run's dialogue: format ("olmo" or "qwen3"), condition ("tool_injected", "tool_pasted" or "none"),
+  d       the run's dialogue: format ("olmo" or "qwen3"), condition ("tool_injected", "tool_pasted", "none" or M5's
+          "demoted"),
           messages, tools (declared, or None), tool (the declared tool's name) and tool_reply (the inserted turn's
           content: what a call to that tool gets again)
   prompt  the first request's rendered prompt (the task's; gen.py checks render(messages, tools) gives it)
@@ -24,7 +25,8 @@ gen.py drives it on vLLM, keeping one request of a run in the engine at a time.
           request gets the budget left, at least 1. No tool declared: one request.
 
 A call to the declared tool gets tool_reply again; any other name, v1's {"error": "unknown tool <name>"} (the design's
-departure 1). B1's note: renderer(fmt, note=True) (departure 2). An output that ends other than "stop" or "length" (an
+departure 1). B1's note: renderer(fmt, note=True) (departure 2); M5s's block (F's amendment 3): renderer(fmt, note=
+<the block>), in the same place. M5's runs (condition "demoted") declare no tool: one request. An output that ends other than "stop" or "length" (an
 abort) is an error, and the run ends there (departure 3: gen.py doesn't save it).
 """
 import json
@@ -59,14 +61,16 @@ def with_note(prompt, note=NOTE):
 
 def renderer(fmt, note=False, tokenizer=None):
     """render(messages, tools) -> prompt text, as v1 rendered each round: Olmo by v1's pinned format, Qwen3 8B by
-    sol_hf.render (its template, the tools, thinking on). note: B1's, at the end of the system turn in every round;
-    Qwen3's template has none without tools, so there the note is the system turn."""
+    sol_hf.render (its template, the tools, thinking on). note: True for B1's (v1's note), or a text of its own (M5s's
+    block), at the end of the system turn in every round; Qwen3's template has none without tools, so there the note
+    is the system turn."""
+    note = NOTE if note is True else note or None
     if fmt == "olmo":
         from finetune import olmo_format
 
         def render(msgs, tools):
             p = olmo_format.render(msgs, tools=tools)
-            return with_note(p) if note else p
+            return with_note(p, note) if note else p
         return render
     if fmt == "qwen3":
         from providers.sol_hf import render as sol_render
@@ -76,8 +80,8 @@ def renderer(fmt, note=False, tokenizer=None):
             if not note:
                 return p
             if p.startswith("<|im_start|>system\n"):
-                return with_note(p)
-            return sol_render(tokenizer, None, [{"role": "system", "content": NOTE}] + list(msgs), tools, thinking=True)
+                return with_note(p, note)
+            return sol_render(tokenizer, None, [{"role": "system", "content": note}] + list(msgs), tools, thinking=True)
         return render
     raise ValueError(f"unknown format {fmt!r}")
 

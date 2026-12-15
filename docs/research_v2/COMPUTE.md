@@ -16,6 +16,7 @@ rows). Phase 2 is done (22.99 of PLAN's 36: `results/phase2_note.md`). No v2 job
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
+| M5 (M5u, M5s; F's amendment 3, Dec 15), before its validation verdict | 150 | 0 (about 16 planned to its verdict; in `gate.py`'s capped lines from 13:38) |
 | B3 (a baseline: counted in the 800, no 150 of its own) | — | 0.86 (pass 2's dry runs 4106070 0.033 and 4108707 0.027; its full run 4108710 0.786; the timing jobs 4117161 0.009, failed, and 4118342 0.114; the training 4118349 1.491) |
 
 - At most 4 GPU jobs at once in total, or fewer where an account's QoS says so.

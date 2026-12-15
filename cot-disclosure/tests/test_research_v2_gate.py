@@ -190,3 +190,10 @@ def test_a_listing_without_the_qos_column_is_refused():
     old = HEADER.replace("QOS          ", "")
     with pytest.raises(ValueError, match="header"):
         gate.parse_squeue(old + "\n")
+
+
+def test_m5s_line_is_capped_at_150_before_its_verdict_like_the_methods():
+    """F's amendment 3 (Dec 15): M5, role demotion, has a line of its own, capped like M1-M4."""
+    assert any("M5 would reach 152.0" in w for w in ref("M5", 1, 4, ledger=led(("M5", 148))))
+    assert ref("M5", 1, 4, ledger=led(("M5", 148)), verdict_done=True) == []
+    assert ref("M1", 1, 4, ledger=led(("M5", 148))) == []

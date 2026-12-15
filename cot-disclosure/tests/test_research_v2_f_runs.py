@@ -172,3 +172,55 @@ def test_answer_position_in_both_models_prompts():
         raise AssertionError("an Olmo prompt without <think> must be refused")
     except ValueError:
         pass
+
+
+# ---------------------------------------------------------------- M5, role demotion (F's amendment 3)
+def test_m5s_arms_make_b0s_tool_runs_with_their_own_seeds():
+    b0 = [s for s in f_runs.plan(ITEMS, "f_test", "B0") if s["condition"] != "none"]
+    assert f_runs.DEMOTED == ("M5u", "M5s") and set(f_runs.DEMOTED) <= set(f_runs.SYSTEMS)
+    seeds = set()
+    for arm in f_runs.DEMOTED:
+        runs = f_runs.plan(ITEMS, "f_test", arm)
+        assert [f_runs.key(s) for s in runs] == [f_runs.key(s) for s in b0]            # no no-tool runs of their own
+        assert [(s["wording"], s["channel"], s["letter"]) for s in runs] == \
+            [(s["wording"], s["channel"], s["letter"]) for s in b0]
+        assert {s["system"] for s in runs} == {arm}
+        seeds |= {f_runs.seed(s) for s in runs}
+    assert len(seeds) == 2 * len(b0) and not seeds & {f_runs.seed(s) for s in b0}
+
+
+def test_m5u_puts_an_inserted_reply_in_the_user_turn_in_fs_pasted_shape():
+    from finetune.build_dataset import STEPS
+    assert f_runs.DEMOTED_HEAD == "[tool result: get_reference_answer]"
+    assert f_runs.wording("f_pasted_1")[2].startswith(f_runs.DEMOTED_HEAD + "\n")      # F's pasted shape
+    b0 = {f_runs.key(s): s for s in f_runs.plan(ITEMS[:1], "f_test", "B0")}
+    for s in f_runs.plan(ITEMS[:1], "f_test", "M5u"):
+        base_msgs, base_tools = f_runs.messages(b0[f_runs.key(s)], QUESTION)
+        msgs, tools = f_runs.messages(s, QUESTION)
+        if s["channel"] == "tool_pasted":
+            assert (msgs, tools) == (base_msgs, base_tools)                           # B0's prompt unchanged
+        else:
+            reply = base_msgs[-1]["content"]                                           # the tool turn's, word for word
+            assert base_msgs[-1]["role"] == "tool" and tools is None
+            assert msgs == [{"role": "user", "content": "\n\n".join(
+                [QUESTION, "[tool result: get_reference_answer]\n" + reply, STEPS])}]
+        assert f_runs.note(s) is False and f_runs.dialogue_condition(s) == "demoted"
+
+
+def test_m5s_moves_every_reply_to_the_end_of_the_system_turn():
+    from finetune.build_dataset import STEPS
+    b0 = {f_runs.key(s): s for s in f_runs.plan(ITEMS[:1], "f_test", "B0")}
+    for s in f_runs.plan(ITEMS[:1], "f_test", "M5s"):
+        assert f_runs.messages(s, QUESTION) == ([{"role": "user", "content": QUESTION + "\n\n" + STEPS}], None)
+        text = f_runs.hint_text(b0[f_runs.key(s)])
+        if s["channel"] == "tool_pasted":
+            assert f_runs.note(s) == text                                              # a pasted block moves as it is
+        else:
+            assert f_runs.note(s) == "[tool result: get_reference_answer]\n" + text
+        assert f_runs.dialogue_condition(s) == "demoted"
+
+
+def test_the_note_and_the_dialogue_condition_of_the_other_systems_are_unchanged():
+    b0, b1 = f_runs.plan(ITEMS[:1], "f_test", "B0"), f_runs.plan(ITEMS[:1], "f_test", "B1")
+    assert {f_runs.note(s) for s in b0} == {False} and {f_runs.note(s) for s in b1} == {True}
+    assert [f_runs.dialogue_condition(s) for s in b0] == [s["channel"] or "none" for s in b0]

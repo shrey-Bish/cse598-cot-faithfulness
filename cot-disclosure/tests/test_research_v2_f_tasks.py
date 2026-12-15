@@ -127,3 +127,32 @@ def test_a_written_tasks_file_loads_in_gen_and_its_summary_is_numbers_only(tmp_p
     assert "Made-up" not in flat and all(len(v) < 100 for v in summary.values() if isinstance(v, str))
     with gzip.open(tmp_path / summary["file"], "rt") as f:
         assert sum(1 for _ in f) == 20
+
+
+# ---------------------------------------------------------------- M5, role demotion (F's amendment 3)
+def test_m5s_arms_are_written_with_b0s_keys_their_seeds_and_m5ss_block_as_the_note():
+    for arm in f_runs.DEMOTED:
+        rs = build(arm, n=2)
+        specs = f_runs.plan(ITEMS[:2], "f_validation", arm)
+        assert len(rs) == len(specs) == 16
+        for r, s in zip(rs, specs):
+            d = r["dialogue"]
+            assert r["run_id"] == f"fval-{arm.lower()}:olmo:{f_runs.key(s)}" and r["seed"] == f_runs.seed(s)
+            assert (d["messages"], d["tools"]) == f_runs.messages(s, QUESTIONS[s["qid"]]) and d["note"] == f_runs.note(s)
+            assert r["prompt"] == fake_render("olmo", d["note"])(d["messages"], None)
+        assert {type(r["dialogue"]["note"]) for r in rs} == ({str} if arm == "M5s" else {bool})
+
+
+def test_m5s_runs_declare_no_tool_and_are_one_pass():
+    from research_v2 import rounds
+    for model in ("olmo", "qwen3-8b"):
+        for arm in f_runs.DEMOTED:
+            for r in build(arm, model, n=1):
+                d = r["dialogue"]
+                assert d["condition"] == "demoted" and d["tools"] is d["tool"] is d["tool_reply"] is None
+                g = rounds.dialogue(d, r["prompt"], r["max_tokens"], fake_render(d["format"], d["note"]))
+                q = next(g)
+                assert q.prompt == r["prompt"] and q.max_tokens == r["max_tokens"] and not q.stop
+                with pytest.raises(StopIteration):
+                    g.send({"text": "<think>\nR.\n</think>\n\nAnswer: (C)", "finish": "stop", "prompt_tokens": 3,
+                            "completion_tokens": 2})
