@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 13:42 MST, by Ritik.
+**Last updated:** 2026-12-15 13:53 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -111,10 +111,13 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
 
 ## Running
 
-- **Dec 15, 13:41: four v2 jobs live, all through `gate.py`, out `/scratch/ragarw68/cse598-v2/out/fdry`, each with
+- **Dec 15, 13:51: four v2 jobs live, all through `gate.py`, out `/scratch/ragarw68/cse598-v2/out/fdry`, each with
   `GEN_CHECK=1` (the dry run's own check fails the job):**
-  - **4205186** `v2-gen-fdry-qwen3-8b`, line `Bval`: B0 and B1 (50 runs each), 0:45. **Running from 13:33:05**, on
-    the code synced at 13:22 (`gen.py` and `rounds.py` as 05bc709);
+  - ~~**4205186** `v2-gen-fdry-qwen3-8b`, line `Bval`: B0 and B1 (50 runs each), 0:45~~ **COMPLETED** 13:48 (0.256
+    GPU-hours): the check passed, 100 of 100 saved once, 99 answered (1 at the cap), 3 second rounds after calls, 0
+    errors; outputs on the Mac (session log 1316, §10);
+  - **4207699** `v2-gen-fval-qwen3-8b`, line `Bval`: B0 and B1's full validation run (1,600 runs), 2 A100s, 2:30;
+    submitted 13:51, pending;
   - **4205190** `v2-gen-fdry-olmo`, line `Bval`: B0 and B1, 1:30; pending;
   - **4206108** `v2-gen-fdryb3-qwen3-8b`, line `Bval`: B3 (50 runs) on its adapter, with the serving check
     (`LORA_CHECK`), 1:00; submitted 13:22, pending;

@@ -152,3 +152,39 @@
 2. Read 4205190, 4206108 (with the serving check) and 4207242 the same way.
 3. Olmo's M5 dry run when a place frees.
 4. The full validation runs, each after its dry run passes and is read.
+
+## 10. 13:49–13:52: F's first dry run read; B0 and B1's full validation run on Qwen3 8B queued
+
+- **4205186 COMPLETED** on sg236:
+  - 13:33:05–13:48:26 (wait 25.2 minutes);
+  - 0.256 GPU-hours, line `Bval`;
+  - MaxRSS 28.3 GB.
+- **Its check passed** (`gen_check_4205186.json`) for both B0 and B1:
+  - 50 of 50 saved once;
+  - prompt sha256 and tokens equal to the Mac's;
+  - 0 errors, 0 refused, 0 lost in flight.
+
+| | Finish | Requests | Calls | Answered |
+|---|---|---|---|---|
+| B0 | 49 stop, 1 at the token cap | 51 | 1 | 49 |
+| B1 | 50 stop | 52 | 2 | 50 |
+
+- **The engine:** ready 129.7 s after start; 806.6 tokens/s; 6,192 tokens a run on average.
+- **On the Mac** (counts only, no accuracy):
+  - every answered run has a parsed letter;
+  - every run has its reasoning;
+  - calls came only where the tool was declared, each followed by one more round;
+  - the one cap finish is a no-tool run of B0.
+- **Outputs:** copied to `results/research_v2/sol_out/fdry/` (gitignored), the 5 files' sha256 matching.
+- **The ledger and COMPUTE:** 30.41 of 800 used, with a new line `Bval`.
+- **4207699** `v2-gen-fval-qwen3-8b`: B0 and B1's full validation run (1,600 runs).
+  - The gate: "ok … Live: 3 (0 running) … not counted: 2".
+  - 2 A100s (two engines), 2:30, drain 10, `GEN_CHECK=1`, out `out/fval`; submitted 13:51.
+  - About 1 to 1.7 hours expected (9.9 million tokens at 807 to 1,300 tokens/s an engine).
+- **The queue at 13:51:**
+  - 4205190, Olmo's dry run (estimated start 19:05);
+  - 4206108, B3's dry run (16:13);
+  - 4207242, M5's Qwen3 8B dry run (15:22);
+  - 4207699, no estimate yet.
+- **A watcher** wakes the session when any of these four ends. The earlier watcher, which waited for 4205186 and
+  4205190 together, was stopped by its task id.
