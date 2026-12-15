@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 11:45 MST, by Ritik.
+**Last updated:** 2026-12-15 13:12 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -21,6 +21,10 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
 **Dec 15: Phase 2 is done (Dec 14). E1's two Voyager settings are read (11:34; [`results/e1_voyager_note.md`](results/e1_voyager_note.md)).
 Phase 3's code is under way: LoRA in `gen.py`, B3's serving check, then F's runner. Sol waits for Ritik to reconnect
 (open question 10).**
+**Dec 15, 13:12: Sol is back (Ritik reconnected it). F's runner is done (v1's tool-call rounds in `gen.py`, F's task
+writer, a dry run's check; 05bc709). F's first dry runs are queued: B0 and B1 on Qwen3 8B (4205186) and on Olmo
+(4205190); B3's goes in when a slot frees. M5, role demotion, is proposed and waits for Ritik's go (open question
+11).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -275,7 +279,12 @@ Phase 3's code is under way: LoRA in `gen.py`, B3's serving check, then F's runn
 6. **Phase 3 (next; the brief: cheap first, E1 with the baselines, M3a and M4):** B0, B1 and B3 on validation; B4's
    grid; M3a and M4 on validation; E1's Sol part. Each runs a dry run of 5 items a cell first, then the full run.
    The code these need first (Phase 1b, PLAN: to Dec 15):
-   - **F's runner (next):** `f_runs.py` builds each system's runs and prompts but writes no `gen.py` tasks. F §4
+   - ~~**F's runner**~~ (done Dec 15, 13:06; 05bc709): `research_v2/rounds.py` (v1's rounds, tested against v1's own
+     functions on random scripted replies), `gen.py`'s engine loop (one request a run at a time; max_model_len 40,960;
+     the first prompt rendered again on Sol), `research_v2/f_tasks.py` (B0, B1, B3, B6 and blind runs) and `gen.py
+     check` (`GEN_CHECK` in `gen.sbatch`), the rules first in [`designs/F_runs.md`](designs/F_runs.md) ("The
+     runner"). vLLM 0.31's stop strings, delta log-probabilities and length checks were read on Sol first. The old
+     note, kept: `f_runs.py` builds each system's runs and prompts but writes no `gen.py` tasks. F §4
      runs each model at v1's (Olmo, the A39 design) and Track B's (Qwen3 8B) generation settings, and both answer a
      tool call in the final answer and continue, at most 2 more rounds (`finetune/continuation.continue_to_answer`;
      Track B's `run_tool_loop`); Olmo's also go on past a call quoted in its reasoning. `gen.py` makes one pass. So
@@ -333,9 +342,18 @@ Phase 3's code is under way: LoRA in `gen.py`, B3's serving check, then F's runn
    doesn't resolve from the Mac (other names do). Could Ritik reconnect (the ASU network or VPN, then the shared
    `ssh` connection)? Then: read Qwen3 8B's dry run (4033876), submit its full M1 runs, and keep Olmo's M1 jobs going
    (4033879, then the next as each ends).
-10. **The Sol connection is down** (Dec 15, 11:25). The shared connection is closed and a new login asks for Duo,
+10. ~~**The Sol connection is down**~~ (Dec 15, 11:25). **Ritik reconnected it** (up at 12:45). The shared connection is closed and a new login asks for Duo,
     which this session never handles (the brief). Could Ritik reconnect it (`ssh -M` to `login.sol.rc.asu.edu`)? No v2
     job was live. Until then the Mac-side code goes on (F's runner); every Sol step waits.
+
+11. **M5, role demotion: go or not?** (Dec 15, 13:10; Ritik's review asked for it.) E1's role result suggests a
+    method with no training: the tool's reply re-presented in the user turn (M5u) or the system turn (M5s). About
+    30 GPU-hours, inference only. Its design is written before any F output existed:
+    [`designs/M5_role-demotion_proposal.md`](designs/M5_role-demotion_proposal.md). Nothing is built or run until
+    Ritik's go; with it, it becomes F's next dated amendment.
+12. **Two jobs on Sol aren't research v2's** (Dec 15, 13:07): `molt-data` (running) and `molt-pretrain` (pending, 1
+    A100), on `grp_hdavulcu`, submitted 12:56-13:01. By their names they are the Transformer-Molting project's.
+    Research v2 leaves them alone; `gate.py` counts them against the 4-job cap and every line.
 
 ## Rules (the brief, Dec 13)
 
