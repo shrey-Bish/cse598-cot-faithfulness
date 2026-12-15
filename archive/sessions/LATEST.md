@@ -66,3 +66,22 @@ The drafts were the one thing to do here.
 - **GPU-hours:** 28.66 of 800 (B3 0.97).
 - **Next:** when it ends, the epoch chosen by validation loss, the adapter, the records; then B3 on validation
   (Phase 3).
+
+## 6. B3's training done; Phase 2 closed (17:23-19:05; the watcher)
+
+- **4118349 COMPLETED** (15:53:47-17:23:13 on sg045; 1.49 GPU-hours):
+  - 328 steps, 15.9 s a step (the timing's 1.47 hours held), peak 33.97 GB;
+  - validation loss 0.14413 (epoch 1) and 0.14377 (epoch 2), so epoch 2 chosen by v1's rule;
+  - the adapter: rank 16, alpha 32, dropout 0.05, the 7 projections, on the pinned snapshot; sha256 `6d0dca44…`.
+  - Every output (14 files, with the timing's) copied to the Mac, sha256 matching.
+- **Phase 2 closed,** as the brief asks after each phase:
+  - `research_v2/phase2_summary.py` (3 tests; a test's made-up text first clashed with the key "max", fixed) writes
+    `docs/research_v2/results/phase2_data.json`, numbers only. It recomputes M1's counts and tokens from the Mac's
+    copies and reruns B3's pass 2 check, and both agree with the earlier reads;
+  - `results/phase2_note.md`, the short note: Phase 2 used 22.99 GPU-hours against PLAN's 36 (29 and 5 by row);
+  - STATE's Next has Phase 3, whose first need is code: a task writer for F's runs and LoRA in `gen.py`.
+- **E1 checked** (timing fields only, no rates):
+  - 0 errors in either setting;
+  - the slowdown since 15:32 follows the runs' lengths (Instruct's latest runs mean 98 s, against 54 s just before);
+  - Instruct about 75 runs short at 19:00, Thinking about 1,100.
+- **GPU-hours:** 30.15 of 800. All research v2 tests pass (220, 4 xfailed).

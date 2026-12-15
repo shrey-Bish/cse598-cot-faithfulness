@@ -1,23 +1,22 @@
 # Research v2: compute
 
-**Last updated:** 2026-12-14 15:58 MST, by Ritik.
+**Last updated:** 2026-12-14 19:03 MST, by Ritik.
 
 **Used so far:** 27.75 of 800 GPU-hours: Phase 0 7.16; 20.53 on line M1 (Phase 2's dry runs 3.37, of which 3.02
-saved nothing; Olmo's two M1 jobs 7.84 and 4.98; Qwen3 8B's 4.33 and its chained job 0.01); 0.97 on line B3 (pass
-2's two dry runs 0.06, its full run 0.79, the timing jobs 0.01 failed and 0.11) (the ledger's 29 rows). M1's
-confidence runs and B3's pass 2 are complete. B3's training 4118349 is running since 15:53 (the timing passed:
-33.81 GB at the longest example, 1.47 hours predicted).
+saved nothing; Olmo's two M1 jobs 7.84 and 4.98; Qwen3 8B's 4.33 and its chained job 0.01); 2.46 on line B3 (pass
+2's two dry runs 0.06, its full run 0.79, the timing jobs 0.01 failed and 0.11, the training 1.49) (the ledger's 30
+rows). Phase 2 is done (22.99 of PLAN's 36: `results/phase2_note.md`). No v2 job is live (19:03).
 
 ## Budget
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 28.66 |
+| The whole phase | 800 | 30.15 |
 | M1, before its validation verdict | 150 | 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34) |
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
-| B3 (a baseline: counted in the 800, no 150 of its own) | — | 0.86 (pass 2's dry runs 4106070 0.033 and 4108707 0.027; its full run 4108710 0.786; the timing jobs 4117161 0.009, failed, and 4118342 0.114) |
+| B3 (a baseline: counted in the 800, no 150 of its own) | — | 0.86 (pass 2's dry runs 4106070 0.033 and 4108707 0.027; its full run 4108710 0.786; the timing jobs 4117161 0.009, failed, and 4118342 0.114; the training 4118349 1.491) |
 
 - At most 4 GPU jobs at once in total, or fewer where an account's QoS says so.
 - **GPU-hours per job** come from `sacct -j <id> -X -P -o JobID,Account,ElapsedRaw,AllocTRES`: elapsed seconds × GPUs ÷
@@ -225,4 +224,4 @@ One row per job, retries included (at most 2 per job).
 | Dec 14 | 4117161 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B, timing (`v2-train-b3timing-qwen3-8b`: `train_lora.py --timing 12`, v1's S1: a step on 12 examples over the lengths, the longest of 25,520 tokens included; limit 0:30) | 1 | 0:00:31 | 0.009 | FAILED on sg028 (wait 0.3 min) at the model lookup, before any GPU work: `snapshot_download(local_files_only=True)` refused v1's Qwen3 8B cache as incomplete for lacking `.gitattributes`, `LICENSE` and `README.md` (the config, the 5 shards and the tokenizer are there). `snapshot()` now checks the model's own files (7decf40, tested; resolved on Sol's cache before the retry). The inputs check had passed | |
 | Dec 14 | 4117179 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B (`v2-train-b3-qwen3-8b`: 1,311 train and 153 validation examples, 2 epochs at v1's a40 settings; limit 4:00), `--dependency=afterok:4117161,singleton` | 1 | 0 | 0 | CANCELLED by Slurm at 15:20:15 while pending: its afterok dependency failed, so it never started, as the chain intends | |
 | Dec 14 | 4118342 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B, timing again (`--timing 12`; limit 0:30) | 1 | 0:06:50 | 0.114 | COMPLETED on sg045 (15:46:10-15:53:00, wait 18.9 min): v1's S1 on 13 examples (a warm-up, then 12 over the lengths, 542 to 25,521 tokens); peak 33.81 GB at the longest; 0.000566 s a token; 1.47 hours predicted for 2 epochs; 43,646,976 trainable parameters (rank 16 on 7 projections × 36 layers) | 4117161 |
-| Dec 14 | 4118349 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B (limit 4:00), `--dependency=afterok:4118342,singleton` | 1 | | | RUNNING on sg045 from 15:53:47, 47 s after 4118342 passed; 15 of 328 optimizer steps at 15:58 (about 10.5 s a step, 28.24 GB) | 4117179 |
+| Dec 14 | 4118349 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B (limit 4:00), `--dependency=afterok:4118342,singleton` | 1 | 1:29:26 | 1.491 | COMPLETED on sg045 (15:53:47-17:23:13, 47 s after 4118342 passed): 328 optimizer steps, 15.9 s a step, peak 33.97 GB; validation loss 0.14413 (epoch 1), 0.14377 (epoch 2), so epoch 2 chosen; the adapter exported (sha256 `6d0dca44…`); every output copied to the Mac, sha256 matching. MaxRSS 16,013,884 K (sacct) | 4117179 |

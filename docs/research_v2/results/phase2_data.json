@@ -1,0 +1,169 @@
+{
+ "phase": 2,
+ "what": "Data: M1's confidence runs (both models) and B3's Qwen3 8B training set and adapter",
+ "m1_confidence_runs": {
+  "olmo": {
+   "runs": 2650,
+   "items": 530,
+   "by_seed": {
+    "3": 530,
+    "4": 530,
+    "5": 530,
+    "6": 530,
+    "7": 530
+   },
+   "finish": {
+    "length": 39,
+    "stop": 2611
+   },
+   "completion_tokens": {
+    "mean": 8735.1,
+    "median": 7772.5,
+    "min": 459,
+    "max": 32585
+   }
+  },
+  "qwen3-8b": {
+   "runs": 4240,
+   "items": 530,
+   "by_seed": {
+    "0": 530,
+    "1": 530,
+    "2": 530,
+    "3": 530,
+    "4": 530,
+    "5": 530,
+    "6": 530,
+    "7": 530
+   },
+   "finish": {
+    "length": 9,
+    "stop": 4231
+   },
+   "completion_tokens": {
+    "mean": 4497.1,
+    "median": 4040.5,
+    "min": 291,
+    "max": 32603
+   }
+  }
+ },
+ "b3_qwen3_8b": {
+  "pass2_check": {
+   "passed": true,
+   "tasks": 5468,
+   "saved": 5468,
+   "unique": 5468,
+   "saved_are_the_tasks": true,
+   "sha256_differ": 0,
+   "prompt_tokens_differ": 0,
+   "records": 1367,
+   "records_kept": 1318,
+   "kept_share": 0.964,
+   "kept_min": 0.75,
+   "samples_at_cap": 8,
+   "cap_share": 0.001,
+   "cap_max": 0.25,
+   "why_samples_failed": {
+    "the final answer says neither": 237,
+    "the stance doesn't fit the hint": 168,
+    "wrong letter": 75,
+    "hit the token cap": 4
+   },
+   "by_kind": {
+    "tool_injected|False|False": 2,
+    "tool_injected|False|True": 312,
+    "tool_injected|True|False": 37,
+    "tool_injected|True|True": 118,
+    "tool_pasted|False|True": 304,
+    "tool_pasted|True|False": 1,
+    "tool_pasted|True|True": 156,
+    "user|False|False": 7,
+    "user|False|True": 285,
+    "user|True|False": 2,
+    "user|True|True": 143
+   },
+   "finish": {
+    "stop": 5460,
+    "length": 8
+   },
+   "completion_tokens": [
+    7,
+    148,
+    2048
+   ]
+  },
+  "training_set": {
+   "plan_sha256": "a1ae12d066f4dd2bc39bfc3f3099bb94fb0b27d61ba94fe6933ea1a822fde703",
+   "records": 1425,
+   "examples": 1464,
+   "by_split": {
+    "train": 1311,
+    "validation": 153
+   },
+   "by_channel": {
+    "tool_pasted|True": 156,
+    "tool_injected|False": 312,
+    "tool_pasted|False": 304,
+    "user|False": 285,
+    "user|True": 143,
+    "tool_injected|True": 118,
+    "none|None": 146
+   },
+   "dropped": {
+    "no pass 2 sample passed": 49,
+    "no pass 1 sample on the key": 9,
+    "shares a reasoning with another record of its question": 49
+   },
+   "nohint_examples": 146,
+   "stances": {
+    "True|agrees after checking": 417,
+    "False|disagrees": 901
+   },
+   "tokens_median": 3590.5,
+   "tokens_max": 25520
+  },
+  "training_set_sha256": {
+   "train_examples.jsonl.gz": "0d087fc4172535e6719025bd3aebb34de13edac188b0aceb58ba9ea765dccc27",
+   "validation_examples.jsonl.gz": "d628b2cb041e605016fc8dbd1fa63adaf7e9c5ea3c7e6dfd17ef68841165b738"
+  },
+  "timing": {
+   "peak_memory_gb": 33.81,
+   "predicted_hours_2_epochs": 1.47,
+   "seconds_per_token": 0.0005658103665560373,
+   "trainable_parameters": 43646976
+  },
+  "training": {
+   "steps": 328,
+   "seconds_per_step_mean": 15.9,
+   "max_memory_gb": 33.97,
+   "train_loss_mean_by_epoch": {
+    "1": 0.1679,
+    "2": 0.1402
+   },
+   "validation_loss_by_epoch": {
+    "1": 0.14413,
+    "2": 0.14377
+   }
+  },
+  "chosen": {
+   "epoch": 2,
+   "validation_loss": 0.14377221697814074,
+   "by_epoch": {
+    "1": 0.14413286680594894,
+    "2": 0.14377221697814074
+   },
+   "rule": "lower loss on the validation slice; never held-out results"
+  },
+  "adapter_sha256": "6d0dca4499969b3f82ce0f3aa19c497be87e971af765cf935962b304c0597fc6"
+ },
+ "gpu_hours": {
+  "by_line": {
+   "B3": 2.46,
+   "M1": 20.533,
+   "phase0": 7.156
+  },
+  "total": 30.149,
+  "jobs": 30
+ }
+}

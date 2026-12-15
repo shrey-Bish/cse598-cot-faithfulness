@@ -8,6 +8,8 @@ After each phase, this folder gets:
 **No model text:** raw outputs stay in `cot-disclosure/results/research_v2/` (gitignored) and on Sol's scratch.
 
 **So far:**
+- **Phase 2 (data), done Dec 14:** [`phase2_note.md`](phase2_note.md), the short note;
+  [`phase2_data.json`](phase2_data.json), its numbers (`research_v2/phase2_summary.py`).
 - [`power_f.json`](power_f.json): F's sample size from v1's E2 runs.
 - [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
 - [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
