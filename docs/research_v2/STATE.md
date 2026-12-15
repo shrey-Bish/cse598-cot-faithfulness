@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 13:12 MST, by Ritik.
+**Last updated:** 2026-12-15 13:42 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -25,6 +25,10 @@ Phase 3's code is under way: LoRA in `gen.py`, B3's serving check, then F's runn
 writer, a dry run's check; 05bc709). F's first dry runs are queued: B0 and B1 on Qwen3 8B (4205186) and on Olmo
 (4205190); B3's goes in when a slot frees. M5, role demotion, is proposed and waits for Ritik's go (open question
 11).**
+**Dec 15, 13:42: M5 is adopted (Ritik's 13:16 go): F's amendment 3, committed 13:18 before any F output (02672ac).
+Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run is queued (4207242, line M5).
+`gate.py` counts only the class QoS's jobs (Ritik's 13:16 instruction; 308d9b6), so B3's dry run went in (4206108).
+4205186 (B0 and B1 on Qwen3 8B) started 13:33.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -106,6 +110,20 @@ writer, a dry run's check; 05bc709). F's first dry runs are queued: B0 and B1 on
   (c) several tasks per job are each measured by `research_v2/startup.py` (`sol/startup.sbatch`, `sol/pack_env.sh`).
 
 ## Running
+
+- **Dec 15, 13:41: four v2 jobs live, all through `gate.py`, out `/scratch/ragarw68/cse598-v2/out/fdry`, each with
+  `GEN_CHECK=1` (the dry run's own check fails the job):**
+  - **4205186** `v2-gen-fdry-qwen3-8b`, line `Bval`: B0 and B1 (50 runs each), 0:45. **Running from 13:33:05**, on
+    the code synced at 13:22 (`gen.py` and `rounds.py` as 05bc709);
+  - **4205190** `v2-gen-fdry-olmo`, line `Bval`: B0 and B1, 1:30; pending;
+  - **4206108** `v2-gen-fdryb3-qwen3-8b`, line `Bval`: B3 (50 runs) on its adapter, with the serving check
+    (`LORA_CHECK`), 1:00; submitted 13:22, pending;
+  - **4207242** `v2-gen-fdrym5-qwen3-8b`, line `M5`: M5u and M5s (40 runs each, one pass), 0:30; submitted 13:41,
+    pending;
+  - two non-v2 jobs, `molt-data` and `molt-pretrain`, under QoS `public` on `grp_hdavulcu`: left alone and, from
+    13:21, not counted by `gate.py` (open question 12).
+- **Next on Sol:** M5's Olmo dry run (`fval-m5u_olmo_dry5`, `fval-m5s_olmo_dry5`, line `M5`) when a place frees;
+  then each full validation run once its dry run's check passes and is read.
 
 - **Sol reconnected** (Ritik, Dec 14, by 08:57: the VPN had dropped at 02:23). Both jobs had ended while the Mac was
   cut off; read at 08:58-09:05.

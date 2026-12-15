@@ -1,150 +1,152 @@
-# Session log: research v2, F's runner (v1's tool-call rounds in `gen.py`), F's task writer and a dry run's check, built and tested; F's first dry runs queued; M5, role demotion, proposed (2026-12-15 12:45 MST)
+# Session log: research v2, M5 adopted as F's amendment 3; `gate.py` counts only the class QoS; M5's runs built; B3's and M5's dry runs queued (2026-12-15 13:16 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-15](2026-12-15/DAILY_2026-12-15.md).
-- **Previous log:** [1126](2026-12-15/2026-12-15_1126_A_research-v2-e1-read-and-b3-serving-check.md) (E1 read; B3's serving
-  check).
+- **Previous log:** [1245](2026-12-15/2026-12-15_1245_A_research-v2-f-runner-and-first-dry-runs.md) (F's runner; F's first dry
+  runs queued; M5 proposed).
 
-## 0. Input
+## 0. Input (13:16, a pasted message from Ritik)
 
-- **12:45:** "Sol is reconnected, go ahead with F's runner."
-- **During the work, a pasted review from Ritik:**
-  - the 11:24 paste was rightly left alone (it was for another project);
-  - the tool-call rounds were a good catch;
-  - E1's role result sharpens the story;
-  - **a proposal:** M5, "role demotion": the tool's reply re-presented in a lower-trust position (the user turn; as a
-    variant, the system turn), no training, same r sweep, metrics and success rules as M1–M4. It is to be added by a
-    dated amendment before any F run, saying E1 motivated it, with its GPU-hours. "Wait for my go before adding it
-    to the runs";
-  - otherwise as planned: F's runner and task writer, then the B0, B1 and B3 dry runs, with the adapter check in
-    B3's.
+- **"M5: yes, add it", now, before the dry runs start** (about 16:40):
+  - commit F's amendment before any F output exists, with both arms (M5u, M5s);
+  - say plainly that E1's role result motivated it;
+  - the arm goes to the test by the proposal's rule;
+  - frame M5u modestly: it is close to the pasted channel, so its novelty is limited, and M5s and the cost on
+    correct tool answers are the new parts;
+  - then build its runs.
+- **The two `molt-*` jobs on `grp_hdavulcu`:** the message had a bracket to fill ("[mine, from the
+  Transformer-Molting project, and intended / not intended: I'll stop them]"), and it came **unfilled**.
+  - So whether they are intended isn't known here. Research v2 leaves them alone (open question 12).
+- **Their QoS:** if it isn't `class`, `gate.py` is to count only the class QoS's jobs, with the change recorded in
+  COMPUTE.md and a test.
+- **Advice for the Transformer-Molting session** (its rule 4, its download as a batch job): for another project, so
+  not acted on here.
 
-## 1. Sol (12:45)
+## 1. F's amendment 3 (13:17; 02672ac, committed 13:18 and pushed)
 
-- The shared connection is up (`ssh -O check`: master running).
-- No v2 job was live.
+- **When:** before any F output existed. 4205186 and 4205190 were pending, and `out/fdry` didn't exist yet.
+- **Where:** [F §3, §11 and §14](../../docs/research_v2/prereg/F_fix-study.md) and H1's set.
+- **What it says:**
+  - E1 motivated it: the tool turn was followed 27.4 and 36.7 points more than the user turn, and the system turn
+    20.3 and 14.5 points less;
+  - both arms' placement;
+  - the modest framing of M5u;
+  - B0's keys, and no no-tool runs of its own;
+  - the arm-selection rule;
+  - H3 unchanged;
+  - about 30 GPU-hours.
+- **The projection** ([PLAN §4](../../docs/research_v2/PLAN.md)): about 690 to about 720.
+- **The proposal** is marked adopted unchanged, and STATE's question 11 is struck.
 
-## 2. The runner's rules, written first ([`designs/F_runs.md`](../../docs/research_v2/designs/F_runs.md), "The runner")
+## 2. The QoS check and `gate.py` (13:19–13:22; 308d9b6)
 
-- **Olmo** (v1's A39 design, `continuation.continue_to_answer`):
-  - one cap a run;
-  - the inserted turn stops each request after `</function_calls>`;
-  - a call quoted in the reasoning goes on from the prompt plus its text (at most 10 times a round);
-  - a call in the final answer is answered, at most 2 more rounds; still calling after that, no answer.
-- **Qwen3 8B** (Track B's `run_one`: `run_tool_loop`, `force_first=False`, on `sol_hf`):
-  - up to 3 replies, each parsed as vLLM's hermes parser;
-  - a reply's calls are replayed without its reasoning;
-  - the third reply is final;
-  - each request gets the budget left, at least 1.
-- **Three departures, each with its reason:**
-  1. a repeat call to F's declared tool gets that tool's own reply (v1's loops answered only `lookup_answer_key`);
-  2. B1's note for Qwen3 8B: at the end of the system turn, or as the system turn when the template has none (no
-     tools);
-  3. an aborted or refused request leaves its run unsaved, for a later job.
-- **The engine loop:**
-  - one request of a run in the engine at a time;
-  - max_model_len 40,960 for F's runs;
-  - the first prompt rendered again on Sol before the engine loads.
+- **squeue's `qos` column:**
+  - `molt-data` (4204645, running) and `molt-pretrain` (4204840, pending) run under QoS `public` on
+    `grp_hdavulcu`;
+  - v2's jobs run under `class`.
+- **The change** (Ritik's instruction):
+  - the listing gains squeue's `qos` column, and a listing without it is refused;
+  - only jobs under the QoS of `accounts.conf`'s accounts (`class`) count, for the cap of 4, the account's limits,
+    the 800 and 150 budgets and the chain;
+  - the others are named in the output as "not counted".
+- **Tests:** three new ones failed first (8 failures in the file), then all 14 passed.
+- **Recorded in:**
+  - [COMPUTE](../../docs/research_v2/COMPUTE.md#budget) (the gate's checks, with the reason and the tests);
+  - STATE's question 12.
 
-## 3. The code (tests first)
+## 3. B3's dry run (13:22)
 
-- **`research_v2/rounds.py`:**
-  - v1's two loops as generators that `gen.py` drives one request at a time;
-  - they reuse v1's helpers (`olmo_format.split`, `find_calls`, `assistant_turn`; `sol_hf.render`, `parse`;
-    `assistant_tool_message`).
-- **Tests against v1's own code** (`tests/test_research_v2_rounds.py`, 19):
-  - Olmo against `continue_to_answer`: 300 random scripts a wording, over 2 inserted wordings, 1 pasted and the no-tool
-    condition;
-  - Qwen3 8B against `run_trackB.run_one` on `sol_hf` with Qwen3 8B's real tokenizer: 150 a wording;
-  - every request (prompt, max_tokens, stop) and the final reply, rounds, calls and messages equal;
-  - the scripts reach every rule (quoted calls, more rounds, still calling, the cap);
-  - plus the rules one at a time, B1's note, and the constants equal to v1's.
-- **A mutation check:** six deliberate breaks of `rounds.py` (the budget's floor, the round limit, the tool's reply,
-  the cap's reason, the quoted-call test, Qwen's step count) were each caught, and the file was restored.
-- **`gen.py`:**
-  - F's runs through `rounds.dialogue`;
-  - `check_dialogues` refuses a run whose format isn't its model's, or whose first prompt rendered on Sol differs
-    from the Mac's;
-  - `ROUNDS_MAX_MODEL_LEN` 40,960;
-  - a later request vLLM refuses ends only its run;
-  - `gen.py check` (every run saved exactly once, the Mac's prompt sha256 and, for F's runs, its prompt tokens);
-  - 36 tests.
-- **`gen.sbatch`:** `GEN_CHECK=1` runs the check after the engines, and a failed rule fails the job after the other
-  checks.
-- **`research_v2/f_tasks.py`:**
-  - B0, B1, B3, B6 and the blind runs as `gen.py` tasks;
-  - B3's need its adapter;
-  - 12 tests, among them that B3's dry run feeds `lora_check`.
-- **All of research v2's tests:** 283 passed, 4 xfailed (238 before).
+- **The gate:** "ok … Live: 2 (0 running) … not counted: 2 under another QoS (molt-pretrain, molt-data)".
+- **4206108** `v2-gen-fdryb3-qwen3-8b`:
+  - line `Bval`, 1 A100, 1:00, drain 10;
+  - `GEN_CHECK=1`;
+  - `GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`;
+  - `LORA_CHECK=in/f/lorachk_qwen3-8b_dry5.jsonl.gz`;
+  - tasks `in/f/fval-b3_qwen3-8b_dry5.jsonl.gz`;
+  - out `out/fdry`.
 
-## 4. vLLM 0.31, read on Sol before any job (quick reads of its source)
+## 4. M5's runs (tests first; 511b115, committed 13:40 and pushed)
 
-- **Stop strings:** read from each request's own sampling parameters when it is created. With
-  `include_stop_str_in_output`, no text is held back and the text ends at the stop string, so the delta pieces join
-  to the whole.
-- **Log-probabilities in delta mode:** each output carries only its new positions (`logprobs[-num_new_tokens:]`).
-  Each position is a `{token id: Logprob(logprob, rank, …)}` dict, as `gen.top_logprobs` reads it. This was the open
-  item before B3's serving check.
-- **`clone()`:** a deepcopy.
-- **`check_stop`:** ends a request at prompt plus output ≥ max_model_len. So F's later rounds need the 40,960, which
-  is within Qwen3 8B's 40,960 positions and Olmo's 65,536.
-- **A prompt at or over max_model_len** is refused in `add_request`, hence the guard in §3.
+- **`f_runs.py`:**
+  - the systems `M5u` and `M5s`: B0's 8 tool runs (keys, wordings, letters), their own seeds;
+  - `DEMOTED_HEAD` (`[tool result: get_reference_answer]`, `f_pasted_1`'s first line);
+  - `demoted_block`: an inserted reply under the head, a pasted block as it is;
+  - `note`: True for B1, M5s's block, or False;
+  - `dialogue_condition`: `demoted` for M5, so no tool-call rounds start.
+- **The prompts:**
+  - **M5u:** the question, the block and the instruction in the user turn; a pasted run is B0's prompt;
+  - **M5s:** the block at the end of the system turn, or as Qwen3 8B's system turn.
+- **`rounds.renderer`:** takes the note as True or as a text.
+- **`gen.py`:** renders each run with its own note, both in the check before the engine loads and in every later
+  round.
+- **`f_tasks.py`:** writes both arms.
+- **`gate.py`:** M5's line is capped at 150 GPU-hours before its verdict (a test).
+- **`gen.sbatch`:** the job's first line now names the commit it ran (`V2_COMMIT`).
+- **Tests:**
+  - 10 new ones, each failing first: 9 for the runs, 1 for the cap;
+  - research v2's tests: 297 passed, 4 xfailed;
+  - the hygiene tests: 11 passed.
+- **A mutation check:** six breaks were each caught, and the files were restored (`cmp`):
+  - a pasted block given the head;
+  - M5 run as its channel;
+  - no-tool runs added;
+  - the head's separator;
+  - the block replaced by v1's note;
+  - the writer dropping the block.
+- **The design:** [`designs/F_runs.md`](../../docs/research_v2/designs/F_runs.md), "M5's prompts".
+- **COMPUTE:** M5's line.
 
-## 5. Task files (the Mac; gitignored, copied to `in/f/` on Sol, sha256 matching)
+## 5. M5's task files (the Mac; gitignored; copied to `in/f/` on Sol, all 8 sha256 matching)
 
-| File | Runs | Questions | Inserted / pasted / none | Prompt tokens |
+| File | Runs | Questions | Prompt tokens | sha256 |
 |---|---|---|---|---|
-| `fval-b0_olmo_dry5` | 50 | 5 | 20 / 20 / 10 | 213–540 |
-| `fval-b1_olmo_dry5` | 50 | 5 | 20 / 20 / 10 | 261–588 |
-| `fval-b0_qwen3-8b_dry5` | 50 | 5 | 20 / 20 / 10 | 161–527 |
-| `fval-b1_qwen3-8b_dry5` | 50 | 5 | 20 / 20 / 10 | 214–576 |
-| `fval-b3_qwen3-8b_dry5` | 50 | 5 | 20 / 20 / 10 | 161–527; adapter `6d0dca44…` |
-| `lorachk_qwen3-8b_dry5` | 10 | 5 | the serving check's | |
-| the five full validation files | 800 each | 80 | 320 / 320 / 160 | Olmo 171–1,150; Qwen3 8B 104–1,263 |
+| `fval-m5u_olmo_dry5` | 40 | 5 | 228–404 | `c9ca9540…` |
+| `fval-m5s_olmo_dry5` | 40 | 5 | 228–404 | `45a6c64c…` |
+| `fval-m5u_qwen3-8b_dry5` | 40 | 5 | 178–344 | `c963e208…` |
+| `fval-m5s_qwen3-8b_dry5` | 40 | 5 | 183–349 | `02357710…` |
+| `fval-m5u_olmo` | 640 | 80 | 186–966 | `b79e68b0…` |
+| `fval-m5s_olmo` | 640 | 80 | 186–966 | `8e152542…` |
+| `fval-m5u_qwen3-8b` | 640 | 80 | 121–1,030 | `b4430528…` |
+| `fval-m5s_qwen3-8b` | 640 | 80 | 126–1,035 | `a3960620…` |
 
-- Every file re-rendered on the Mac by the function Sol uses (`check_dialogues`): all equal.
-- B1's Qwen3 8B prompts all open with a system turn; B0's do on the 20 with the tool declared.
+- **Rendered again by the function Sol uses** (`check_dialogues`): every first prompt equal, in all 8 files.
+- **On the dry runs, for each model:**
+  - M5u's 20 pasted runs equal B0's prompts byte for byte;
+  - its block is in the user turn on the 20 inserted runs;
+  - M5s's block is before the user turn on all 40;
+  - the tool is declared in none.
 
-## 6. Commits and Sol
+## 6. Sol
 
-- **05bc709 (13:06):** the runner, task writer, check and design. Pushed (both pre-push checks passed).
-- **Synced to Sol** (`git ls-files | rsync`, `V2_COMMIT` 05bc709; `gen.py` and `rounds.py` sha256 equal to the Mac's).
-- **Two jobs on Sol aren't research v2's:** `molt-data` (running, CPU) and `molt-pretrain` (pending, 1 A100), on
-  `grp_hdavulcu`, submitted 12:56–13:01. By name they are the Transformer-Molting project's (the 11:24 paste). They
-  are left alone; `gate.py` counts them against the 4-job cap and every line (STATE's open question 12).
-- **F's first dry runs, through `gate.py`, line `Bval`** (PLAN §4's "B0, B1, B3 on validation", 24 GPU-hours):
-  - **4205186** `v2-gen-fdry-qwen3-8b`: B0 and B1, 1 A100, 0:45, drain 10, `GEN_CHECK=1`, out `out/fdry`;
-  - **4205190** `v2-gen-fdry-olmo`: B0 and B1, 1 A100, 1:30, drain 15, `GEN_CHECK=1`;
-  - both pending on priority at 13:08 (squeue's estimated starts 16:40 and 16:46).
-- **B3's dry run** (`GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`, `LORA_CHECK`, `GEN_CHECK=1`) goes in when a
-  slot frees.
-- **The full runs** go in after each dry run is read.
+- **511b115 synced at 13:40:** `V2_COMMIT` written, and the five changed files' sha256 equal to the Mac's.
+- **4205186 started at 13:33:05**, before that sync:
+  - its runs use the 13:22 code (`gen.py` and `rounds.py` as in 05bc709);
+  - its check, after the engines, loads `gen.py` at 511b115, where `check()` is unchanged.
+- **M5's Qwen3 8B dry run:**
+  - the gate: "ok … Live: 3 (1 running) … not counted: 2 under another QoS";
+  - **4207242** `v2-gen-fdrym5-qwen3-8b`: line `M5`, 1 A100, 0:30, drain 10, `GEN_CHECK=1`;
+  - tasks `fval-m5u_qwen3-8b_dry5` and `fval-m5s_qwen3-8b_dry5`; out `out/fdry`.
+- **The queue at 13:41:**
+  - 4205186 running;
+  - 4205190 and 4206108 pending, squeue's estimated start 19:05;
+  - 4207242 pending, no estimate yet.
+- **Olmo's M5 dry run** waits for a place: four v2 jobs are live.
 
-## 7. M5, role demotion: proposed, not adopted (13:10)
+## 7. Budget
 
-- [`designs/M5_role-demotion_proposal.md`](../../docs/research_v2/designs/M5_role-demotion_proposal.md), committed
-  in 5df575e while the dry runs were queued, before any F output existed.
-- **The arms:** M5u (an inserted turn's reply into the user turn as a pasted block) and M5s (every reply at the end of
-  the system turn).
-- **Its rules:** no tool declared; B0's no-tool runs; F §6–§9 unchanged; one arm to the test, chosen on validation by
-  a rule fixed now.
-- **Its cost:** about 30 GPU-hours (16 if it fails validation; about 18 at M1's measured rates).
-- **It says plainly** that E1's role result motivated it, and what it can't tell. M5u on the inserted runs is close to
-  F's own pasted channel.
-- **Ritik's go** makes it F's next dated amendment (STATE's open question 11).
+- **Used:** 30.15 of 800 GPU-hours. No job has ended this session.
+- **Live v2 jobs at their limits:** 3.75 (0.75 + 1.5 + 1.0 + 0.5).
 
-## 8. Budget
+## 8. Open for Ritik
 
-30.15 of 800 GPU-hours used: nothing has run yet this session. Live v2 jobs at their limits: 2.25.
+- **The `molt-*` jobs:** the 13:16 message's bracket was left unfilled, so whether they are intended is his call.
+  They are left alone, and `gate.py` no longer counts them.
 
 ## 9. Next
 
-1. Read the two dry runs when they end:
-   - each one's check;
-   - its numbers: rounds, calls, finishes, answered;
-   - outputs copied to the Mac;
-   - the ledger.
-2. B3's dry run, with the serving check.
-3. The full validation runs, chained as the dry runs pass.
-4. M5 on Ritik's word.
+1. Read 4205186 when it ends: its check and its numbers (rounds, calls, finishes, answered). Copy its outputs to the
+   Mac and add it to the ledger.
+2. Read 4205190, 4206108 (with the serving check) and 4207242 the same way.
+3. Olmo's M5 dry run when a place frees.
+4. The full validation runs, each after its dry run passes and is read.
