@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 14:23 MST, by Ritik.
+**Last updated:** 2026-12-15 15:13 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -111,14 +111,17 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
 
 ## Running
 
-- **Dec 15, 13:51: four v2 jobs live, all through `gate.py`, out `/scratch/ragarw68/cse598-v2/out/fdry`, each with
+- **Dec 15, 15:10: four v2 jobs live, all through `gate.py`, out `/scratch/ragarw68/cse598-v2/out/fdry`, each with
   `GEN_CHECK=1` (the dry run's own check fails the job):**
   - ~~**4205186** `v2-gen-fdry-qwen3-8b`, line `Bval`: B0 and B1 (50 runs each), 0:45~~ **COMPLETED** 13:48 (0.256
     GPU-hours): the check passed, 100 of 100 saved once, 99 answered (1 at the cap), 3 second rounds after calls, 0
     errors; outputs on the Mac (session log 1316, §10);
   - **4207699** `v2-gen-fval-qwen3-8b`, line `Bval`: B0 and B1's full validation run (1,600 runs), 2 A100s, 2:30;
     submitted 13:51, pending;
-  - **4205190** `v2-gen-fdry-olmo`, line `Bval`: B0 and B1, 1:30; **running from 14:14:56** (the 511b115 runner);
+  - ~~**4205190** `v2-gen-fdry-olmo`, line `Bval`: B0 and B1, 1:30~~ **COMPLETED** 15:04 (0.821 GPU-hours): the check
+    passed, 100 of 100 saved once, 99 answered, 7 continuations past quoted calls, 0 errors (session log 1509);
+  - **4212303** `v2-gen-fval-olmo`, line `Bval`: B0 and B1's validation on Olmo (1,600 runs), 2 A100s, 5:00, drain
+    30; submitted 15:10, pending (a chained job takes what's left);
   - **4206108** `v2-gen-fdryb3-qwen3-8b`, line `Bval`: B3 (50 runs) on its adapter, with the serving check
     (`LORA_CHECK`), 1:00; submitted 13:22, pending;
   - **4207242** `v2-gen-fdrym5-qwen3-8b`, line `M5`: M5u and M5s (40 runs each, one pass), 0:30; submitted 13:41,
@@ -138,8 +141,13 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     count; `f_read.py power --out DIR --model M` runs amendment 4;
   - `f_tasks.py --system M3a --blind DIR`: M3a's decision pass over the blind runs' answers;
   - the blind runs' task files (`fval-blind_<model>[_dry5]`) are on Sol;
-  - **next on Sol, as places free:** the blind dry runs (both models) and Olmo's M5 dry run; M3a's dry runs once the
-    blind dry runs are read.
+  - **next on Sol, as places free:** one Olmo job with Olmo's dry runs together (B3 from v1's A40 with the serving
+    check, `GEN_LORA=b3=/scratch/ragarw68/trackA/train/a40/final/adapter`, `LORA_CHECK=in/f/lorachk_olmo_dry5.jsonl.gz`;
+    the blind runs; M5u and M5s; 180 runs), then Qwen3 8B's blind dry run; M3a's dry runs once the blind dry runs
+    are read.
+- **Olmo's B3 tasks (15:11):** `fval-b3_olmo[_dry5]` and `lorachk_olmo_dry5` from v1's A40 adapter (sha256
+  `158f0edf…`, the same on the Mac and Sol; a copy in `results/research_v2/sol_out/v1_adapters/a40/`, gitignored), on
+  Sol; each run has B0's prompt and cap.
 
 - **Sol reconnected** (Ritik, Dec 14, by 08:57: the VPN had dropped at 02:23). Both jobs had ended while the Mac was
   cut off; read at 08:58-09:05.
