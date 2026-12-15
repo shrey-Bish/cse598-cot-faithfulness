@@ -142,13 +142,60 @@ def count(runs, out):
 
 # ---- Sol: the engine loop ----
 
-def make_llm(model, in_flight=IN_FLIGHT):
-    from vllm import LLM
+def llm_kwargs(model, in_flight=IN_FLIGHT, adapters=None):
+    """The bench's engine; with adapters ({name: (int id, path, rank)}), vLLM's LoRA on for them and nothing else
+    changed (B3 on validation, Phase 3; M1 and M3b later)."""
     from research_v2.bench import MODELS
     m = MODELS[model]
-    return LLM(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=CAP_TOTAL,
-               max_num_seqs=in_flight, kv_cache_dtype="auto", gpu_memory_utilization=0.90, seed=0,
-               enable_prefix_caching=False)
+    kw = dict(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=CAP_TOTAL,
+              max_num_seqs=in_flight, kv_cache_dtype="auto", gpu_memory_utilization=0.90, seed=0,
+              enable_prefix_caching=False)
+    if adapters:
+        kw.update(enable_lora=True, max_loras=len(adapters), max_lora_rank=max(a[2] for a in adapters.values()))
+    return kw
+
+
+def make_llm(model, in_flight=IN_FLIGHT, adapters=None):
+    from vllm import LLM
+    return LLM(**llm_kwargs(model, in_flight, adapters))
+
+
+def check_loras(runs, loras):
+    """{name: (int id, path, rank)} for the adapters these runs name (a run's "lora" and "lora_sha256"), once each is
+    given (--lora NAME=PATH) and its adapter_model.safetensors has the runs' sha256; refused otherwise, before any
+    engine is loaded or run sent."""
+    need = {}
+    for r in runs:
+        if r.get("lora"):
+            need.setdefault(r["lora"], set()).add(r.get("lora_sha256"))
+    out, bad = {}, []
+    for k, (name, shas) in enumerate(sorted(need.items()), start=1):
+        path = (loras or {}).get(name)
+        if path is None:
+            bad.append(f"no --lora for {name}")
+            continue
+        f = Path(path) / "adapter_model.safetensors"
+        if not f.exists():
+            bad.append(f"{name}: {f} missing")
+            continue
+        sha = hashlib.sha256(f.read_bytes()).hexdigest()
+        if shas != {sha}:
+            bad.append(f"{name}: adapter sha256 {sha[:12]}... is not the runs' {sorted(str(x)[:12] for x in shas)}")
+            continue
+        out[name] = (k, str(path), int(json.loads((Path(path) / "adapter_config.json").read_text())["r"]))
+    if bad:
+        raise SystemExit("refused: " + "; ".join(bad))
+    return out
+
+
+def parse_loras(items):
+    out = {}
+    for x in items or []:
+        name, sep, path = x.partition("=")
+        if not sep or not name or not path:
+            raise SystemExit(f"--lora takes NAME=PATH, not {x!r}")
+        out[name] = path
+    return out
 
 
 def delta_kind():
@@ -178,7 +225,7 @@ class Writer:
 
 
 def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT, llm=None, clock=time.time,
-        job=None, output_kind=None):
+        job=None, output_kind=None, loras=None, lora_request_cls=None):
     """Make this shard's runs not yet saved, until the drain; returns the job's summary (also written to out)."""
     i, n = shard
     job = job or os.environ.get("SLURM_JOB_ID", "local")
@@ -189,8 +236,14 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
         done |= set(saved(out, *key))
     todo = [r for r in mine if r["run_id"] not in done]
     t_ready, stopped_by = None, "nothing_to_do"          # a chained job after one that finished the task: no engine
+    adapters = check_loras(todo, loras)
+    lreq = {}
+    if adapters:
+        if lora_request_cls is None:
+            from vllm.lora.request import LoRARequest as lora_request_cls
+        lreq = {name: lora_request_cls(name, k, path) for name, (k, path, _) in adapters.items()}
     if todo:
-        llm = llm if llm is not None else make_llm(model, in_flight)
+        llm = llm if llm is not None else make_llm(model, in_flight, adapters)
         kind = output_kind if output_kind is not None else delta_kind()
         eng, base = llm.llm_engine, llm.get_default_sampling_params()
         t_ready = clock()
@@ -214,7 +267,8 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                 p.temperature, p.seed, p.max_tokens, p.output_kind = r["temperature"], r["seed"], r["max_tokens"], kind
                 # keyed by the id passed in: vLLM 0.31 returns its own internal id ("<id>-<8 random characters>"),
                 # while each output carries the id passed in (Dec 14: 4009175 and 4009187 lost every run to this)
-                eng.add_request(r["run_id"], r["prompt"], p)
+                eng.add_request(r["run_id"], r["prompt"], p,
+                                **({"lora_request": lreq[r["lora"]]} if r.get("lora") else {}))
                 live[r["run_id"]] = {"run": r, "t0": now, "tokens": 0, "text": [], "prompt_tokens": None}
             if not live:
                 stopped_by = "done" if k == len(todo) else "drain"
@@ -241,7 +295,8 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                              "prompt_tokens": st["prompt_tokens"], "completion_tokens": st["tokens"],
                              "finish_reason": c.finish_reason, "text": "".join(st["text"]),
                              "gen_seconds": round(clock() - st["t0"], 1), "job": job, "shard": f"{i}/{n}",
-                             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+                             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                             **({"lora": r["lora"], "lora_sha256": r["lora_sha256"]} if r.get("lora") else {})})
                     finished += 1
                     fin_tokens += st["tokens"]
                     del live[o.request_id]
@@ -257,6 +312,7 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                "mine": len(mine), "saved_before": len(mine) - len(todo), "admitted": k, "finished": finished,
                "finished_tokens": fin_tokens, "not_admitted": len(todo) - k, "lost_in_flight": len(live),
                "lost_tokens": sum(s["tokens"] for s in live.values()), "unknown_outputs": unknown,
+               "loras": {r["lora"]: r["lora_sha256"] for r in todo if r.get("lora")},
                "tokens_per_second": (round(fin_tokens / (t_end - t_ready), 1)
                                      if t_ready is not None and t_end > t_ready else None)}
     Path(out).mkdir(parents=True, exist_ok=True)
@@ -291,6 +347,8 @@ def main(argv=None):
     r.add_argument("--drain-min", type=float, required=True)
     r.add_argument("--shard", default="0/1")
     r.add_argument("--in-flight", type=int, default=IN_FLIGHT)
+    r.add_argument("--lora", action="append", default=[], metavar="NAME=PATH",
+                   help="an adapter the runs name (their lora field), checked against their lora_sha256")
     c = sub.add_parser("count")
     c.add_argument("--tasks", type=Path, nargs="+", required=True)
     c.add_argument("--out", type=Path, required=True)
@@ -309,7 +367,8 @@ def main(argv=None):
     if a.cmd == "count":
         print(json.dumps(count(load_runs(a.tasks), a.out), indent=1))
         return 0
-    s = run(a.model, load_runs(a.tasks), a.out, a.deadline, a.drain_min, parse_shard(a.shard), a.in_flight)
+    s = run(a.model, load_runs(a.tasks), a.out, a.deadline, a.drain_min, parse_shard(a.shard), a.in_flight,
+            loras=parse_loras(a.lora))
     print(json.dumps(s, indent=1))
     return 0
 

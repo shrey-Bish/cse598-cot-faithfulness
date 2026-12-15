@@ -267,8 +267,10 @@ E2's amendment 4).** E2's items are drawn (Phase 2's first step).
    The code these need first (Phase 1b, PLAN: to Dec 15):
    - **a task writer for F's runs:** `f_runs.py` builds each system's runs and prompts but writes no `gen.py` tasks
      and has no command line yet;
-   - **LoRA in `gen.py`:** B3 is vLLM with its adapter (`designs/B_baselines.md`), and `gen.py` has no LoRA option
-     yet. M1 and M3b need it later;
+   - ~~**LoRA in `gen.py`**~~ (done Dec 14, 19:08): a run may name an adapter (`lora`, `lora_sha256`); `gen.py run
+     --lora NAME=PATH` (from `gen.sbatch`'s `GEN_LORA`) checks the adapter's sha256 against the runs' before the
+     engine loads, turns vLLM's LoRA on only then, sends each run with its adapter and saves the adapter's name and
+     hash with each output. 4 tests; a GPU check comes with B3's validation dry run. M1 and M3b use it later;
    - each with tests, then B0 and B1's dry run on Qwen3 8B and Olmo (the cheapest), then B3's.
 
 ## Open questions for Ritik

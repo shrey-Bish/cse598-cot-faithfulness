@@ -69,10 +69,14 @@ WANT=$(awk '$1 == "files" {print $2}' "$MAN")
 PY=$LOCAL/olmo-vllm/bin/python
 [ -x "$PY" ] || { echo "no vLLM Python at $PY" >&2; exit 1; }
 echo "unpacked $GOT files to $LOCAL at $(date +%T)"
+# Adapters the runs name (B3 on validation, Phase 3): sbatch --export=ALL,GEN_LORA=<name>=<adapter folder in $V2>,
+# space-separated for more than one; gen.py checks each against the runs' lora_sha256 before loading the engine.
+LORA_ARGS=()
+for x in ${GEN_LORA:-}; do LORA_ARGS+=(--lora "$x"); done
 PIDS=()
 for i in $(seq 0 $((PROCS - 1))); do
     CUDA_VISIBLE_DEVICES=${GPU[$i]} "$PY" cot-disclosure/research_v2/gen.py run --model "$MODEL" --tasks "${TASKS[@]}" \
-        --out "$OUT" --deadline "$DEADLINE" --drain-min "$DRAIN" --shard "$i/$PROCS" &
+        --out "$OUT" --deadline "$DEADLINE" --drain-min "$DRAIN" --shard "$i/$PROCS" ${LORA_ARGS[@]+"${LORA_ARGS[@]}"} &
     PIDS+=($!)
 done
 FAILED=0

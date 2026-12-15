@@ -85,3 +85,23 @@ The drafts were the one thing to do here.
   - the slowdown since 15:32 follows the runs' lengths (Instruct's latest runs mean 98 s, against 54 s just before);
   - Instruct about 75 runs short at 19:00, Thinking about 1,100.
 - **GPU-hours:** 30.15 of 800. All research v2 tests pass (220, 4 xfailed).
+
+## 7. Phase 3's first code: LoRA in `gen.py` (19:05-19:08)
+
+- **What B3 on validation needs:** vLLM with the adapter (`designs/B_baselines.md`). vLLM 0.31 on Sol (read in its
+  source) takes `lora_request=` in `add_request` and `LoRARequest(lora_name, lora_int_id, lora_path)`; rank 16 is
+  an allowed `max_lora_rank`.
+- **`gen.py` (TDD, 4 tests):**
+  - a run may name an adapter (`lora`) and its `lora_sha256`; `run --lora NAME=PATH` maps names to folders;
+  - `check_loras` refuses a name with no folder, a missing file, or an adapter whose sha256 isn't the runs', before
+    any engine or run;
+  - `llm_kwargs` turns vLLM's LoRA on (`enable_lora`, `max_loras`, `max_lora_rank` from the adapter's config) only
+    when runs need it, and leaves everything else as the bench's;
+  - each run goes with its own `LoRARequest`; each output saves the adapter's name and sha256; the summary lists
+    them;
+  - runs without an adapter are unchanged.
+- **`gen.sbatch`:** `GEN_LORA` (from `sbatch --export`) becomes `--lora` arguments. The empty case uses the expansion
+  that is safe under `set -u` on any bash: the Mac's 3.2 failed on the plain form, Sol's 4.4 doesn't; both were
+  checked.
+- **Tests:** all research v2 tests pass (224, 4 xfailed).
+- **Next:** the task writer for F's runs (`f_runs.py` builds runs and prompts, but writes no `gen.py` tasks).

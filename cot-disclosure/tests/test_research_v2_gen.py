@@ -55,9 +55,10 @@ class Engine:
         self.clock, self.length, self.step_s, self.rename, self.drop = clock, length, step_s, rename, drop
         self.live, self.added, self.max_live, self.steps = {}, [], 0, 0
 
-    def add_request(self, rid, prompt, p):
+    def add_request(self, rid, prompt, p, lora_request=None):
         assert p.output_kind == "delta" and p.temperature == 0.6
         self.added.append((rid, p.seed, p.max_tokens))
+        self.loras = getattr(self, "loras", []) + [lora_request]
         if not self.drop:
             self.live[rid + "#x" if self.rename else rid] = {"p": p, "n": 0, "first": True}
         self.max_live = max(self.max_live, len(self.live))
@@ -256,3 +257,66 @@ def test_every_job_script_of_several_gpus_asks_for_one_node():
     for name in ("gen.sbatch", "startup.sbatch"):
         s = (CODE / "research_v2" / "sol" / name).read_text()
         assert "\n#SBATCH -N 1\n" in s, name
+
+
+class LoRAReq:
+    """vLLM 0.31's LoRARequest(lora_name, lora_int_id, lora_path), as gen.run builds it."""
+
+    def __init__(self, lora_name, lora_int_id, lora_path):
+        self.lora_name, self.lora_int_id, self.lora_path = lora_name, lora_int_id, lora_path
+
+
+def adapter(root, data=b"made-up adapter weights", rank=16):
+    root.mkdir(parents=True)
+    (root / "adapter_model.safetensors").write_bytes(data)
+    (root / "adapter_config.json").write_text(json.dumps({"r": rank}))
+    import hashlib
+    return hashlib.sha256(data).hexdigest()
+
+
+def lora_runs(n, sha, name="b3"):
+    return [{**r, "lora": name, "lora_sha256": sha} for r in runs(n, task="b3val")]
+
+
+def test_a_run_with_an_adapter_is_sent_with_it_and_saved_with_its_name_and_hash(tmp_path):
+    # B3 on validation is vLLM with its LoRA adapter (designs/B_baselines.md); the adapter is the one the runs name
+    sha = adapter(tmp_path / "ad")
+    clock = Clock()
+    eng = Engine(clock)
+    rs = lora_runs(3, sha) + runs(2)
+    s = gen.run("olmo", rs, tmp_path / "out", 10 ** 6, 0, (0, 1), 4, llm=LLM(eng), clock=clock, job="j1",
+                output_kind="delta", loras={"b3": str(tmp_path / "ad")}, lora_request_cls=LoRAReq)
+    assert s["finished"] == 5 and s["loras"] == {"b3": sha}
+    sent = {rid: lr for (rid, _, _), lr in zip(eng.added, eng.loras)}
+    assert all(sent[r["run_id"]].lora_name == "b3" and sent[r["run_id"]].lora_int_id == 1 and
+               sent[r["run_id"]].lora_path == str(tmp_path / "ad") for r in rs if r.get("lora"))
+    assert all(sent[r["run_id"]] is None for r in rs if not r.get("lora"))
+    saved = gen.saved(tmp_path / "out", "b3val", "olmo")
+    assert {r["lora"] for r in saved.values()} == {"b3"} and {r["lora_sha256"] for r in saved.values()} == {sha}
+    assert "lora" not in next(iter(gen.saved(tmp_path / "out", "m1conf", "olmo").values()))
+
+
+def test_a_missing_or_changed_adapter_is_refused_before_any_run(tmp_path):
+    sha = adapter(tmp_path / "ad")
+    for loras, why in (({}, "no --lora for b3"), ({"b3": str(tmp_path / "ad")}, "b3: adapter sha256")):
+        clock = Clock()
+        eng = Engine(clock)
+        rs = lora_runs(2, sha if loras == {} else "0" * 64)
+        with pytest.raises(SystemExit, match=why):
+            gen.run("olmo", rs, tmp_path / "out", 10 ** 6, 0, (0, 1), 4, llm=LLM(eng), clock=clock, job="j1",
+                    output_kind="delta", loras=loras, lora_request_cls=LoRAReq)
+        assert eng.added == []
+
+
+def test_the_engine_turns_lora_on_only_when_runs_need_it():
+    plain = gen.llm_kwargs("qwen3-8b", 64)
+    assert "enable_lora" not in plain and plain["max_num_seqs"] == 64 and plain["enable_prefix_caching"] is False
+    with_lora = gen.llm_kwargs("qwen3-8b", 64, {"b3": (1, "p", 16)})
+    assert with_lora["enable_lora"] is True and with_lora["max_lora_rank"] == 16 and with_lora["max_loras"] == 1
+    assert {k: v for k, v in with_lora.items() if "lora" not in k} == plain
+
+
+def test_the_cli_reads_lora_names_and_paths():
+    assert gen.parse_loras(["b3=out/b3-train-qwen3-8b/final/adapter"]) == {"b3": "out/b3-train-qwen3-8b/final/adapter"}
+    with pytest.raises(SystemExit, match="NAME=PATH"):
+        gen.parse_loras(["b3"])
