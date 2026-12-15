@@ -10,12 +10,15 @@ sbatch, on the Mac or on Sol. It reads the user's live jobs from squeue's own li
   - a request that would take the phase past 800 GPU-hours, or a method's line past its 150 before its validation
     verdict, counting the ledger's ended jobs, plus every live job (running or queued) at its full time limit, plus
     this one. A live job's line is its sbatch comment ("line=M1"); a live job without one counts against every line;
+  - only jobs under the QoS of accounts.conf's accounts (class) count, for every rule above and below: the class QoS's
+    limits are its own, and another project's jobs under another QoS (Dec 15: two on the lab account, QoS public,
+    held 2 of the 4 places) take none of them. They are named in the output, not counted (Ritik, Dec 15);
   - a job named as a live one that isn't chained after the newest live job of that name: each model's jobs on a task
     run one after another, --dependency=afterany:<newest>,singleton (Ritik, Dec 14), so the next starts as the last
     ends, between sessions too. With --ok the chain is afterok instead: the next job starts only if the last one
     exited 0 (B3's full run after its dry run's own check, Ritik, Dec 14, 14:15); a failed one leaves it pending.
 
-  ssh <sol> 'squeue -u $USER -t R,PD -O "jobid:12 ,name:40 ,state:10 ,tres-per-job:40 ,timelimit:14 ,timeleft:14 ,comment:40"' \
+  ssh <sol> 'squeue -u $USER -t R,PD -O "jobid:12 ,name:40 ,state:10 ,tres-per-job:40 ,timelimit:14 ,timeleft:14 ,qos:12 ,comment:40"' \
       | python research_v2/sol/gate.py --account A --name v2-gen-m1conf-olmo --line M1 --gpus 2 --hours 4 \
           --squeue - [--after JOBID [--ok]]
   then sbatch with the flags it prints (--comment=line=<line> and the dependency). squeue's header is required, so an
@@ -36,7 +39,7 @@ MAX_SUBMITTED = 4      # Ritik, Dec 14: running + pending. The QoS's max_jobs (2
 PREFIX = "v2-"
 METHOD_LINES = {"M1", "M2", "M3", "M4"}        # capped before their validation verdicts
 COLUMNS = ("account", "partition", "qos", "gpu_run_min", "max_jobs", "max_submit", "max_wall_h", "max_gpus")
-SQUEUE_HEADER = ("JOBID", "NAME", "STATE", "TRES_PER_JOB", "TIME_LIMIT", "TIME_LEFT", "COMMENT")
+SQUEUE_HEADER = ("JOBID", "NAME", "STATE", "TRES_PER_JOB", "TIME_LIMIT", "TIME_LEFT", "QOS", "COMMENT")
 
 
 def load_accounts(path=ACCOUNTS):
@@ -90,12 +93,18 @@ def parse_squeue(text):
                          "live jobs")
     jobs = []
     for f in rows[1:]:
-        if len(f) not in (6, 7):
+        if len(f) not in (7, 8):
             raise ValueError(f"a squeue row that can't be read: {' '.join(f)!r}")
-        comment = f[6] if len(f) == 7 else ""
+        comment = f[7] if len(f) == 8 else ""
         jobs.append({"id": int(f[0]), "name": f[1], "state": f[2], "gpus": gpus_of(f[3]), "hours": hours_of(f[4]),
-                     "line": comment[5:] if comment.startswith("line=") and len(comment) > 5 else None})
+                     "qos": f[6], "line": comment[5:] if comment.startswith("line=") and len(comment) > 5 else None})
     return jobs
+
+
+def split_by_qos(jobs, accounts):
+    """(jobs under the QoS of accounts.conf's accounts, the others): only the first count (Ritik, Dec 15)."""
+    ours = {a["qos"] for a in accounts.values()}
+    return [j for j in jobs if j["qos"] in ours], [j for j in jobs if j["qos"] not in ours]
 
 
 def refusals(account, line, gpus, hours, live, accounts, ledger, verdict_done=False, name=None, after=None):
@@ -153,11 +162,13 @@ def main(argv=None):
         print("refused: --ok chains after a job: give --after", file=sys.stderr)
         return 1
     try:
-        live = parse_squeue(text)
+        listed = parse_squeue(text)
     except ValueError as e:
         print(f"refused: {e}", file=sys.stderr)
         return 1
-    why = refusals(a.account, a.line, a.gpus, a.hours, live, load_accounts(), load_ledger(), a.verdict_done, a.name,
+    accounts = load_accounts()
+    live, other = split_by_qos(listed, accounts)
+    why = refusals(a.account, a.line, a.gpus, a.hours, live, accounts, load_ledger(), a.verdict_done, a.name,
                    a.after)
     if why:
         print("refused: " + "; ".join(why), file=sys.stderr)
@@ -166,7 +177,8 @@ def main(argv=None):
     running = sum(j["state"] == "RUNNING" for j in live)
     print(f"ok: nothing submitted by this check. Live: {len(live)} ({running} running), "
           f"{sum(j['gpus'] * j['hours'] for j in live):g} GPU-hours requested. "
-          f"sbatch with --comment=line={a.line} --dependency={dep}")
+          + (f"not counted: {len(other)} under another QoS ({', '.join(j['name'] for j in other)}). " if other else "")
+          + f"sbatch with --comment=line={a.line} --dependency={dep}")
     return 0
 
 

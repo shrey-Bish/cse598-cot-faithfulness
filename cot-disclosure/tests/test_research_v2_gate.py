@@ -14,7 +14,7 @@ import gate  # noqa: E402
 ACC = {"class_x": {"account": "class_x", "partition": "public", "qos": "class", "gpu_run_min": 960.0,
                    "max_jobs": 2.0, "max_submit": 10.0, "max_wall_h": 24.0, "max_gpus": 4.0}}
 HEADER = ("JOBID        NAME                                     STATE      TRES_PER_JOB                             "
-          "TIME_LIMIT     TIME_LEFT      COMMENT                                 ")
+          "TIME_LIMIT     TIME_LEFT      QOS          COMMENT                                 ")
 
 
 def led(*rows):
@@ -105,13 +105,13 @@ def test_squeue_listing_gives_each_live_jobs_gpus_time_limit_and_line():
     text = "\n".join([
         HEADER,
         "4033879      v2-gen-m1conf-olmo                       RUNNING    gres/gpu:a100:2                          "
-        "4:00:00        3:10:00        line=M1                                 ",
+        "4:00:00        3:10:00        class        line=M1                                 ",
         "4033880      v2-gen-m1conf-qwen3-8b                   PENDING    gres/gpu:a100:2                          "
-        "4:00:00        4:00:00        line=M1                                 ",
+        "4:00:00        4:00:00        class        line=M1                                 ",
         "4033881      v2-bench-x                               PENDING    gres/gpu:1                               "
-        "45:00          45:00          (null)                                  ",
+        "45:00          45:00          class        (null)                                  ",
         "4033882      trackA-feeder                            PENDING    N/A                                      "
-        "1-00:00:00     1-00:00:00                                             ",
+        "1-00:00:00     1-00:00:00     class                                                ",
     ]) + "\n"
     jobs = gate.parse_squeue(text)
     assert [(j["id"], j["state"], j["gpus"], j["hours"], j["line"]) for j in jobs] == [
@@ -126,12 +126,12 @@ def test_squeue_listing_without_its_header_or_with_an_unknown_time_is_refused():
     with pytest.raises(ValueError, match="header"):
         gate.parse_squeue("")                                          # ssh failed: nothing read, nothing assumed
     with pytest.raises(ValueError, match="time"):
-        gate.parse_squeue(HEADER + "\n1  v2-a  PENDING  gres/gpu:1  UNLIMITED  UNLIMITED  line=M1\n")
+        gate.parse_squeue(HEADER + "\n1  v2-a  PENDING  gres/gpu:1  UNLIMITED  UNLIMITED  class  line=M1\n")
 
 
 def test_the_cli_reads_squeue_and_the_chain(tmp_path, capsys):
     sq = tmp_path / "squeue.txt"
-    sq.write_text(HEADER + "\n4033879  v2-gen-m1conf-olmo  RUNNING  gres/gpu:a100:2  4:00:00  3:00:00  line=M1\n")
+    sq.write_text(HEADER + "\n4033879  v2-gen-m1conf-olmo  RUNNING  gres/gpu:a100:2  4:00:00  3:00:00  class  line=M1\n")
     base = ["--account", "class_cse59888883fall2026", "--name", "v2-gen-m1conf-olmo", "--line", "M1", "--gpus", "2",
             "--hours", "4", "--squeue", str(sq)]
     assert gate.main(base) == 1 and "afterany:4033879" in capsys.readouterr().err
@@ -144,10 +144,49 @@ def test_a_job_gated_on_the_last_one_passing_is_chained_afterok(tmp_path, capsys
     # B3's full run starts only after a dry run whose own check passed (Ritik, Dec 14, 14:15): --ok prints afterok, so
     # a failed dry run leaves the full run pending, never started. --ok means nothing without --after: refused.
     sq = tmp_path / "squeue.txt"
-    sq.write_text(HEADER + "\n4108707  v2-gen-b3p2dry-qwen3-8b  PENDING  gres/gpu:a100:1  0:30:00  0:30:00  line=B3\n")
+    sq.write_text(HEADER + "\n4108707  v2-gen-b3p2dry-qwen3-8b  PENDING  gres/gpu:a100:1  0:30:00  0:30:00  class  line=B3\n")
     base = ["--account", "class_cse59888883fall2026", "--name", "v2-gen-b3p2-qwen3-8b", "--line", "B3", "--gpus", "1",
             "--hours", "3", "--squeue", str(sq)]
     assert gate.main(base + ["--after", "4108707", "--ok"]) == 0
     out = capsys.readouterr().out
     assert "--dependency=afterok:4108707,singleton" in out and "afterany" not in out
     assert gate.main(base + ["--ok"]) == 1 and "--ok" in capsys.readouterr().err
+
+
+OTHER_QOS = [                                  # Dec 15: another project's jobs, on the lab account under QoS public
+    "4204645  molt-data  RUNNING  N/A  8:00:00  7:49:59  public  (null)",
+    "4204840  molt-pretrain  PENDING  gres/gpu:a100:1  1:30:00  1:30:00  public  (null)",
+]
+
+
+def v2_rows(n):
+    return [f"42051{i:02d}  v2-gen-x{i}-olmo  PENDING  gres/gpu:a100:1  1:00:00  1:00:00  class  line=Bval"
+            for i in range(n)]
+
+
+def test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits(tmp_path, capsys):
+    """Dec 15: two jobs of another project (the lab account, QoS public) held 2 of research v2's 4 places. The class
+    QoS's limits are its own (2 running, 10 submitted, 960 running GPU-minutes), so only jobs under the QoS of
+    accounts.conf's accounts count: the cap, the account's limits and the budget (Ritik, Dec 15)."""
+    sq = tmp_path / "squeue.txt"
+    base = ["--account", "class_cse59888883fall2026", "--name", "v2-gen-fdryb3-qwen3-8b", "--line", "Bval",
+            "--gpus", "1", "--hours", "1", "--squeue", str(sq)]
+    sq.write_text("\n".join([HEADER, *OTHER_QOS, *v2_rows(2)]) + "\n")
+    assert gate.main(base) == 0
+    out = capsys.readouterr().out
+    assert "Live: 2 (0 running)" in out and "not counted: 2 under another QoS (molt-data, molt-pretrain)" in out
+    sq.write_text("\n".join([HEADER, *OTHER_QOS, *v2_rows(4)]) + "\n")
+    assert gate.main(base) == 1 and "a fifth job" in capsys.readouterr().err
+
+
+def test_another_qos_jobs_hours_dont_count_against_the_budget(tmp_path):
+    jobs = gate.parse_squeue("\n".join([HEADER, "9  big  PENDING  gres/gpu:a100:4  7-00:00:00  7-00:00:00  public  (null)"]))
+    assert jobs[0]["qos"] == "public"
+    live, other = gate.split_by_qos(jobs, gate.load_accounts())
+    assert live == [] and [j["name"] for j in other] == ["big"]
+
+
+def test_a_listing_without_the_qos_column_is_refused():
+    old = HEADER.replace("QOS          ", "")
+    with pytest.raises(ValueError, match="header"):
+        gate.parse_squeue(old + "\n")

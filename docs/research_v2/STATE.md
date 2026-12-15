@@ -353,7 +353,10 @@ writer, a dry run's check; 05bc709). F's first dry runs are queued: B0 and B1 on
     Ritik's go; with it, it becomes F's next dated amendment.
 12. **Two jobs on Sol aren't research v2's** (Dec 15, 13:07): `molt-data` (running) and `molt-pretrain` (pending, 1
     A100), on `grp_hdavulcu`, submitted 12:56-13:01. By their names they are the Transformer-Molting project's.
-    Research v2 leaves them alone; `gate.py` counts them against the 4-job cap and every line.
+    Research v2 leaves them alone. ~~`gate.py` counts them against the 4-job cap and every line.~~ Their QoS is
+    `public`, not `class`, so since Dec 15, 13:21 `gate.py` counts only the class QoS's jobs and names the others,
+    on Ritik's 13:16 instruction ([COMPUTE](COMPUTE.md#budget)). **Open:** whether they are intended is Ritik's call.
+    His 13:16 message left that bracket unfilled, so nothing about them is assumed.
 
 ## Rules (the brief, Dec 13)
 
