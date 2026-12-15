@@ -346,7 +346,7 @@ writer, a dry run's check; 05bc709). F's first dry runs are queued: B0 and B1 on
     which this session never handles (the brief). Could Ritik reconnect it (`ssh -M` to `login.sol.rc.asu.edu`)? No v2
     job was live. Until then the Mac-side code goes on (F's runner); every Sol step waits.
 
-11. **M5, role demotion: go or not?** (Dec 15, 13:10; Ritik's review asked for it.) E1's role result suggests a
+11. ~~**M5, role demotion: go or not?**~~ **Yes** (Ritik, Dec 15, 13:16): F's amendment 3, committed before any F output existed. (Dec 15, 13:10; Ritik's review asked for it.) E1's role result suggests a
     method with no training: the tool's reply re-presented in the user turn (M5u) or the system turn (M5s). About
     30 GPU-hours, inference only. Its design is written before any F output existed:
     [`designs/M5_role-demotion_proposal.md`](designs/M5_role-demotion_proposal.md). Nothing is built or run until

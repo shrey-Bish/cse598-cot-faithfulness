@@ -203,6 +203,7 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 | Phase 3: B0, B1, B3 on validation | 31 | 24 | 24 |
 | Phase 3: B4's direction and strength grid | 27 | 36 | 36 |
 | Phase 3: M3a and M4 on validation | 24 | 19 | 19 |
+| Phase 3: M5 on validation, both arms, with its dry runs (F's amendment 3, Dec 15) | | | about 16 |
 | E1 (Sol's four settings and patching) | 60 | 50 | 50 |
 | Phase 4: M1 (DPO pairs, SFT and DPO, one seed a model, validation) | 37 | 35 | 35 |
 | Phase 4: M3b (training, validation) | 29 | 27 | 27 |
@@ -210,9 +211,10 @@ so far ([`sol/waits.tsv`](../../cot-disclosure/research_v2/sol/waits.tsv); `comp
 | Phase 4: M2 (GRPO; capped at 150 before its verdict) | 120 | 120 | not run (cut 1) |
 | Phase 5: the baselines on test (B0, B1, B3, B5 both models; B2 Olmo; B4; B6) | 158 | 136 | 113 (cuts 3 and 4) |
 | Phase 5: the methods that pass (all six, at 3 seeds where trained; M2's seeds 2 and 3 excluded, see below): M1 86, M2 21, M3a 25, M3b 78, M3c 41, M4 5 | about 255 | 216 | 200 (no M2) |
+| Phase 5: M5's chosen arm on test, if it passes (F's amendment 3) | | | about 14 |
 | v2's E2 (B0 as solver; B1, B3 and the best method) | about 115 | 104 | 59 (cut 2) |
 | The jobs' start and end (the shapes in §3) | | | 19 |
-| **Total if every method passes** | **about 951** | **about 877** | **about 690** |
+| **Total if every method passes** | **about 951** | **about 877** | **about 690; about 720 with M5 (F's amendment 3)** |
 
 **The bench (Dec 13; [`results/bench_olmo.json`](results/bench_olmo.json),
 [`results/bench_qwen3-8b.json`](results/bench_qwen3-8b.json)), at F's full 32,768-token budget, bf16 KV cache:**

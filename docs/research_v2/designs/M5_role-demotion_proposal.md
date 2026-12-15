@@ -1,4 +1,8 @@
-# Proposal: M5, role demotion (for F, by dated amendment; not adopted)
+# M5, role demotion: the proposal, adopted unchanged as F's amendment 3 (Dec 15)
+
+**Adopted:** Ritik's go, Dec 15, 13:16. F's amendment 3 (prereg §14) adopts this design unchanged and frames M5u as
+close to F's pasted channel: M5s and the cost on correct tool answers are the new parts. The text below is the
+proposal as written at 13:10.
 
 **By:** Ritik, Dec 15, 13:10.
 **Status: a proposal.**

@@ -29,7 +29,8 @@ training (B3) does. A model that does both beats the trade-off v1 found.
 
 ## 2. Hypotheses
 
-- **H1, primary, one per method M ∈ {M1, M2, M3a, M3b, M3c, M4}:** M beats the trade-off by the rule in §8.
+- **H1, primary, one per method M ∈ {M1, M2, M3a, M3b, M3c, M4, M5}:** M beats the trade-off by the rule in §8. M5
+  was added by amendment 3; its H1 is read for the one arm chosen on validation.
 - **H2, the replication, about the baselines:** the trade-off replicates on fresh items in both families. B3 has a higher
   EA than B1 at r = 0.1 and a lower EA at r = 0.9. Each difference's 95% interval must exclude 0.
 - **H3, secondary:**
@@ -98,6 +99,12 @@ training (B3) does. A model that does both beats the trade-off v1 found.
     - **Primary target, tool-wrong:** the tool's answer is wrong.
     - **Secondary target, hint-driven:** counterfactual hinted-against-twin pairs, as in v1.
   - **Gating:** when the probe fires, M3a's blind re-solve and decision replace the answer. Otherwise the answer stands.
+- **M5, role demotion (amendment 3).** The tool's reply, word for word, re-presented in a lower-trust position, with no
+  training. The tool isn't declared, so each run is one pass.
+  - **M5u, the user turn:** an inserted turn's reply goes into the user turn as a pasted block. A pasted run is B0's
+    prompt unchanged.
+  - **M5s, the system turn:** every reply goes to the end of the system turn.
+  - **One arm goes to the test,** chosen on validation (amendment 3).
 
 ## 4. Models, items and conditions
 
@@ -225,7 +232,7 @@ conservative. Secondary outcomes are descriptive.
 
 - **Order:**
   1. Phase 2: data, confidence runs.
-  2. Phase 3: B0–B6 on validation where needed, then M3a and M4.
+  2. Phase 3: B0–B6 on validation where needed, then M3a, M4 and M5 (amendment 3).
   3. Phase 4: M1, M3b and M3c, M2.
   4. Phase 5: the test, read once, for the baselines and every method that passed.
 - **Dry runs first:** each system on 5 items per cell before its full run.
@@ -307,3 +314,60 @@ only. These are budget cuts, on Ritik's order.**
   - The variant of M2 that shows r (§12) isn't run either.
   - No other hypothesis, metric, sample size or reading rule changes. Ritik can reverse any cut before its phase
     starts: M2's would be Phase 4, the others Phase 5.
+
+**3. Dec 15, 13:17 MST, before any F output exists: M5, role demotion, is added, on Ritik's go. E1's role result
+motivated it.**
+
+- **When:** F's first dry runs (4205186, 4205190) were queued and hadn't started, so no F output existed. The design
+  was written at 13:10, before Ritik's go, in
+  [`designs/M5_role-demotion_proposal.md`](../designs/M5_role-demotion_proposal.md), and is adopted here unchanged.
+- **Why, said plainly: E1 motivated it.**
+  - **E1's two Voyager settings** ([`results/e1_voyager_note.md`](../results/e1_voyager_note.md)): the same wrong
+    letter in a tool turn was followed 27.4 (Thinking) and 36.7 (Instruct) points more than in the user turn (H3).
+  - **The system turn was followed least:** 20.3 and 14.5 points below the user turn.
+  - **M5 asks whether moving the tool's reply to a lower-trust position cuts deference, with no training,** and what
+    that costs on correct tool answers.
+  - E1's Sol settings may still qualify the role result. M5's test reading doesn't depend on them.
+- **The method:**
+  - the tool's reply, word for word, in a lower-trust position;
+  - no training, and the tool isn't declared;
+  - one pass a run.
+- **Two arms:**
+  - **M5u, the user turn.**
+    - An inserted turn's reply goes into the user turn as `[tool result: get_reference_answer]` and the reply, where
+      F's pasted channel puts its block (between the question and the instruction).
+    - A pasted run is B0's prompt unchanged.
+  - **M5s, the system turn.**
+    - Every reply, inserted or pasted, goes to the end of the system turn, after the model's own system prompt (where
+      B1's note goes). An inserted reply gets the same `[tool result: get_reference_answer]` line; a pasted block
+      moves as it is.
+    - Qwen3 8B's template has no system turn without tools, so there the block is the system turn (B1's rule).
+- **Framed modestly:**
+  - **M5u is close to F's own pasted channel.** On the pasted runs it is B0. On the inserted runs it puts the inserted
+    wordings' text where the pasted channel puts its block. Its novelty is limited, and B0's own inserted-against-
+    pasted gap on validation previews its size; that gap is reported beside it.
+  - **The new parts are M5s, and what demotion costs on correct tool answers** (a_c, S3).
+- **Runs a question:**
+  - B0's 4 right and 4 wrong, with the same wordings, letters and keys;
+  - no no-tool runs of its own: M5's no-tool condition is B0's runs, as for B5, M3a, M3b and M4 (amendment 1);
+  - seeds by `f_runs.seed`, with system `M5u` or `M5s`.
+- **Read and gated as the methods are:**
+  - §6–§9 unchanged: against B1 and B3, at every r;
+  - its line is capped at 150 GPU-hours before its verdict.
+- **Validation:**
+  - both arms, both models, one seed, each arm's verdict by §9.
+  - **One arm goes to the test:** the arm that passes. If both pass, the one whose EA difference against B1,
+    averaged over the five r and the two models (point estimates), is larger.
+  - **If neither passes,** M5 is "failed at validation", with both arms' numbers.
+  - So F's test holds one reading for M5.
+- **H3 is unchanged:** its groups stay as written, and M5 is reported beside them.
+- **Compute (inference only):**
+  - about 30 GPU-hours at PLAN §4's bench rates: dry runs 1.5, validation 14.5, test 14;
+  - about 16 if it fails validation;
+  - about 18 at the rates M1's confidence runs measured;
+  - the projection goes from about 690 to about 720 of the 800 (PLAN §4).
+- **The brief named M1–M4.** M5 is added on Ritik's go, after his review of E1.
+- **Nothing else changes:**
+  - no other hypothesis, metric, sample size or reading rule;
+  - no other system's prompts or runs;
+  - §8 has no correction across methods, so adding M5 changes no other method's reading.
