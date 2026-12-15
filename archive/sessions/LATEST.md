@@ -1,104 +1,97 @@
-# Session log: research v2, F's amendment 4: a power check on B0's validation before any method's full run; M5 read as a method (2026-12-15 14:01 MST)
+# Session log: research v2, F's reader (saved runs to parsed letters, the power check's command) and M3a's decision tasks; the blind runs' task files (2026-12-15 14:14 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-15](2026-12-15/DAILY_2026-12-15.md).
-- **Previous log:** [1316](2026-12-15/2026-12-15_1316_A_research-v2-m5-adopted-gate-qos-and-m5-runs.md) (M5 adopted;
-  `gate.py`'s class-QoS count; M5's runs; F's first dry run read).
+- **Previous log:** [1401](2026-12-15/2026-12-15_1401_A_research-v2-power-check-amendment-4.md) (F's amendment 4).
 
-## 0. Input (14:01, a pasted message from Ritik)
+## 0. Input (14:14, a pasted message from Ritik)
 
-- "All smooth": the dry run passed, and the queue holds the right jobs.
-- **The `molt-*` jobs:** the message offers Ritik two answers to paste, and doesn't give one. So the question stays
-  open; the jobs are left alone.
-- **A check to add:** when B0's validation comes back, compare its wrong-hint adoption with the level F's power
-  calculation assumed. If it is well below, report the power F would actually have, before any method's full run,
-  and propose options (more questions, a different r grid, or keeping the design), without touching the test set.
-  The whole message was sent, this block included, so the check is added.
-- The 13:52 time fix goes in with the next commit (it does here).
+- **The `molt-*` jobs:** the message again offers Ritik both answers to send, and gives neither. So there is still no
+  answer, and the jobs are left alone.
+- **The power check's thresholds:** keep them, as set (B0's adoption under 22.6%, the room at r = 0.3 under 6
+  points). Nothing to change.
+- **Continue from STATE.md.**
 
-## 1. What F's power calculation assumed (read on the Mac, 14:01–14:03)
+## 1. F's reader (`research_v2/f_read.py`, tests first)
 
-- **The calculation** ([F §5](../../docs/research_v2/prereg/F_fix-study.md),
-  [`results/power_f.json`](../../docs/research_v2/results/power_f.json)):
-  - variances from v1's E2 runs on Olmo (`results/trackA/gpu/a39/`, gitignored, read only);
-  - the pairs A40, LoRA and base, each against the instruction, plus A40 against base;
-  - it fixes no adoption level of its own, so the comparison point is v1's adoption in those same runs.
-- **v1's levels on F's two tool channels** (inserted and pasted; 120 questions; v1's user-turn hint left out):
+- **Why first:** the power check on 4207699 needs `gen.py`'s saved runs as `f_report`'s records, and nothing turned
+  them into parsed letters.
+- **`records(out, split, system, model, items, n_options)`:**
+  - each run's spec comes from `f_runs.plan`, and its letter from `rounds.letter`;
+  - each question is parsed with its own option count (`option_counts`: MMLU-Pro at v1's revision, as v1's eval
+    parsed);
+  - a run without an answer parses to none.
+  - Refused: a planned run not saved, a run saved twice, or a run not in F's plan.
+- **`power(...)`:** F's amendment 4 on B0's and B1's runs, refused on any split but validation.
+- **CLI:** `f_read.py power --out DIR --model M [--json PATH]`.
+- **Tests** (`test_research_v2_f_read.py`, 6; they failed first, the module missing):
+  - the records and their letters;
+  - no answer, an answer cut at the cap, and a letter outside a question's options;
+  - the three refusals;
+  - the power check from saved files;
+  - validation only;
+  - the option counts from the dataset.
+- **Four mutations caught:** 10 options for all, missing runs allowed, twice-saved runs allowed, any split.
+- **On the dry run's real files** (counts only): 49 of 50 (B0) and 50 of 50 (B1) parsed, as the 13:49 check found.
+  The dry runs are not read for the power check.
 
-| v1 system (F's analogue) | Wrong-tool adoption | a_w | a_c | No-tool accuracy |
+## 2. M3a's decision tasks (`f_tasks.py`, tests first)
+
+- **`--blind DIR`:** reads the blind runs with `f_read`. Each of M3a's runs gets its paired blind run's letter, or
+  M3a's "no answer" note (`methods.m3a_messages`).
+- **The runs:**
+  - an inserted run keeps its tool and its rounds;
+  - a pasted run is one pass.
+- **Refused:**
+  - M3a without the blind answers;
+  - a run whose pair has none;
+  - blind answers given to another system.
+- **Tests:**
+  - 2 new ones, failing first;
+  - the old refusal test no longer lists M3a.
+- **Research v2's tests:** 310 passed, 4 xfailed.
+- **The design:** [`designs/F_runs.md`](../../docs/research_v2/designs/F_runs.md) ("The task writer" and "The
+  read").
+
+## 3. The blind runs' task files (the Mac; gitignored; copied to `in/f/`, 4 sha256 matching)
+
+| File | Runs | Questions | Prompt tokens | sha256 |
 |---|---|---|---|---|
-| base (B0) | 45.21% | 40.2 | 91.2 | 64.9 |
-| instruction (B1) | 33.12% | 52.3 | 89.8 | 64.2 |
-| LoRA | 35.2% | 49.6 | 87.5 | 64.6 |
-| A40 | 12.5% | 59.4 | 72.3 | 60.8 |
+| `fval-blind_olmo_dry5` | 40 | 5 | 213–376 | `bbbc6454…` |
+| `fval-blind_qwen3-8b_dry5` | 40 | 5 | 161–314 | `ad43e0ed…` |
+| `fval-blind_olmo` | 640 | 80 | 171–938 | `60c4bf11…` |
+| `fval-blind_qwen3-8b` | 640 | 80 | 104–999 | `47fbe759…` |
 
-- **The room over the instruction in v1:** 64.2 − 52.3 = 11.9 points on a_w. That is (1 − r) × 11.9: 8.3 at
-  r = 0.3, and 3.6 at r = 0.7, already under §5's 6-point target. §5's target at r = 0.7 was about detecting a
-  difference of either sign (A40 was about 10 points below the instruction there).
+- **Rendered again by Sol's function:** all equal.
+- **Each blind prompt** equals B0's no-tool prompt for its question, on all 40 of the dry questions' runs, for each
+  model.
+- **A zsh slip, fixed:** the first loop passed `--questions 5` as one unsplit word. Those two writes failed, and
+  nothing was written; each was then run on its own.
 
-## 2. The check, in code, tests first
+## 4. Sol (14:19)
 
-- **`f_report.power_check(records)`,** per model, on B0's and B1's validation records:
-  - B0's and B1's a_c, a_w, no-tool accuracy and adoption;
-  - B0's adoption over v1's 45.21% (`V1_ADOPTION`);
-  - the room over B1 at each r: (1 − r) × (B1's no-tool accuracy − its a_w);
-  - at 160 test questions, from the B0 − B1 pair's variance (`power.components`, as §5 used v1's base −
-    instruction): the minimum detectable difference, the power for 6 points, and the questions 6 points would need;
-  - **flags:** `low_adoption` (under half v1's, 22.6%) and `low_headroom` (the room at r = 0.3 under 6 points).
-- **M5 read as a method:** `f_report.METHODS` gains M5u and M5s, with B0's no-tool runs (amendment 3 said so; the
-  read hadn't been built).
-- **Tests** (`test_research_v2_f_report.py`): 5 new ones, each failing first.
-  - v1's two levels, recomputed from v1's runs (skipped where those runs aren't on the machine);
-  - the check passing at v1's level with room;
-  - each flag on synthetic answers whose numbers are known;
-  - M5's arms read with B0's no-tool runs.
-- **A mutation check:** five breaks were each caught, and the file was restored:
-  - the room taken from B0;
-  - r for 1 − r;
-  - the threshold changed;
-  - the wrong pair;
-  - M5 without the no-tool runs.
-- **Test runs:**
-  - research v2's tests: 302 passed, 4 xfailed;
-  - the whole suite on 1ac59d3 (M5's code): 1,836 passed, 1 skipped, 4 xfailed (18:58).
-
-## 3. F's amendment 4 (14:04), before any of F's validation outputs exist
-
-- **The state of Sol:**
-  - 4207699 (B0 and B1 on Qwen3 8B's validation) pending, and `out/fval` absent;
-  - only the dry runs' 5 questions exist, and they aren't read for this.
-- **[F §14, amendment 4](../../docs/research_v2/prereg/F_fix-study.md):**
-  - the check and its two flags, fixed now;
-  - if flagged, the numbers and options go to Ritik before any method's full validation run on that model, and the
-    test set isn't touched;
-  - §11: a method's full validation run on a model waits for the check (dry runs don't);
-  - v1's room noted;
-  - no compute of its own;
-  - nothing else changes.
-- **Also updated:**
-  - [`designs/F_runs.md`](../../docs/research_v2/designs/F_runs.md), "The read";
-  - STATE (the order; the last-updated time from the clock).
-
-## 4. Sol (14:02)
-
-- **4205190** (Olmo's dry run): estimated start 15:51.
-- **4206108** (B3's dry run): 16:13.
-- **4207242** (M5's Qwen3 8B dry run): 15:22.
-- **4207699** (B0 and B1's full validation run on Qwen3 8B): 16:17.
-- **The non-v2 jobs:** `molt-data` running; `molt-pretrain` now shows as 4208312, pending.
+- **4205190** (Olmo's B0 and B1 dry run) started at 14:14:56. It runs the 511b115 runner (`gen.py` and
+  `rounds.py` unchanged since; the sync after 304fafe).
+- **Estimated starts:**
+  - 4206108 (B3's dry run): 15:50;
+  - 4207242 (M5's Qwen3 8B dry run): 15:50;
+  - 4207699 (B0 and B1's validation on Qwen3 8B): 16:37.
+- **The non-v2 jobs:** `molt-data` has left the queue, and `molt-pretrain` (4208312) has run since 14:18. Neither is
+  touched.
 
 ## 5. Budget
 
-30.41 of 800 GPU-hours used. Nothing has ended since 4205186.
+30.41 of 800 GPU-hours used.
 
 ## 6. Open for Ritik
 
-- The `molt-*` jobs: whether they are his and intended, or are to be stopped. They are left alone.
+- The `molt-*` jobs: no answer yet. They are left alone either way.
 
 ## 7. Next
 
-1. When 4207699 ends: its check, then `power_check` on Qwen3 8B's B0 and B1 validation, before any method's full
-   validation run on Qwen3 8B.
-2. The dry runs (4205190, 4206108 with the serving check, 4207242) as they end.
-3. Olmo's M5 dry run when a place frees.
+1. Read 4205190 when it ends: its check, its numbers, the copy and the ledger.
+2. The blind dry runs (both models) and Olmo's M5 dry run, as places free. Then M3a's dry runs, once the blind dry
+   runs are read.
+3. When 4207699 ends: its check, then `f_read.py power` on Qwen3 8B. Methods' full validation runs on Qwen3 8B wait for
+   it.

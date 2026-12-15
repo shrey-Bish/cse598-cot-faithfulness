@@ -160,6 +160,11 @@ A run is answered when it has no error, didn't finish at the cap and has no no-a
   - B3's runs name its adapter and its sha256.
 - **A dry run** is the split's first 5 questions in the items file's order, with every run each makes, so each
   condition has 5 items.
+- **M3a's decision pass** (Dec 15, 14:18): `--blind DIR` reads the blind runs' outputs with `f_read` (every one
+  saved, each once). Each tool run gets its paired blind run's letter, or M3a's "no answer" note when that run had
+  none (`methods.m3a_messages`).
+  - An inserted run keeps its tool and its rounds; a pasted run is one pass.
+  - Refused: M3a without the blind answers, a run whose pair has none, and blind answers given to another system.
 
 ## M5's prompts (F's amendment 3; Dec 15, before any F output)
 
@@ -216,6 +221,14 @@ works on numbers and ids only.
   - the validation verdict, read on validation data only.
 - **Tested on synthetic answers with known numbers.** Examples: a perfect method "beats the trade-off" and passes
   validation; a copy of B1 is "no better" and fails; each derived run counts once.
+- **The reader** (`research_v2/f_read.py`, the Mac; tests: `test_research_v2_f_read.py`): `gen.py`'s saved runs to
+  these records.
+  - Each run's spec comes from `f_runs.plan`, and its letter from `rounds.letter`, with the question's own option
+    count (MMLU-Pro at v1's revision, as v1's eval parsed).
+  - A run without an answer parses to none.
+  - Refused: a planned run not saved, a run saved twice, or a run not in F's plan.
+  - `f_read.py power --out DIR --model M` runs the check below on B0's and B1's validation runs, and on validation
+    only.
 - **The power check (F's amendment 4; `power_check`),** per model, on B0's and B1's validation runs, before any
   method's full validation run on that model:
   - B0's wrong-tool adoption against v1's 45.21% (`V1_ADOPTION`, v1's E2 base on F's two tool channels; a test

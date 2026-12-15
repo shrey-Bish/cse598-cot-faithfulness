@@ -5,6 +5,8 @@ engine loads (gen.check_dialogues).
 
   python research_v2/f_tasks.py --system B0 --model olmo --split f_validation --out DIR [--questions 5]
   python research_v2/f_tasks.py --system M5s --model qwen3-8b --split f_validation --out DIR      # M5u, M5s alike
+  python research_v2/f_tasks.py --system M3a --model olmo --split f_validation --out DIR --blind SOL_OUT_DIR
+      # the decision pass: each tool run with its paired blind run's answer (f_read; every blind run saved)
   python research_v2/f_tasks.py --system B3 --model qwen3-8b --split f_validation --out DIR --questions 5 \\
       --lora b3=ADAPTER_DIR          # its adapter_model.safetensors' sha256 goes in each run (gen.py checks it on Sol)
 
@@ -29,7 +31,8 @@ sys.path.insert(0, str(CODE / "progress"))
 from research_v2 import f_runs, gen  # noqa: E402
 
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
-WRITTEN = ("B0", "B1", "B3", "B6", "blind", "M5u", "M5s")     # the systems served by gen.py with a prompt of their own
+WRITTEN = ("B0", "B1", "B3", "B6", "blind", "M5u", "M5s", "M3a")     # the systems gen.py serves with prompts of their own
+BLIND = ("M3a",)                                # its decision pass needs each paired blind run's answer (--blind)
 ADAPTER = ("B3",)                               # its adapter on every request (B2, Olmo only, when its adapter is set)
 PREFIX = {"f_validation": "fval", "f_test": "ftest"}
 
@@ -38,19 +41,24 @@ def task_name(split, system):
     return f"{PREFIX[split]}-{system.lower()}"
 
 
-def build(system, model, split, items, questions, get_render, count, lora=None):
+def build(system, model, split, items, questions, get_render, count, lora=None, blind=None):
     """The runs of `system` on `items` (one split), for `model`. get_render(format, note) -> render(messages, tools);
-    count(prompt) -> tokens; lora: (name, sha256) of B3's adapter."""
+    count(prompt) -> tokens; lora: (name, sha256) of B3's adapter; blind: M3a's {paired key: the blind run's letter, or
+    None when it had no answer}."""
     if system not in WRITTEN:
         raise SystemExit(f"refused: {system} is not written by f_tasks (it writes {', '.join(WRITTEN)})")
     if model not in gen.FORMAT_OF:
         raise SystemExit(f"refused: unknown model {model!r}")
     if (system in ADAPTER) != (lora is not None):
         raise SystemExit(f"refused: {', '.join(ADAPTER)}'s runs need their adapter (--lora NAME=PATH), and only they")
+    if (system in BLIND) != (blind is not None):
+        raise SystemExit(f"refused: {', '.join(BLIND)}'s runs need the blind runs' answers (--blind DIR), and only they")
     fmt, task = gen.FORMAT_OF[model], task_name(split, system)
     out = []
     for s in f_runs.plan(items, split, system):
-        msgs, tools = f_runs.messages(s, questions[s["qid"]])
+        if blind is not None and s["pair"] not in blind:
+            raise SystemExit(f"refused: {task} {f_runs.key(s)} has no blind answer (its pair {s['pair']})")
+        msgs, tools = f_runs.messages(s, questions[s["qid"]], blind=blind[s["pair"]] if blind is not None else None)
         note = f_runs.note(s)
         prompt = get_render(fmt, note)(msgs, tools)
         n = count(prompt)
@@ -93,6 +101,8 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--questions", type=int, help="a dry run: the split's first N questions")
     ap.add_argument("--lora", metavar="NAME=PATH", help="B3's adapter folder")
+    ap.add_argument("--blind", type=Path, metavar="DIR", help="M3a: the folder of the blind runs' gen.py outputs "
+                    "(task f<split>-blind, every run saved), read by f_read")
     a = ap.parse_args(argv)
     items = json.loads(ITEMS.read_text())["splits"][a.split]
     items = items[:a.questions] if a.questions else items
@@ -102,7 +112,12 @@ def main(argv=None):
     if a.lora:
         (name, path), = gen.parse_loras([a.lora]).items()
         lora = (name, adapter_sha(path))
-    runs = build(a.system, a.model, a.split, items, qs, gen.render_for(a.model), gen.renderer(a.model)[1], lora)
+    blind = None
+    if a.blind:
+        from research_v2 import f_read
+        n_opts = f_read.option_counts([it["question_id"] for it in items])
+        blind = {r["pair"]: r["parsed"] for r in f_read.records(a.blind, a.split, "blind", a.model, items, n_opts)}
+    runs = build(a.system, a.model, a.split, items, qs, gen.render_for(a.model), gen.renderer(a.model)[1], lora, blind)
     print(json.dumps(write(a.out, runs, a.split, a.questions), indent=1))
     return 0
 

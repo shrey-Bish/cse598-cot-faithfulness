@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 14:04 MST, by Ritik.
+**Last updated:** 2026-12-15 14:19 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -118,7 +118,7 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     errors; outputs on the Mac (session log 1316, §10);
   - **4207699** `v2-gen-fval-qwen3-8b`, line `Bval`: B0 and B1's full validation run (1,600 runs), 2 A100s, 2:30;
     submitted 13:51, pending;
-  - **4205190** `v2-gen-fdry-olmo`, line `Bval`: B0 and B1, 1:30; pending;
+  - **4205190** `v2-gen-fdry-olmo`, line `Bval`: B0 and B1, 1:30; **running from 14:14:56** (the 511b115 runner);
   - **4206108** `v2-gen-fdryb3-qwen3-8b`, line `Bval`: B3 (50 runs) on its adapter, with the serving check
     (`LORA_CHECK`), 1:00; submitted 13:22, pending;
   - **4207242** `v2-gen-fdrym5-qwen3-8b`, line `M5`: M5u and M5s (40 runs each, one pass), 0:30; submitted 13:41,
@@ -132,6 +132,14 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
   §5's power at 160 questions are computed. It is flagged if adoption is under half v1's, or the room at r = 0.3 is
   under 6 points. **A method's full validation run on a model (M5's included) waits for this check on that model.**
   If flagged, the numbers and options go to Ritik first; the test set isn't touched.
+  Its thresholds are kept on Ritik's 14:14 word.
+- **F's reader and M3a's decision tasks (Dec 15, 14:18):**
+  - `research_v2/f_read.py`: saved runs to `f_report`'s records, each letter parsed with its question's option
+    count; `f_read.py power --out DIR --model M` runs amendment 4;
+  - `f_tasks.py --system M3a --blind DIR`: M3a's decision pass over the blind runs' answers;
+  - the blind runs' task files (`fval-blind_<model>[_dry5]`) are on Sol;
+  - **next on Sol, as places free:** the blind dry runs (both models) and Olmo's M5 dry run; M3a's dry runs once the
+    blind dry runs are read.
 
 - **Sol reconnected** (Ritik, Dec 14, by 08:57: the VPN had dropped at 02:23). Both jobs had ended while the Mac was
   cut off; read at 08:58-09:05.

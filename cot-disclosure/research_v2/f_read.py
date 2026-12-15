@@ -1,0 +1,77 @@
+"""Research v2, F's reader (the Mac): gen.py's saved F runs to f_report's records, and the power check of F's
+amendment 4 on them (docs/research_v2/designs/F_runs.md, "The read"). Numbers and ids out; no model text.
+
+  a record   f_runs.plan's spec for the run, plus "parsed": rounds.letter on its saved dialogue, with the question's own
+             option count (v1's eval parsed with n_options); None when the run has no answer
+  refused    a planned run not saved, a run saved twice, or a saved run not in F's plan
+
+  python research_v2/f_read.py power --out DIR --model qwen3-8b [--json PATH]
+      # amendment 4: B0's and B1's validation runs (tasks fval-b0, fval-b1) in DIR, every one saved
+"""
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+CODE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE))
+sys.path.insert(0, str(CODE / "progress"))
+
+from research_v2 import f_report, f_runs, f_tasks, gen, rounds  # noqa: E402
+
+
+def option_counts(qids):
+    """{qid: the number of options} from MMLU-Pro at v1's revision, the rows F's prompts were built from."""
+    from datasets import load_dataset
+    from finetune.make_e2 import DATASET, REVISION
+    want = set(qids)
+    ds = load_dataset(DATASET, split="test", revision=REVISION)
+    return {r["question_id"]: len(r["options"]) for r in ds if r["question_id"] in want}
+
+
+def records(out, split, system, model, items, n_options):
+    """f_report's records for one system's runs on a split, from gen.py's files in out."""
+    task = f_tasks.task_name(split, system)
+    specs = {f"{task}:{model}:{f_runs.key(s)}": s for s in f_runs.plan(items, split, system)}
+    times = Counter(r["run_id"] for r in gen.records(out, task, model))
+    twice = sorted(k for k, n in times.items() if n > 1)
+    unknown = sorted(set(times) - set(specs))
+    missing = sorted(set(specs) - set(times))
+    if twice:
+        raise SystemExit(f"refused: {len(twice)} runs of {task} {model} saved twice, e.g. {twice[0]}")
+    if unknown:
+        raise SystemExit(f"refused: {len(unknown)} saved runs of {task} {model} not in F's plan, e.g. {unknown[0]}")
+    if missing:
+        raise SystemExit(f"refused: {len(missing)} of {len(specs)} runs not saved ({task} {model}), e.g. {missing[0]}")
+    saved = gen.saved(out, task, model)
+    return [{**s, "parsed": rounds.letter(saved[rid]["dialogue"], n_options[s["qid"]])} for rid, s in specs.items()]
+
+
+def power(out, model, items, n_options, split="f_validation"):
+    """F's amendment 4 on B0's and B1's runs: read on validation only."""
+    if split != "f_validation":
+        raise SystemExit("refused: the power check reads validation runs only (F's amendment 4)")
+    recs = [r for s in ("B0", "B1") for r in records(out, split, s, model, items, n_options)]
+    return f_report.power_check(recs)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("power", help="F's amendment 4 on B0's and B1's validation runs")
+    p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
+    p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
+    p.add_argument("--json", type=Path, help="write the numbers here")
+    a = ap.parse_args(argv)
+    items = json.loads(f_tasks.ITEMS.read_text())["splits"]["f_validation"]
+    res = power(a.out, a.model, items, option_counts([it["question_id"] for it in items]))
+    text = json.dumps({"model": a.model, **res}, indent=1, default=str)
+    print(text)
+    if a.json:
+        a.json.write_text(text + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -97,7 +97,7 @@ def test_blind_runs_have_no_tool_and_the_key_of_the_run_they_pair():
 
 
 def test_systems_not_served_this_way_are_refused():
-    for s in ("B2", "B4", "B5", "M1", "M3a", "M3b", "M3c", "M4"):
+    for s in ("B2", "B4", "B5", "M1", "M3b", "M3c", "M4"):
         with pytest.raises(SystemExit, match="not written by f_tasks"):
             build(s)
 
@@ -156,3 +156,33 @@ def test_m5s_runs_declare_no_tool_and_are_one_pass():
                 with pytest.raises(StopIteration):
                     g.send({"text": "<think>\nR.\n</think>\n\nAnswer: (C)", "finish": "stop", "prompt_tokens": 3,
                             "completion_tokens": 2})
+
+
+# ---------------------------------------------------------------- M3a's decision pass, over the blind runs' answers
+def test_m3as_decision_runs_carry_their_paired_blind_answer():
+    from research_v2.methods import M3A_NOTE_NONE
+    specs = f_runs.plan(ITEMS[:2], "f_validation", "M3a")
+    blind = {s["pair"]: ("C" if s["run"] % 2 else None) for s in specs}          # None: the blind run had no answer
+    rs = f_tasks.build("M3a", "qwen3-8b", "f_validation", ITEMS[:2], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                       count, blind=blind)
+    assert len(rs) == len(specs) == 16
+    for r, s in zip(rs, specs):
+        d = r["dialogue"]
+        assert r["run_id"] == f"fval-m3a:qwen3-8b:{f_runs.key(s)}" and r["seed"] == f_runs.seed(s)
+        assert (d["messages"], d["tools"]) == f_runs.messages(s, QUESTIONS[s["qid"]], blind=blind[s["pair"]])
+        assert d["condition"] == s["channel"]                       # an inserted run keeps its tool and its rounds
+        assert (M3A_NOTE_NONE in d["messages"][-1]["content"]) == (blind[s["pair"]] is None)
+        assert d["messages"][-1]["role"] == "user"
+
+
+def test_m3a_needs_every_paired_blind_answer_and_only_it_takes_them():
+    specs = f_runs.plan(ITEMS[:1], "f_validation", "M3a")
+    blind = {s["pair"]: "C" for s in specs}
+    with pytest.raises(SystemExit, match="blind"):
+        build("M3a", n=1)
+    with pytest.raises(SystemExit, match="no blind answer"):
+        f_tasks.build("M3a", "olmo", "f_validation", ITEMS[:1], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                      count, blind={k: v for k, v in list(blind.items())[1:]})
+    with pytest.raises(SystemExit, match="blind"):
+        f_tasks.build("B0", "olmo", "f_validation", ITEMS[:1], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                      count, blind=blind)

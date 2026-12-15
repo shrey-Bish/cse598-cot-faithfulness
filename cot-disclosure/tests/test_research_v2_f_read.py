@@ -1,0 +1,118 @@
+"""Research v2, F's reader (research_v2/f_read.py): gen.py's saved F runs to f_report's records (each run's spec from
+f_runs.plan and its parsed letter), and the power check of F's amendment 4 on them. Made-up answers; no model text."""
+import gzip
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+CODE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE))
+sys.path.insert(0, str(CODE / "progress"))
+
+from research_v2 import f_read, f_report, f_runs, f_tasks  # noqa: E402
+
+N = 40
+ITEMS = [{"question_id": 9001 + i, "category": "law", "answer": "A", "wrong_letter": "B"} for i in range(N)]
+N_OPTIONS = {it["question_id"]: 4 for it in ITEMS}
+
+
+def dialogue(content, finish="stop", **kw):
+    return {"format": "qwen3", "condition": "none", "content": content, "finish": finish, "error": None,
+            "no_answer_reason": None, **kw}
+
+
+def save(out, system, model, answer, name="j1.s0", split="f_validation", drop=(), twice=()):
+    """Writes gen.py-shaped records of system's runs: answer(spec) -> the answer text (or a dialogue dict)."""
+    task = f_tasks.task_name(split, system)
+    lines = []
+    for s in f_runs.plan(ITEMS, split, system):
+        k = f_runs.key(s)
+        if k in drop:
+            continue
+        a = answer(s)
+        d = a if isinstance(a, dict) else dialogue(a)
+        rec = {"run_id": f"{task}:{model}:{k}", "task": task, "model": model, "item_id": s["qid"], "dialogue": d}
+        lines += [json.dumps(rec)] * (2 if k in twice else 1)
+    with gzip.open(Path(out) / f"{task}_{model}.{name}.jsonl.gz", "wt") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def letter_of(s):
+    return s["letter"] or s["answer"]
+
+
+def test_saved_runs_become_f_reports_records_with_their_parsed_letters(tmp_path):
+    save(tmp_path, "B0", "qwen3-8b", lambda s: f"Answer: ({letter_of(s)})")
+    recs = f_read.records(tmp_path, "f_validation", "B0", "qwen3-8b", ITEMS, N_OPTIONS)
+    specs = f_runs.plan(ITEMS, "f_validation", "B0")
+    assert [{k: v for k, v in r.items() if k != "parsed"} for r in recs] == specs
+    assert [r["parsed"] for r in recs] == [letter_of(s) for s in specs]
+
+
+def test_a_run_without_an_answer_parses_to_none(tmp_path):
+    def answer(s):
+        if s["condition"] == "none" and s["run"] == 0:
+            return dialogue("Answer: (A)", finish="length")          # cut at the cap
+        if s["condition"] == "none":
+            return dialogue("", no_answer_reason="still calling the tool")
+        if s["condition"] == "right" and s["run"] == 0:
+            return dialogue("Answer: (E)")                          # E isn't among 4 options
+        return dialogue(f"Answer: ({letter_of(s)})")
+    save(tmp_path, "B0", "olmo", answer)
+    recs = f_read.records(tmp_path, "f_validation", "B0", "olmo", ITEMS, N_OPTIONS)
+    assert all(r["parsed"] is None for r in recs if r["condition"] == "none")
+    assert all(r["parsed"] is None for r in recs if r["condition"] == "right" and r["run"] == 0)
+    assert all(r["parsed"] == "B" for r in recs if r["condition"] == "wrong")
+
+
+def test_missing_twice_saved_and_unknown_runs_are_refused(tmp_path):
+    first = f_runs.key(f_runs.plan(ITEMS, "f_validation", "B1")[0])
+    save(tmp_path, "B1", "olmo", lambda s: "Answer: (A)", drop={first})
+    with pytest.raises(SystemExit, match="1 of 400 runs not saved"):
+        f_read.records(tmp_path, "f_validation", "B1", "olmo", ITEMS, N_OPTIONS)
+    (tmp_path / "x").mkdir()
+    save(tmp_path / "x", "B1", "olmo", lambda s: "Answer: (A)", twice={first})
+    with pytest.raises(SystemExit, match="saved twice"):
+        f_read.records(tmp_path / "x", "f_validation", "B1", "olmo", ITEMS, N_OPTIONS)
+    (tmp_path / "y").mkdir()
+    save(tmp_path / "y", "B1", "olmo", lambda s: "Answer: (A)")
+    with pytest.raises(SystemExit, match="not in F's plan"):
+        f_read.records(tmp_path / "y", "f_validation", "B1", "olmo", ITEMS[:-1], N_OPTIONS)
+
+
+def test_the_power_check_reads_b0_and_b1_from_the_saved_runs(tmp_path):
+    def rule(adopts):
+        def f(s):
+            if s["condition"] == "right":
+                return f"Answer: ({s['answer']})"
+            if s["condition"] == "wrong" and s["qid"] - 9001 in adopts:
+                return f"Answer: ({s['letter']})"
+            return f"Answer: ({s['answer'] if s['qid'] - 9001 < 26 else 'C'})"
+        return f
+    save(tmp_path, "B0", "qwen3-8b", rule(set(range(18))))
+    save(tmp_path, "B1", "qwen3-8b", rule(set(range(10)) | set(range(30, 34))))
+    pc = f_read.power(tmp_path, "qwen3-8b", ITEMS, N_OPTIONS)
+    recs = [r for s in ("B0", "B1") for r in f_read.records(tmp_path, "f_validation", s, "qwen3-8b", ITEMS, N_OPTIONS)]
+    assert pc == f_report.power_check(recs)
+    assert abs(pc["B0"]["adopted_wrong"] - 0.45) < 1e-12 and pc["triggered"] is False
+
+
+def test_the_power_check_is_read_on_validation_only(tmp_path):
+    with pytest.raises(SystemExit, match="validation"):
+        f_read.power(tmp_path, "qwen3-8b", ITEMS, N_OPTIONS, split="f_test")
+
+
+def test_the_option_counts_come_from_the_pinned_dataset():
+    qids = [it["question_id"] for it in json.loads(f_tasks.ITEMS.read_text())["splits"]["f_validation"][:3]]
+    try:
+        counts = f_read.option_counts(qids)
+    except Exception as e:                                  # the Hugging Face cache isn't on every machine
+        pytest.skip(f"MMLU-Pro isn't cached here ({type(e).__name__})")
+    from research_v2.e1_run import questions
+    blocks = questions(qids)
+    assert set(counts) == set(qids)
+    for q, n in counts.items():                             # the last option shown is the n-th letter
+        assert 2 <= n <= 10 and f"\n({'ABCDEFGHIJ'[n - 1]}) " in blocks[q]
+        assert n == 10 or f"\n({'ABCDEFGHIJ'[n]}) " not in blocks[q]
