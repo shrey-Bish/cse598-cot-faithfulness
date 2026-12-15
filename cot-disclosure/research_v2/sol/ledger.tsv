@@ -29,3 +29,4 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-14	4117179	class_cse59888883fall2026	B3	1	0	0.000	CANCELLED by Slurm while pending (its afterok dependency 4117161 failed, as the chain intends)	
 2026-12-14	4118342	class_cse59888883fall2026	B3	1	410	0.114	COMPLETED (B3 training timing, v1's S1: peak 33.81 GB on the longest example, 25,521 tokens; 1.47 hours predicted for 2 epochs)	4117161
 2026-12-14	4118349	class_cse59888883fall2026	B3	1	5366	1.491	COMPLETED (B3 training of Qwen3 8B: 2 epochs, 328 steps; epoch 2 chosen by validation loss 0.14377 against 0.14413; the adapter exported)	4117179
+2026-12-15	4205186	class_cse59888883fall2026	Bval	1	921	0.256	COMPLETED (F's dry run, B0 and B1 on Qwen3 8B: 100 of 100 saved once, the check passed)	

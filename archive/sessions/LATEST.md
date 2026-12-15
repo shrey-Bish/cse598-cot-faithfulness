@@ -86,7 +86,9 @@
 - **Tests:**
   - 10 new ones, each failing first: 9 for the runs, 1 for the cap;
   - research v2's tests: 297 passed, 4 xfailed;
-  - the hygiene tests: 11 passed.
+  - the hygiene tests: 11 passed;
+  - the whole repo's suite, started about 13:27 on the tree with `gate.py`'s QoS change but before M5's code:
+    1,835 passed, 1 skipped, 4 xfailed (19:03; ended 13:46). Run again on 1ac59d3 from 13:46.
 - **A mutation check:** six breaks were each caught, and the files were restored (`cmp`):
   - a pasted block given the head;
   - M5 run as its channel;
