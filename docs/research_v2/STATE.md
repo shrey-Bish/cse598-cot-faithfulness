@@ -145,7 +145,7 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     check, `GEN_LORA=b3=/scratch/ragarw68/trackA/train/a40/final/adapter`, `LORA_CHECK=in/f/lorachk_olmo_dry5.jsonl.gz`;
     the blind runs; M5u and M5s; 180 runs), then Qwen3 8B's blind dry run; M3a's dry runs once the blind dry runs
     are read.
-- **Olmo's B3 tasks (15:11):** `fval-b3_olmo[_dry5]` and `lorachk_olmo_dry5` from v1's A40 adapter (sha256
+- **Olmo's B3 tasks (Dec 15, written by 15:12):** `fval-b3_olmo[_dry5]` and `lorachk_olmo_dry5` from v1's A40 adapter (sha256
   `158f0edf…`, the same on the Mac and Sol; a copy in `results/research_v2/sol_out/v1_adapters/a40/`, gitignored), on
   Sol; each run has B0's prompt and cap.
 
