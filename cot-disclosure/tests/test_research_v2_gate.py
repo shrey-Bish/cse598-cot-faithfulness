@@ -174,7 +174,7 @@ def test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits(tmp
     sq.write_text("\n".join([HEADER, *OTHER_QOS, *v2_rows(2)]) + "\n")
     assert gate.main(base) == 0
     out = capsys.readouterr().out
-    assert "Live: 2 (0 running)" in out and "not counted: 2 under another QoS (molt-data, molt-pretrain)" in out
+    assert "Live: 2 (0 running)" in out and "not counted: 2 not research v2's (molt-data, molt-pretrain)" in out
     sq.write_text("\n".join([HEADER, *OTHER_QOS, *v2_rows(4)]) + "\n")
     assert gate.main(base) == 1 and "a fifth job" in capsys.readouterr().err
 
@@ -182,8 +182,37 @@ def test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits(tmp
 def test_another_qos_jobs_hours_dont_count_against_the_budget(tmp_path):
     jobs = gate.parse_squeue("\n".join([HEADER, "9  big  PENDING  gres/gpu:a100:4  7-00:00:00  7-00:00:00  public  (null)"]))
     assert jobs[0]["qos"] == "public"
-    live, other = gate.split_by_qos(jobs, gate.load_accounts())
+    live, other = gate.split_counted(jobs, gate.load_accounts())
     assert live == [] and [j["name"] for j in other] == ["big"]
+
+
+CLASS_NOT_V2 = ([f"43541{i:02d}  molt-transplant  PENDING  gres/gpu:a100:1  4:00:00  4:00:00  class  (null)"
+                 for i in range(16)]
+                + [f"43542{i:02d}  molt-probe  PENDING  gres/gpu:a100:1  30:00  30:00  class  (null)" for i in range(6)])
+
+
+def test_only_research_v2s_own_jobs_count_other_class_jobs_are_named(tmp_path, capsys):
+    """Dec 16: another project's 22 jobs under the class QoS (on class_cse598fall2026) filled every place and the
+    max-submit count, so no v2 job could go in. Ritik, Dec 16: count only v2's jobs. The 4 places, the account's
+    limits and the budget count only v2- jobs; any other job is named in the output, not counted. Slurm's own limits
+    still decide what runs."""
+    sq = tmp_path / "squeue.txt"
+    base = ["--account", "class_cse59888883fall2026", "--name", "v2-gen-fvalm5u-olmo", "--line", "M5",
+            "--gpus", "2", "--hours", "3.75", "--squeue", str(sq)]
+    sq.write_text("\n".join([HEADER, *CLASS_NOT_V2, *OTHER_QOS, *v2_rows(2)]) + "\n")
+    assert gate.main(base) == 0
+    out = capsys.readouterr().out
+    assert "Live: 2 (0 running), 2 GPU-hours requested" in out
+    assert "not counted: 24 not research v2's (molt-transplant x16, molt-probe x6, molt-data, molt-pretrain)" in out
+    sq.write_text("\n".join([HEADER, *CLASS_NOT_V2, *v2_rows(4)]) + "\n")
+    assert gate.main(base) == 1 and "a fifth job" in capsys.readouterr().err
+
+
+def test_a_class_job_that_isnt_v2s_doesnt_count_against_the_budget():
+    jobs = gate.parse_squeue("\n".join([HEADER, "9  big  PENDING  gres/gpu:a100:4  7-00:00:00  7-00:00:00  class  (null)",
+                                        "8  v2-gen-a-olmo  PENDING  gres/gpu:a100:2  2:00:00  2:00:00  class  line=M5"]))
+    live, other = gate.split_counted(jobs, gate.load_accounts())
+    assert [j["name"] for j in live] == ["v2-gen-a-olmo"] and [j["name"] for j in other] == ["big"]
 
 
 def test_a_listing_without_the_qos_column_is_refused():

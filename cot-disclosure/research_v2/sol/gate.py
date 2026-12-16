@@ -10,9 +10,11 @@ sbatch, on the Mac or on Sol. It reads the user's live jobs from squeue's own li
   - a request that would take the phase past 800 GPU-hours, or a method's line past its 150 before its validation
     verdict, counting the ledger's ended jobs, plus every live job (running or queued) at its full time limit, plus
     this one. A live job's line is its sbatch comment ("line=M1"); a live job without one counts against every line;
-  - only jobs under the QoS of accounts.conf's accounts (class) count, for every rule above and below: the class QoS's
-    limits are its own, and another project's jobs under another QoS (Dec 15: two on the lab account, QoS public,
-    held 2 of the 4 places) take none of them. They are named in the output, not counted (Ritik, Dec 15);
+  - only research v2's own jobs count, for every rule above and below: named "v2-..." and under the QoS of
+    accounts.conf's accounts (class). Another project's jobs are named in the output, not counted. Ritik, Dec 15:
+    not those under another QoS (two on the lab account, QoS public, had held 2 of the 4 places); Dec 16: not
+    those under the class QoS either (22 on class_cse598fall2026 had held every place). Slurm's own limits still
+    decide what runs;
   - a job named as a live one that isn't chained after the newest live job of that name: each model's jobs on a task
     run one after another, --dependency=afterany:<newest>,singleton (Ritik, Dec 14), so the next starts as the last
     ends, between sessions too. With --ok the chain is afterok instead: the next job starts only if the last one
@@ -101,10 +103,21 @@ def parse_squeue(text):
     return jobs
 
 
-def split_by_qos(jobs, accounts):
-    """(jobs under the QoS of accounts.conf's accounts, the others): only the first count (Ritik, Dec 15)."""
+def split_counted(jobs, accounts):
+    """(research v2's own jobs: named "v2-..." and under the QoS of accounts.conf's accounts, the others): only the
+    first count. Ritik, Dec 15: only the class QoS's jobs; Dec 16: only v2's own (another project's 22 jobs under
+    the class QoS had filled every place)."""
     ours = {a["qos"] for a in accounts.values()}
-    return [j for j in jobs if j["qos"] in ours], [j for j in jobs if j["qos"] not in ours]
+    counted = [j for j in jobs if j["qos"] in ours and j["name"].startswith("v2-")]
+    return counted, [j for j in jobs if j not in counted]
+
+
+def names(jobs):
+    """"molt-transplant x16, molt-probe x6, molt-data": each name once, in first-seen order, with its count."""
+    seen = {}
+    for j in jobs:
+        seen[j["name"]] = seen.get(j["name"], 0) + 1
+    return ", ".join(n if k == 1 else f"{n} x{k}" for n, k in seen.items())
 
 
 def refusals(account, line, gpus, hours, live, accounts, ledger, verdict_done=False, name=None, after=None):
@@ -167,7 +180,7 @@ def main(argv=None):
         print(f"refused: {e}", file=sys.stderr)
         return 1
     accounts = load_accounts()
-    live, other = split_by_qos(listed, accounts)
+    live, other = split_counted(listed, accounts)
     why = refusals(a.account, a.line, a.gpus, a.hours, live, accounts, load_ledger(), a.verdict_done, a.name,
                    a.after)
     if why:
@@ -177,7 +190,7 @@ def main(argv=None):
     running = sum(j["state"] == "RUNNING" for j in live)
     print(f"ok: nothing submitted by this check. Live: {len(live)} ({running} running), "
           f"{sum(j['gpus'] * j['hours'] for j in live):g} GPU-hours requested. "
-          + (f"not counted: {len(other)} under another QoS ({', '.join(j['name'] for j in other)}). " if other else "")
+          + (f"not counted: {len(other)} not research v2's ({names(other)}). " if other else "")
           + f"sbatch with --comment=line={a.line} --dependency={dep}")
     return 0
 

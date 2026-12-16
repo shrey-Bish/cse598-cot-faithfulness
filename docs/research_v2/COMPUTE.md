@@ -33,9 +33,19 @@ rows). Phase 2 is done (22.99 of PLAN's 36: `results/phase2_note.md`). No v2 job
     of the user's jobs from another project, `molt-data` (4204645, running) and `molt-pretrain` (4204840, pending),
     ran on the lab account under the QoS `public`. They hold no place under `class`, but the gate counted them, so
     they took 2 of the 4 places and kept B3's dry run from being submitted. Research v2 neither submits, cancels nor
-    counts them. They are Ritik's and intended (Ritik, Dec 15, 14:23: "Leave them alone"). A molt job under the QoS
-    `class` does count, as the rule says: `molt-pretrain` 4246130 (on `class_cse598fall2026`, running from about 20:46)
-    holds one of the 4 places and one of the 2 running, as the QoS itself counts it per user. Tests: `test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits`,
+    counts them. They are Ritik's and intended (Ritik, Dec 15, 14:23: "Leave them alone"). ~~A molt job under the QoS
+    `class` does count, as the rule says~~ (Dec 15, 21:06; replaced Dec 16, below).
+  - **Only research v2's own jobs count** (Ritik's answer, Dec 16, by 08:51; the change at 08:51): those named `v2-...` under the
+    QoS `class`, for every check below. Any other job is named in the gate's output ("not counted: N not research
+    v2's", with each name's count), and Slurm's own limits still decide what runs.
+    - **Why:** at 08:47, 22 jobs of another project (`molt-probe`, `molt-transplant`; QoS `class`, on
+      `class_cse598fall2026`) held every place and the max-submit count, and the gate refused all four of v2's
+      validation runs.
+    - **Slurm doesn't hold them to its recorded limits.** `sacctmgr` gives the QoS 2 running, 10 submitted and 960
+      running GPU-minutes per user, yet 22 were submitted and 3 jobs ran at once (Dec 15, 21:22). So v2's 4 places are
+      the gate's own rule.
+    - **Tests:** `test_only_research_v2s_own_jobs_count_other_class_jobs_are_named`,
+      `test_a_class_job_that_isnt_v2s_doesnt_count_against_the_budget`. Three mutations were each caught. Tests: `test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits`,
     `test_another_qos_jobs_hours_dont_count_against_the_budget`, `test_a_listing_without_the_qos_column_is_refused`;
   - at most 4 jobs submitted, running or pending (Ritik, Dec 14); the QoS runs 2 of them and holds the rest;
   - the account's max_submit, wall time and GPUs, and that the job's own GPU-minutes fit the running cap (running and
