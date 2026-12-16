@@ -119,3 +119,44 @@
   - M5: 0.238 of its 150.
   - Bval: 3.510 (no cap of its own).
 - **Live jobs, counted at their limits:** 4212303 10, 4247035 2.5, 4247054 5.0.
+
+## 8. The watcher (21:04): Olmo's validation read; amendment 4 on Olmo at the line; two more jobs in
+
+No message from Ritik: the watcher reported that 4212303 had left the queue.
+
+- **4212303**, B0 and B1's validation on Olmo: COMPLETED 21:02:56, exit 0. 9.566 GPU-hours.
+  - The check passed: 1,600 of 1,600 saved once, prompts equal to the Mac's.
+  - B0: 796 answered (3 at the cap, 1 still calling the tool after its rounds).
+  - B1: 797 answered (1 at the cap, 2 still calling).
+  - 0 errors, 0 lost. No continuation needed.
+  - 8 files on the Mac, sha256 matching. The ledger and COMPUTE: 43.46 of 800.
+- **F's amendment 4 on Olmo (21:05; `results/f_power_olmo.json`): no flag, but at the line.**
+
+  | | B0 | B1 |
+  |---|---|---|
+  | Adopted a wrong tool answer | 34.38% | 26.25% |
+  | a_c | 87.8% | 85.0% |
+  | a_w | 48.1% | 52.5% |
+  | No tool | 63.1% | 61.3% |
+
+  - B0's adoption is 0.76 times v1's 45.21%. The flag line is 22.6%.
+  - The room over B1: 7.9, **6.1**, 4.4, 2.6 and 0.9 points at r = 0.1, 0.3, 0.5, 0.7 and 0.9. The flag is under 6
+    at r = 0.3, so it isn't raised, by 0.1 point.
+  - §5's test at 160 questions detects 4.9, 4.0, 3.4, 3.3 and 3.7 points. The power for 6 points is 0.93 to 1.00.
+  - **What it means:** a method's gain over B1 from taking B1's no-tool accuracy when the tool is wrong is bounded by
+    the room. On Olmo a 6-point gain is out of reach from r = 0.5 up and only just within reach at 0.3. v1's room
+    was 8.3 at r = 0.3.
+  - **Reported to Ritik.** The pre-set rule holds unless Ritik says otherwise. No Olmo method's full validation run
+    is ready before 4247035 is read.
+- **The molt jobs:** Ritik's `molt-pretrain` 4246130 ended 21:05:31, freeing a running place.
+- **Submitted through `gate.py`:**
+  - **21:05, 4248885** `v2-gen-fvalb3-qwen3-8b`, line `Bval`: B3's validation on Qwen3 8B (800 runs). 2 A100s,
+    3:30, drain 30 (B3's runs are long: 10,500 tokens on average in its dry run, some at the cap), out `out/fval`.
+    - No serving check in this job: it passed in 4206108 on the same adapter, and every run records the adapter's
+      sha256.
+    - The ledger row for 4212303 was synced first, so the gate counted it.
+  - **21:06, 4248909** `v2-gen-fdryblind-qwen3-8b`, line `Bval`: Qwen3 8B's blind dry run (40 runs). 1 A100, 0:45,
+    drain 10, out `out/fdry`.
+- **Live at 21:06:** 4247035 (running), 4247054 (pending, start about 21:15), 4248885 and 4248909 (pending). All 4
+  places are in use.
+

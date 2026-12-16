@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 20:51 MST, by Ritik.
+**Last updated:** 2026-12-15 21:06 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -34,6 +34,9 @@ its check (B0, B1, B3 with its serving check, M5u, M5s), and B0 and B1's validat
 amendment 4 raises no flag there (B0's wrong-tool adoption 58.75%, the room over B1 at r = 0.3 13.8 points), so
 methods' full validation runs on Qwen3 8B may go in. M5's (4247054) and Olmo's dry runs together (4247035) are queued.
 Budget used: 33.90 of 800.**
+**Dec 15, 21:05: B0 and B1's validation on Olmo is read (4212303, 1,600 of 1,600). Amendment 4 raises no flag on
+Olmo, but its room over B1 at r = 0.3 is 6.1 points, at the 6-point line (reported to Ritik). Four v2 jobs live:
+Olmo's dry runs (running), M5's and B3's validation on Qwen3 8B and Qwen3 8B's blind dry run. 43.46 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -116,20 +119,34 @@ Budget used: 33.90 of 800.**
 
 ## Running
 
-- **Dec 15, 20:49: four jobs live under the QoS `class`, three of them research v2's (all through `gate.py`, each
-  with `GEN_CHECK=1`, the dry run's or full run's own check failing the job):**
-  - **4212303** `v2-gen-fval-olmo`, line `Bval`: B0 and B1's validation on Olmo (1,600 runs), 2 A100s, 5:00, drain
-    30, out `out/fval`; running from 16:15:57. At 20:46: B0's 800 runs saved, B1's 724 of 800, the drain begun. If it
-    ends short, a job of the same name chained after it (`--after 4212303`) takes what's left;
+- **Dec 15, 21:06: four v2 jobs live (all through `gate.py`, each with `GEN_CHECK=1`, the job's own check failing it):**
   - **4247035** `v2-gen-fdryb3m5-olmo`, line `M5` (booked whole to the capped line; the other systems' share by tokens
     when it ends): Olmo's dry runs together, out `out/fdry`: B3 on v1's A40 adapter
     (`GEN_LORA=b3=/scratch/ragarw68/trackA/train/a40/final/adapter`) with its serving check
     (`LORA_CHECK=in/f/lorachk_olmo_dry5.jsonl.gz`), the blind runs, M5u and M5s (170 runs and the check's 10); 1 A100,
-    2:30, drain 15; submitted 20:49, pending;
+    2:30, drain 15; submitted 20:49, running from 20:49:21;
   - **4247054** `v2-gen-fvalm5-qwen3-8b`, line `M5`: M5u and M5s's validation on Qwen3 8B (1,280 runs), 2 A100s,
-    2:30, drain 10, out `out/fval`; submitted 20:49, pending;
-  - `molt-pretrain` 4246130, Ritik's (on `class_cse598fall2026`, QoS `class`, running from about 20:46): left alone,
-    and counted by `gate.py` since it is under the class QoS. It holds one of the 4 places and one of the 2 running.
+    2:30, drain 10, out `out/fval`; submitted 20:49, pending (start about 21:15 by squeue);
+  - **4248885** `v2-gen-fvalb3-qwen3-8b`, line `Bval`: B3's validation on Qwen3 8B (800 runs,
+    `GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`; its serving check passed in 4206108, and every run records the
+    adapter's sha256), 2 A100s, 3:30, drain 30 (its runs are long), out `out/fval`; submitted 21:05, pending;
+  - **4248909** `v2-gen-fdryblind-qwen3-8b`, line `Bval`: Qwen3 8B's blind dry run (40 runs), 1 A100, 0:45, drain 10,
+    out `out/fdry`; submitted 21:06, pending.
+  - Ritik's `molt-*` jobs under the QoS `class` (`molt-pretrain` 4246130, 20:45-21:05, and short ones) held a place
+    while they ran; `gate.py` counts such jobs, as the rule says. None live at 21:06.
+- **4212303** (B0 and B1's validation on Olmo) COMPLETED 21:02:56: the check passed, 1,600 of 1,600 saved once; B0
+  796 answered, B1 797; 9.566 GPU-hours; outputs on the Mac, sha256 matching. No continuation needed.
+- **F's amendment 4 on Olmo (Dec 15, 21:05; [`results/f_power_olmo.json`](results/f_power_olmo.json)): no flag, at
+  the line.** B0's wrong-tool adoption 34.38% (0.76 times v1's 45.21%; the flag line 22.6%); B1's 26.25%. The room
+  over B1: 7.9, **6.1**, 4.4, 2.6 and 0.9 points at r = 0.1, 0.3, 0.5, 0.7 and 0.9 (the flag: under 6 at r = 0.3).
+  The smallest difference §5's test detects at 160 questions: 4.9, 4.0, 3.4, 3.3 and 3.7 points; the power for 6
+  points 0.93 to 1.00.
+  - **What it means:** the rule is met, so by amendment 4 methods' full validation runs on Olmo may go in once their
+    dry runs are read. But the room bounds what a method can gain over B1 by taking its no-tool accuracy when the
+    tool is wrong. On Olmo a 6-point gain over B1 is out of reach from r = 0.5 up, and only just within reach at 0.3.
+    v1's room was 8.3 at r = 0.3.
+  - **Reported to Ritik (Dec 15, 21:06).** No Olmo method's full validation run is ready before 4247035 is read, so
+    there is time to answer. Without a word otherwise, the pre-set rule holds.
 - **Ended since 15:10 (read Dec 15, 20:43-20:48; outputs on the Mac, sha256 matching; COMPUTE's job rows):**
   - **4207242** (M5u and M5s on Qwen3 8B, dry): the check passed, 80 of 80 answered;
   - **4206108** (B3 on Qwen3 8B, dry): both checks passed. The serving check: the served adapter is the trained one,
@@ -144,10 +161,10 @@ Budget used: 33.90 of 800.**
   the power for 6 points 0.93 to 1.00. So methods' full validation runs on Qwen3 8B may go in once their dry runs
   are read. The room is thin at high r (2.0 points at r = 0.9), as v1's was (3.6 at r = 0.7); the flag looks only at
   r = 0.3, as amendment 4 fixed.
-- **Next on Sol, as places free:** B3's validation on Qwen3 8B (`in/f/fval-b3_qwen3-8b.jsonl.gz`,
-  `GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`, line `Bval`, 2 A100s, about 3:00, out `out/fval`); Qwen3 8B's
-  blind dry run (`in/f/fval-blind_qwen3-8b_dry5.jsonl.gz`, out `out/fdry`); then, once 4212303 is read, amendment 4
-  on Olmo; M3a's dry runs once the blind dry runs are read.
+- **Next on Sol, as places free:** ~~B3's validation on Qwen3 8B; Qwen3 8B's blind dry run; amendment 4 on Olmo~~
+  (done 21:05-21:06, above). Then: M3a's dry runs once the blind dry runs are read (`f_tasks.py --system M3a --blind
+  DIR`); M5's validation on Olmo once 4247035's M5 dry runs are read; B3's validation on Olmo once its serving check
+  passes; the blind runs' validation on both models.
 - ~~**Next on Sol:** M5's Olmo dry run (`fval-m5u_olmo_dry5`, `fval-m5s_olmo_dry5`, line `M5`) when a place frees;
   then each full validation run once its dry run's check passes and is read.~~ Done in 4247035 (above).
 - **F's amendment 4 (Dec 15, 14:04; Ritik's 14:01 message):** when B0's and B1's validation is read on a model,

@@ -15,6 +15,8 @@ After each phase, this folder gets:
 - [`power_f.json`](power_f.json): F's sample size from v1's E2 runs.
 - [`f_power_qwen3-8b.json`](f_power_qwen3-8b.json): F's amendment 4 on Qwen3 8B, from B0's and B1's validation runs
   (4207699; `research_v2/f_read.py power`, Dec 15, 20:45): no flag.
+- [`f_power_olmo.json`](f_power_olmo.json): the same on Olmo (4212303; Dec 15, 21:05): no flag, but the room over B1
+  at r = 0.3 is 6.1 points, at the 6-point line.
 - [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
 - [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
   one A100 (tokens/s, tokens a run, per setting; Dec 13). PLAN §4 uses them.
