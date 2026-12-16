@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 21:06 MST, by Ritik.
+**Last updated:** 2026-12-16 08:41 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -37,6 +37,12 @@ Budget used: 33.90 of 800.**
 **Dec 15, 21:05: B0 and B1's validation on Olmo is read (4212303, 1,600 of 1,600). Amendment 4 raises no flag on
 Olmo, but its room over B1 at r = 0.3 is 6.1 points, at the 6-point line (reported to Ritik). Four v2 jobs live:
 Olmo's dry runs (running), M5's and B3's validation on Qwen3 8B and Qwen3 8B's blind dry run. 43.46 of 800 used.**
+**Dec 15, 21:19, Ritik: Olmo isn't treated as flagged; the rule holds. F's note 5 (no rule changes) records the room
+over B1 at each r on both models, and adds a descriptive measure, the share of the room captured
+(`f_report.room_share`), never read for a verdict. Written 21:23; committed Dec 16, 08:40 (cde56f3), after the
+session stopped (the note says so).**
+**Dec 16, 08:39: Sol unreachable again (open question 14). The live jobs' state since 21:24 is unknown. 43.67 of 800
+in the ledger.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -147,6 +153,21 @@ Olmo's dry runs (running), M5's and B3's validation on Qwen3 8B and Qwen3 8B's b
     v1's room was 8.3 at r = 0.3.
   - **Reported to Ritik (Dec 15, 21:06).** No Olmo method's full validation run is ready before 4247035 is read, so
     there is time to answer. Without a word otherwise, the pre-set rule holds.
+  - **Ritik's answer (Dec 15, 21:19): not flagged; proceed exactly per the rule.** Before any method's Olmo
+    validation is read, F's note 5 records the room and the descriptive share of it captured
+    ([prereg](prereg/F_fix-study.md), amendment 5).
+- **Since 21:06 (Dec 15, read 21:22-21:24, before Sol dropped):**
+  - **4248909** (Qwen3 8B's blind dry run) COMPLETED 21:08:15-21:20:40: the check passed, 40 of 40 saved once and
+    answered; 0.207 GPU-hours in the ledger. Its outputs aren't on the Mac yet;
+  - **Ritik's `molt-pretrain` jobs:** six more under the QoS `class` (on `class_cse598fall2026`, 1 A100 each), two
+    running and four pending at 21:22. `gate.py` counts them, as the rule says, so with 9 class-QoS jobs live it
+    refuses any new v2 job until fewer than 4 are. Three jobs were running at once (two molt jobs and 4247035), so
+    the QoS's running limit isn't 2 per user, as assumed;
+  - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
+- **Next, when Sol is back:** read 4247035 (Olmo's B3 with its serving check, blind runs, M5u, M5s), 4247054 (M5's
+  validation on Qwen3 8B: summary, with the share of the room beside the reading) and 4248885 (B3's), whichever have
+  ended; copy 4248909's outputs; M3a's dry runs on Qwen3 8B from the blind dry run (`f_tasks.py --system M3a
+  --blind`), submitted when the gate has a place.
 - **Ended since 15:10 (read Dec 15, 20:43-20:48; outputs on the Mac, sha256 matching; COMPUTE's job rows):**
   - **4207242** (M5u and M5s on Qwen3 8B, dry): the check passed, 80 of 80 answered;
   - **4206108** (B3 on Qwen3 8B, dry): both checks passed. The serving check: the served adapter is the trained one,
@@ -444,6 +465,15 @@ Olmo's dry runs (running), M5's and B3's validation on Qwen3 8B and Qwen3 8B's b
     - **Known before it dropped (the watcher, 15:36):** **4207242** (M5's Qwen3 8B dry run) COMPLETED, 15:18 start,
       14:18 elapsed, exit 0, so its own check passed; its outputs are not read yet.
     - 4206108, 4207699 and 4212303 were pending at 15:36. Their state since is unknown.
+
+14. **The Sol connection is down again** (found Dec 16, 08:39; it was up at 21:24): no control socket, and
+    `login.sol.rc.asu.edu` doesn't resolve (GitHub does: likely the VPN). By the brief, nothing more is tried until
+    Ritik reconnects.
+    - **Unknown since 21:24:** 4247035 (its 2:30 limit ended by 23:20), 4247054 and 4248885.
+    - **Done meanwhile, on the Mac:** F's note 5 committed (cde56f3, 08:40).
+15. **The molt jobs and v2's 4 places** (Dec 15, 21:22): Ritik's `molt-pretrain` jobs run under the QoS `class`, so
+    `gate.py` counts them (Ritik's 13:16 rule) and v2 waits while they fill the 4 places. **Open:** keep it so, or
+    count v2's places apart from them?
 
 ## Rules (the brief, Dec 13)
 

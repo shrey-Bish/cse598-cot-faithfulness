@@ -35,3 +35,4 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-15	4206108	class_cse59888883fall2026	Bval	1	1550	0.431	COMPLETED (F's dry run, B3 on Qwen3 8B with the serving check: 50 of 50 and the check's 10 of 10 saved once; both checks passed)	
 2026-12-15	4207699	class_cse59888883fall2026	Bval	2	3604	2.002	COMPLETED (F's validation, B0 and B1 on Qwen3 8B: 1,600 of 1,600 saved once, the check passed)	
 2026-12-15	4212303	class_cse59888883fall2026	Bval	2	17219	9.566	COMPLETED (F's validation, B0 and B1 on Olmo: 1,600 of 1,600 saved once, the check passed)	
+2026-12-15	4248909	class_cse59888883fall2026	Bval	1	745	0.207	COMPLETED (F's dry run, the blind runs on Qwen3 8B: 40 of 40 saved once, the check passed; outputs not yet copied, Sol unreachable Dec 16)	
