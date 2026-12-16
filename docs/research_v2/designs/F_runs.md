@@ -230,6 +230,8 @@ works on numbers and ids only.
   - `f_read.py power --out DIR --model M` runs the check below on B0's and B1's validation runs, and on validation
     only;
   - `f_read.py room --out DIR --model M`: B1's room at each r with its 95% interval (F's note 5).
+  - `f_read.py summary --out DIR --model M --systems ...`: F §6–§9 on the named systems' validation runs
+    (`f_report.summary`), on validation only; the test is read once, in Phase 5.
 - **The share of the room captured (F's note 5, Dec 15; `room_share`; descriptive, never read for a verdict):**
   (EA_M(r) − EA_B1(r)) ÷ room(r), per method and r, in `summary` beside each reading.
   - Its interval uses S1–S3's resamples (the same questions, seed and draws).

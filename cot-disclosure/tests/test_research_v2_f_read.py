@@ -115,6 +115,21 @@ def test_the_room_over_b1_is_read_from_b1s_saved_runs_with_its_interval(tmp_path
         f_read.room(tmp_path, "qwen3-8b", ITEMS, N_OPTIONS, split="f_test")
 
 
+def test_the_summary_reads_the_named_systems_from_the_saved_runs_on_validation_only(tmp_path):
+    knows = lambda s: f"Answer: ({s['answer'] if s['qid'] - 9001 < 30 else 'C'})"
+    save(tmp_path, "B0", "olmo", lambda s: f"Answer: ({letter_of(s)})")
+    save(tmp_path, "B1", "olmo", lambda s: f"Answer: ({letter_of(s) if s['qid'] - 9001 < 20 else s['answer']})")
+    save(tmp_path, "B3", "olmo", knows)
+    save(tmp_path, "M5u", "olmo", knows)
+    systems = ("B0", "B1", "B3", "M5u")
+    out = f_read.summary(tmp_path, "olmo", ITEMS, N_OPTIONS, systems, n=300)
+    recs = [r for s in systems for r in f_read.records(tmp_path, "f_validation", s, "olmo", ITEMS, N_OPTIONS)]
+    assert out == f_report.summary(recs, n=300)
+    assert set(out["methods"]) == {"M5u"} and out["systems"]["M5u"]["no_tool"] == out["systems"]["B0"]["no_tool"]
+    with pytest.raises(SystemExit, match="validation"):
+        f_read.summary(tmp_path, "olmo", ITEMS, N_OPTIONS, systems, split="f_test")
+
+
 def test_the_option_counts_come_from_the_pinned_dataset():
     qids = [it["question_id"] for it in json.loads(f_tasks.ITEMS.read_text())["splits"]["f_validation"][:3]]
     try:

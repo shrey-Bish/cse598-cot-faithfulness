@@ -9,6 +9,9 @@ amendment 4 on them (docs/research_v2/designs/F_runs.md, "The read"). Numbers an
       # amendment 4: B0's and B1's validation runs (tasks fval-b0, fval-b1) in DIR, every one saved
   python research_v2/f_read.py room --out DIR --model olmo [--json PATH]
       # F's note of Dec 15: B1's room at each r with its 95% interval (f_report.room_share's), from B1's validation runs
+  python research_v2/f_read.py summary --out DIR --model M --systems B0 B1 B3 M5u M5s [--json PATH]
+      # F §6-§9 on validation: f_report.summary of the named systems' runs (each one saved), readings and verdicts
+      # with the share of the room beside them; the test is read once, in Phase 5, not by this command
 """
 import argparse
 import json
@@ -67,6 +70,14 @@ def room(out, model, items, n_options, split="f_validation", n=None):
     return {k: rs[k] for k in ("questions", "room", "room_reaches_zero")}
 
 
+def summary(out, model, items, n_options, systems, split="f_validation", n=None):
+    """F §6-§9 on the named systems' validation runs: f_report.summary (each derived system from its sources)."""
+    if split != "f_validation":
+        raise SystemExit("refused: this command reads validation runs only; the test is read once, in Phase 5")
+    recs = [r for s in systems for r in records(out, split, s, model, items, n_options)]
+    return f_report.summary(recs, **({"n": n} if n else {}))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -78,10 +89,18 @@ def main(argv=None):
     p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
     p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
     p.add_argument("--json", type=Path, help="write the numbers here")
+    p = sub.add_parser("summary", help="F §6-§9 on the named systems' validation runs")
+    p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
+    p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
+    p.add_argument("--systems", nargs="+", required=True, help="the systems whose runs are read, B1 and B3 among them")
+    p.add_argument("--json", type=Path, help="write the numbers here")
     a = ap.parse_args(argv)
     items = json.loads(f_tasks.ITEMS.read_text())["splits"]["f_validation"]
-    res = {"power": power, "room": room}[a.cmd](a.out, a.model, items,
-                                                option_counts([it["question_id"] for it in items]))
+    nopt = option_counts([it["question_id"] for it in items])
+    if a.cmd == "summary":
+        res = summary(a.out, a.model, items, nopt, a.systems)
+    else:
+        res = {"power": power, "room": room}[a.cmd](a.out, a.model, items, nopt)
     text = json.dumps({"model": a.model, **res}, indent=1, default=str)
     print(text)
     if a.json:
