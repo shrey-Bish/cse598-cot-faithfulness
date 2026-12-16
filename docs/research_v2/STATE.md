@@ -56,6 +56,8 @@ labelled follow-ups after the test; Olmo's M5 verdict next, then M3a. The four j
 B3 on Olmo, M3a's dry runs, M5's Olmo arms), and F's channel split goes beside E1's role result. Sol refuses `nice`,
 so M5s (4354548) and B3 (4354549) are held; B3 is released when the blind runs start. M5u on Olmo was already
 running (10:42). The channel split is in E1's results note beside H3.**
+**Dec 16, 15:06: Sol unreachable again (open question 16), with B3 on Olmo held until the blind runs start; the
+release watcher retries until Sol answers.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -532,6 +534,16 @@ running (10:42). The channel split is in E1's results note beside H3.**
     89a7169; COMPUTE). (Dec 15, 21:22): Ritik's `molt-pretrain` jobs run under the QoS `class`, so
     `gate.py` counts them (Ritik's 13:16 rule) and v2 waits while they fill the 4 places. **Open:** keep it so, or
     count v2's places apart from them?
+16. **The Sol connection is down again (found Dec 16, 15:06).** `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN,
+    likely the VPN), and the control socket is gone. By the brief, nothing more is tried until Ritik reconnects.
+    - **Last known state:** the release watcher reached Sol until shortly before 14:54. At that point 4354547 (M5u on
+      Olmo) was running, 4354550 (the blind runs) pending, and 4354548 and 4354549 held.
+    - **B3 (4354549) may now be held past its point.** The blind runs were estimated to start at 14:23, and B3 is
+      released only when they have. The release watcher on the Mac keeps retrying every 3 minutes and releases it
+      when Sol answers.
+    - **If that watcher has stopped,** the first thing after reconnecting is to release 4354549 when 4354550 is
+      running or has ended.
+    - **4354547's 3:45 limit ends by 14:27.** Its outputs are read once Sol is back.
 
 ## Rules (the brief, Dec 13)
 
