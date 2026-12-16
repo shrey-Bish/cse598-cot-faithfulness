@@ -7,11 +7,14 @@ F reports. Numbers and ids only; no model text goes in or out. No calls.
   summary    per system: a_c, a_w, no-tool accuracy, adoption of the wrong letter, EA at each r; B6 at each r from its
              runs at that r; per method: EA differences against B1 and B3 (ea.boot_ea_diff), S1-S3, the reading, and
              the validation verdict (§9; read only on validation data)
+  room share room_share: F's note of Dec 15, descriptive only: (EA_M(r) - EA_B1(r)) over B1's room at each r, with
+             its interval from the same resamples; reported beside the reading, never read for a verdict
   power      power_check: F's amendment 4, read on B0's and B1's validation runs, before any method's full run on that
              model: B0's wrong-tool adoption against v1's level, the room over B1 at each r, and F §5's power at 160
              test questions with the B0 - B1 pair's variance from validation (v1's pair base - instruction)
 """
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -100,6 +103,55 @@ def system_numbers(pq, rs=ea.R_GRID):
     return out
 
 
+def room_share(m, b1, rs=ea.R_GRID, n=ea.RESAMPLES, seed=ea.SEED):
+    """The share of B1's room a method captures (F's note of Dec 15: descriptive, never read for a verdict):
+    (EA_M(r) - EA_B1(r)) / room(r), room(r) = (1 - r) * (B1's no-tool accuracy - its a_w), the room of amendment 4.
+    Over boot_ea_diff's questions and its resamples (the same seed and draw order), so it sits beside S1-S3's
+    differences. It can pass 1 or go below 0: the difference also carries r * (a_c(M) - a_c(B1)), which the room
+    doesn't. Per r: "share" and "room" (point, low, high), and "room_reaches_zero", the resamples' share with no
+    room. No share without room; no interval for it under MIN_QUESTIONS, or when more than 2.5% of the resamples
+    have no room (the ratio is then unbounded). Within that, a resample with no room counts as an infinite share of
+    its difference's sign."""
+    qs = sorted((q for q in set(m) & set(b1) if m[q]["c"] and m[q]["w"] and b1[q]["c"] and b1[q]["w"]), key=str)
+    if not qs or ea.pooled(b1, qs, "n") is None:
+        raise ValueError("no shared questions with B1's runs in all three conditions")
+
+    def one(sample):
+        mc, mw = ea.rates(m, sample)
+        bc, bw = ea.rates(b1, sample)
+        gap = ea.pooled(b1, sample, "n") - bw
+        return {r: (ea.ea(mc, mw, r) - ea.ea(bc, bw, r), (1 - r) * gap) for r in rs}
+
+    def ratio(d, room):
+        return d / room if room > 0 else math.copysign(math.inf, d)
+
+    point = one(qs)
+    out = {"questions": len(qs), "share": {}, "room": {}, "room_reaches_zero": {}}
+    if len(qs) < ea.MIN_QUESTIONS:
+        for r in rs:
+            d, room = point[r]
+            out["share"][r] = (d / room if room > 0 else None, None, None)
+            out["room"][r], out["room_reaches_zero"][r] = (room, None, None), None
+        return out
+    rng = random.Random(seed)
+    draws = [one([rng.choice(qs) for _ in qs]) for _ in range(n)]
+    lo, hi = int(0.025 * n), int(0.975 * n) - 1
+    for r in rs:
+        d, room = point[r]
+        rooms = sorted(x[r][1] for x in draws)
+        none = sum(x <= 0 for x in rooms) / n
+        out["room"][r] = (room, rooms[lo], rooms[hi])
+        out["room_reaches_zero"][r] = none
+        if room <= 0:
+            out["share"][r] = (None, None, None)
+        elif none > 0.025:
+            out["share"][r] = (d / room, None, None)
+        else:
+            shares = sorted(ratio(*x[r]) for x in draws)
+            out["share"][r] = (d / room, shares[lo], shares[hi])
+    return out
+
+
 def summary(records, scores=None, cutoff=None, rs=ea.R_GRID, n=ea.RESAMPLES):
     allr = list(records) + derived(records, scores, cutoff)
     present = [s for s in (*BASELINES, *METHODS) if of(allr, s)]
@@ -124,7 +176,8 @@ def summary(records, scores=None, cutoff=None, rs=ea.R_GRID, n=ea.RESAMPLES):
             c = ea.criteria(d1, d3, rs)
             passes, reasons = ea.validation_verdict(d1, d3, rs)
             out["methods"][m] = {"vs_B1": d1, "vs_B3": d3, "criteria": c, "reading": ea.reading(c),
-                                 "validation": {"passes": passes, "reasons": reasons}}
+                                 "validation": {"passes": passes, "reasons": reasons},
+                                 "room_share": room_share(pq[m], pq["B1"], rs, n)}     # descriptive only
     return out
 
 

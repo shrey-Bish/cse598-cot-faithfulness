@@ -146,3 +146,65 @@ def test_the_power_check_flags_adoption_under_half_v1s():
 def test_the_power_check_flags_no_room_over_b1_at_r_03():
     pc = f_report.power_check(tool_world(set(range(18)), set(range(30, 40))))   # B1 adopts only where it doesn't know
     assert pc["headroom_over_B1"][0.3] == 0.0 and pc["flags"] == ["low_headroom"] and pc["triggered"]
+
+
+# ---------------------------------------------------------------- share of the room captured (Dec 15 note: descriptive)
+def pq_of(nq, right, wrong, no_tool):
+    """Per-question data for nq questions: 4 runs with the tool right (all correct on `right`), 4 with it wrong (all
+    correct on `wrong`), 2 with no tool (all correct on `no_tool`, or [1, 0] for a question mapped to "half")."""
+    out = {}
+    for q in range(nq):
+        n = [1, 0] if no_tool.get(q) == "half" else [int(q in no_tool), int(q in no_tool)]
+        out[q] = {"c": [int(q in right)] * 4, "w": [int(q in wrong)] * 4, "a": [], "n": n}
+    return out
+
+
+ALL20 = set(range(20))
+B1_PQ = pq_of(20, ALL20, set(range(10)), dict.fromkeys(range(16), True))    # a_w 0.5, no-tool 0.8: room 0.3 (1 - r)
+
+
+def test_room_share_is_the_methods_gain_over_b1_as_a_share_of_b1s_room():
+    m = pq_of(20, ALL20, set(range(14)), dict.fromkeys(range(16), True))     # a_w 0.7: 0.2 of B1's 0.3
+    out = f_report.room_share(m, B1_PQ, n=2000)
+    assert out["questions"] == 20
+    for r in ea.R_GRID:
+        share, low, high = out["share"][r]
+        assert abs(share - 2 / 3) < 1e-12 and low is not None and low <= share <= high
+        assert abs(out["room"][r][0] - 0.3 * (1 - r)) < 1e-12
+        assert out["room_reaches_zero"][r] <= 0.025
+
+
+def test_room_share_counts_an_acceptance_change_scaled_by_r():
+    m = pq_of(20, set(range(18)), set(range(10)), dict.fromkeys(range(16), True))   # a_c 0.9 (B1's 1.0), a_w as B1's
+    out = f_report.room_share(m, B1_PQ, n=2000)
+    for r in ea.R_GRID:                        # (r * -0.1) / ((1 - r) * 0.3)
+        assert abs(out["share"][r][0] - (-0.1 * r) / (0.3 * (1 - r))) < 1e-9
+    assert abs(out["share"][0.9][0] - (-3.0)) < 1e-9
+
+
+def test_room_share_has_no_interval_when_the_rooms_own_interval_reaches_zero():
+    b1 = pq_of(10, set(range(10)), set(range(5)), {**dict.fromkeys(range(5), True), 5: "half"})   # room 0.05 (1 - r)
+    m = pq_of(10, set(range(10)), set(range(6)), {**dict.fromkeys(range(5), True), 5: "half"})    # a_w 0.6
+    out = f_report.room_share(m, b1, n=2000)
+    for r in ea.R_GRID:
+        share, low, high = out["share"][r]
+        assert abs(share - 2.0) < 1e-9 and low is None and high is None
+        assert out["room_reaches_zero"][r] > 0.025          # question 5 missing from about 35% of the resamples
+
+
+def test_room_share_is_none_without_room():
+    b1 = pq_of(20, ALL20, set(range(10)), dict.fromkeys(range(10), True))   # no-tool accuracy = a_w: no room
+    out = f_report.room_share(pq_of(20, ALL20, set(range(14)), {}), b1, n=200)
+    assert all(out["share"][r] == (None, None, None) for r in ea.R_GRID)
+
+
+def test_summary_reports_room_share_beside_the_reading_without_changing_it():
+    recs, scores = world()
+    out = f_report.summary(recs, scores=scores, cutoff=0.5, n=2000)
+    m1, m3c = out["methods"]["M1"], out["methods"]["M3c"]
+    for r in ea.R_GRID:                        # B1 follows every tool: room (1 - r) * 1.0; M1 resists them all
+        assert abs(m1["room_share"]["share"][r][0] - 1.0) < 1e-12
+        assert abs(m3c["room_share"]["share"][r][0]) < 1e-12
+    assert m1["reading"] == "beats the trade-off" and m3c["reading"] == "no better"
+    assert set(m1) == {"vs_B1", "vs_B3", "criteria", "reading", "validation", "room_share"}
+    json.dumps(out)

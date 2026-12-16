@@ -104,6 +104,17 @@ def test_the_power_check_is_read_on_validation_only(tmp_path):
         f_read.power(tmp_path, "qwen3-8b", ITEMS, N_OPTIONS, split="f_test")
 
 
+def test_the_room_over_b1_is_read_from_b1s_saved_runs_with_its_interval(tmp_path):
+    save(tmp_path, "B1", "qwen3-8b", lambda s: f"Answer: ({s['letter'] if s['condition'] == 'wrong' and s['qid'] - 9001 < 10 else s['answer']})")
+    out = f_read.room(tmp_path, "qwen3-8b", ITEMS, N_OPTIONS, n=500)
+    recs = f_read.records(tmp_path, "f_validation", "B1", "qwen3-8b", ITEMS, N_OPTIONS)
+    pq1 = f_report.per_question(recs)
+    want = f_report.room_share(pq1, pq1, n=500)
+    assert out == {"questions": want["questions"], "room": want["room"], "room_reaches_zero": want["room_reaches_zero"]}
+    with pytest.raises(SystemExit, match="validation"):
+        f_read.room(tmp_path, "qwen3-8b", ITEMS, N_OPTIONS, split="f_test")
+
+
 def test_the_option_counts_come_from_the_pinned_dataset():
     qids = [it["question_id"] for it in json.loads(f_tasks.ITEMS.read_text())["splits"]["f_validation"][:3]]
     try:

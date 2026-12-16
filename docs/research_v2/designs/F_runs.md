@@ -228,7 +228,13 @@ works on numbers and ids only.
   - A run without an answer parses to none.
   - Refused: a planned run not saved, a run saved twice, or a run not in F's plan.
   - `f_read.py power --out DIR --model M` runs the check below on B0's and B1's validation runs, and on validation
-    only.
+    only;
+  - `f_read.py room --out DIR --model M`: B1's room at each r with its 95% interval (F's note 5).
+- **The share of the room captured (F's note 5, Dec 15; `room_share`; descriptive, never read for a verdict):**
+  (EA_M(r) − EA_B1(r)) ÷ room(r), per method and r, in `summary` beside each reading.
+  - Its interval uses S1–S3's resamples (the same questions, seed and draws).
+  - There is no share without room, and no interval when more than 2.5% of the resamples have no room.
+  - Five mutations of it were each caught, and two of `f_read.room`.
 - **The power check (F's amendment 4; `power_check`),** per model, on B0's and B1's validation runs, before any
   method's full validation run on that model:
   - B0's wrong-tool adoption against v1's 45.21% (`V1_ADOPTION`, v1's E2 base on F's two tool channels; a test

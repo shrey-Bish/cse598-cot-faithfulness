@@ -412,3 +412,56 @@ method's full run (Ritik, Dec 15, 14:01).**
     10 points below the instruction there), not about a gain.
 - **Compute:** none of its own. It reads B0's and B1's validation runs, which run anyway.
 - **Nothing else changes:** no hypothesis, metric, sample size or reading rule.
+
+**5. Dec 15, 21:23 MST, before any method's validation output exists: a note on the room over B1, and a descriptive
+measure. No rule changes (Ritik, Dec 15, 21:19).**
+
+- **When:**
+  - amendment 4 had been read on both models: Qwen3 8B at 20:45 and Olmo at 21:05, with no flag on either;
+  - no method's validation run had started: M5's on Qwen3 8B (4247054) was pending, and `out/fval` held only B0's
+    and B1's runs;
+  - the methods' dry runs (5 questions) had had only their checks read.
+- **Committed Dec 16, 08:40 MST, not at 21:23:** the session stopped at about 21:25, before the commit. The text above is
+  as written at 21:23 (the file's time, 21:23:13), and only this item was added at the commit.
+  - Between the two, M5's validation on Qwen3 8B (4247054; squeue's estimated start 00:20) may have saved outputs on
+    Sol.
+  - At the commit none had been read or copied to the Mac. Sol was unreachable from before 08:39, so none could be.
+- **The room over B1** is amendment 4's: (1 − r) × (B1's no-tool accuracy − its a_w), from B1's validation runs.
+  The intervals are 95%, from §7's bootstrap. The MDE is amendment 4's smallest difference detectable at 160 test
+  questions (80% power), from the B0 − B1 pair's variance.
+
+| r | Olmo: room | Olmo: MDE | Qwen3 8B: room | Qwen3 8B: MDE |
+|---|---|---|---|---|
+| 0.1 | 7.9 [2.5, 13.8] | 4.9 | 17.7 [10.7, 25.0] | 4.9 |
+| 0.3 | 6.1 [2.0, 10.7] | 4.0 | 13.8 [8.3, 19.5] | 3.9 |
+| 0.5 | 4.4 [1.4, 7.7] | 3.4 | 9.8 [5.9, 13.9] | 3.0 |
+| 0.7 | 2.6 [0.8, 4.6] | 3.3 | 5.9 [3.6, 8.3] | 2.4 |
+| 0.9 | 0.9 [0.3, 1.5] | 3.7 | 2.0 [1.2, 2.8] | 2.3 |
+
+- **What it means for Olmo:**
+  - Olmo knows less without the tool than Qwen3 8B does (no-tool accuracy 61.3% for B1, against 70.6%), so a method
+    that resists wrong tools has less to win back there.
+  - A gain the test can detect at 160 questions fits within Olmo's room at r = 0.1 and 0.3. At r = 0.5 it fits only
+    for a method that captures about 78% of the room or more. At r = 0.7 and 0.9 the room is below the MDE.
+  - A 6-point gain from resisting wrong tools is within the room only at r ≤ 0.3.
+  - So on Olmo, detectable gains are expected at low reliability (r ≤ 0.3, and 0.5 only for a near-complete
+    capture). A weak Olmo result at higher r is what the room predicts. It is not, by itself, the method failing.
+  - On Qwen3 8B the room is above the MDE at every r up to 0.7.
+- **Limits of this reading:**
+  - the room bounds the gain from resisting wrong tools at B1's a_c. A method also moves EA by r × (a_c(M) −
+    a_c(B1)). B1's instruction cost a_c 2.8 points on Olmo (87.8 to 85.0) and 2.2 on Qwen3 8B (98.4 to 96.3);
+  - the MDE comes from the B0 − B1 pair, and each method's own pair will differ;
+  - the room is estimated from 80 questions, as its intervals show.
+- **A descriptive measure, the share of the room captured,** per method, per model and per r:
+  - (EA_M(r) − EA_B1(r)) ÷ room(r), with a 95% interval from §7's resamples (the same questions, seed and draws as
+    S1–S3's differences). It is in `f_report.summary` beside each reading (`f_report.room_share`; tests in
+    `test_research_v2_f_report.py`);
+  - it puts both models on one scale;
+  - it can pass 1 or fall below 0, since its numerator carries r × (a_c(M) − a_c(B1)), whose weight against the
+    room grows as r ÷ (1 − r);
+  - there is no share when the room is 0. There is no interval when more than 2.5% of the resamples have no room
+    (on validation: Olmo 0.26%, Qwen3 8B 0%).
+- **Reported beside the pre-registered read, never used for a verdict.** §8's success rule, §9's verdict and
+  amendment 4's flags are unchanged. The measure joins §10's secondary readings.
+- **Compute:** none.
+

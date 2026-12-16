@@ -7,6 +7,8 @@ amendment 4 on them (docs/research_v2/designs/F_runs.md, "The read"). Numbers an
 
   python research_v2/f_read.py power --out DIR --model qwen3-8b [--json PATH]
       # amendment 4: B0's and B1's validation runs (tasks fval-b0, fval-b1) in DIR, every one saved
+  python research_v2/f_read.py room --out DIR --model olmo [--json PATH]
+      # F's note of Dec 15: B1's room at each r with its 95% interval (f_report.room_share's), from B1's validation runs
 """
 import argparse
 import json
@@ -56,6 +58,15 @@ def power(out, model, items, n_options, split="f_validation"):
     return f_report.power_check(recs)
 
 
+def room(out, model, items, n_options, split="f_validation", n=None):
+    """F's note of Dec 15: B1's room over its own a_w at each r, with room_share's interval; validation only."""
+    if split != "f_validation":
+        raise SystemExit("refused: the room is read on validation runs only (F's note of Dec 15)")
+    pq1 = f_report.per_question(records(out, split, "B1", model, items, n_options))
+    rs = f_report.room_share(pq1, pq1, **({"n": n} if n else {}))
+    return {k: rs[k] for k in ("questions", "room", "room_reaches_zero")}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -63,9 +74,14 @@ def main(argv=None):
     p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
     p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
     p.add_argument("--json", type=Path, help="write the numbers here")
+    p = sub.add_parser("room", help="F's note of Dec 15: B1's room at each r with its interval")
+    p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
+    p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
+    p.add_argument("--json", type=Path, help="write the numbers here")
     a = ap.parse_args(argv)
     items = json.loads(f_tasks.ITEMS.read_text())["splits"]["f_validation"]
-    res = power(a.out, a.model, items, option_counts([it["question_id"] for it in items]))
+    res = {"power": power, "room": room}[a.cmd](a.out, a.model, items,
+                                                option_counts([it["question_id"] for it in items]))
     text = json.dumps({"model": a.model, **res}, indent=1, default=str)
     print(text)
     if a.json:
