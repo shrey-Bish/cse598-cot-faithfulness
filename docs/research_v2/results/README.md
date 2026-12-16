@@ -19,6 +19,8 @@ After each phase, this folder gets:
   at r = 0.3 is 6.1 points, at the 6-point line.
 - [`f_room_olmo.json`](f_room_olmo.json), [`f_room_qwen3-8b.json`](f_room_qwen3-8b.json): B1's room over its a_w at each r
   with its 95% interval, from validation (`research_v2/f_read.py room`; F's note 5, Dec 15).
+- [`f_validation_qwen3-8b.json`](f_validation_qwen3-8b.json): F §6–§9 on Qwen3 8B's validation (B0, B1, B3, M5u, M5s;
+  `research_v2/f_read.py summary`, Dec 16): neither M5 arm passes §9 there; the share of the room beside each reading.
 - [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
 - [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
   one A100 (tokens/s, tokens a run, per setting; Dec 13). PLAN §4 uses them.

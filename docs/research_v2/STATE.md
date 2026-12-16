@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-16 08:41 MST, by Ritik.
+**Last updated:** 2026-12-16 09:10 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -43,6 +43,12 @@ over B1 at each r on both models, and adds a descriptive measure, the share of t
 session stopped (the note says so).**
 **Dec 16, 08:39: Sol unreachable again (open question 14). The live jobs' state since 21:24 is unknown. 43.67 of 800
 in the ledger.**
+**Dec 16, 08:44: Sol back. Every overnight job passed its check: Olmo's dry runs (B3's serving check passed on v1's
+A40 adapter), M5's and B3's validation on Qwen3 8B. `gate.py` counts only v2's own jobs (Ritik, question 15;
+89a7169). M5 on Qwen3 8B's validation: neither arm passes §9 (M5u above B1 at every r but 10.9 below B3 at r = 0.1;
+M5s costs 10.3 points of a_c). §9 is read per model (F's note 6, Ritik, committed 09:08 before any of M5's Olmo
+output), so M5 is "failed at validation" on Qwen3 8B, and its Olmo arms are read when they end. Four v2 jobs queued
+08:53: M5u, M5s and B3 on Olmo's validation, the blind runs on Qwen3 8B's. 49.58 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -125,21 +131,34 @@ in the ledger.**
 
 ## Running
 
-- **Dec 15, 21:06: four v2 jobs live (all through `gate.py`, each with `GEN_CHECK=1`, the job's own check failing it):**
-  - **4247035** `v2-gen-fdryb3m5-olmo`, line `M5` (booked whole to the capped line; the other systems' share by tokens
-    when it ends): Olmo's dry runs together, out `out/fdry`: B3 on v1's A40 adapter
-    (`GEN_LORA=b3=/scratch/ragarw68/trackA/train/a40/final/adapter`) with its serving check
-    (`LORA_CHECK=in/f/lorachk_olmo_dry5.jsonl.gz`), the blind runs, M5u and M5s (170 runs and the check's 10); 1 A100,
-    2:30, drain 15; submitted 20:49, running from 20:49:21;
-  - **4247054** `v2-gen-fvalm5-qwen3-8b`, line `M5`: M5u and M5s's validation on Qwen3 8B (1,280 runs), 2 A100s,
-    2:30, drain 10, out `out/fval`; submitted 20:49, pending (start about 21:15 by squeue);
-  - **4248885** `v2-gen-fvalb3-qwen3-8b`, line `Bval`: B3's validation on Qwen3 8B (800 runs,
-    `GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`; its serving check passed in 4206108, and every run records the
-    adapter's sha256), 2 A100s, 3:30, drain 30 (its runs are long), out `out/fval`; submitted 21:05, pending;
-  - **4248909** `v2-gen-fdryblind-qwen3-8b`, line `Bval`: Qwen3 8B's blind dry run (40 runs), 1 A100, 0:45, drain 10,
-    out `out/fdry`; submitted 21:06, pending.
-  - Ritik's `molt-*` jobs under the QoS `class` (`molt-pretrain` 4246130, 20:45-21:05, and short ones) held a place
-    while they ran; `gate.py` counts such jobs, as the rule says. None live at 21:06.
+- **Dec 16, 08:53: four v2 jobs live (all through `gate.py`, each 2 A100s with `GEN_CHECK=1`, out `out/fval`):**
+  - **4354547** `v2-gen-fvalm5u-olmo`, line `M5`: M5u's validation on Olmo (640 runs), 3:45, drain 30;
+  - **4354548** `v2-gen-fvalm5s-olmo`, line `M5`: M5s's (640 runs), 3:15, drain 30;
+  - **4354549** `v2-gen-fvalb3-olmo`, line `Bval`: B3's on Olmo (800 runs, v1's A40 adapter), 4:00, drain 30;
+  - **4354550** `v2-gen-fvalblind-qwen3-8b`, line `Bval`: the blind runs' on Qwen3 8B (640 runs), 1:30, drain 10.
+  - Pending at 09:08 (squeue's estimated starts 09:15-09:29). The limits are sized so that two jobs fit the class
+    QoS's 960 running GPU-minutes together.
+  - Ritik's 21 `molt-*` jobs under the class QoS are named by the gate, not counted (question 15).
+- **Ended overnight (read Dec 16, 08:44-08:54; outputs on the Mac, sha256 matching; COMPUTE's rows):**
+  - **4247035** (Olmo's dry runs: B3 with its serving check, blind, M5u, M5s): both checks passed; 1.544 GPU-hours,
+    booked to M5 (its runs 0.744 by tokens);
+  - **4247054** (M5's validation on Qwen3 8B, 04:30-05:35): the check passed, 1,280 of 1,280;
+  - **4248885** (B3's validation on Qwen3 8B, 05:35-06:42): the check passed, 800 of 800, 8 at the cap;
+  - **4248909** (the blind dry run on Qwen3 8B): outputs copied.
+- **M5 on Qwen3 8B's validation (Dec 16, read by 08:54:46; [`results/f_validation_qwen3-8b.json`](results/f_validation_qwen3-8b.json)):**
+  - **M5u:** EA over B1 +4.1, +3.6, +3.1, +2.6 and +2.1 points at r = 0.1 to 0.9, every interval above 0; a_c +1.9.
+    Against B3: −10.9 at r = 0.1 [−17.7, −4.5], up to +19.3 at r = 0.9. Reading "moves along the trade-off"; §9
+    fails (below B3 by more than 2 points at some r). The share of B1's room captured is 0.23 to 0.44 at r ≤ 0.7;
+  - **M5s:** over B1 +11.1 at r = 0.1 down to −7.9 at r = 0.9; a_c −10.3. Reading "moves along the trade-off"; §9
+    fails on all three parts;
+  - **B3 on Qwen3 8B:** a_c 75.0, a_w 70.0, adoption 5.3%. It resists wrong tools far more than B1 (a_w 50.9), at a
+    cost on right ones (B1's a_c 96.3);
+  - **so M5 is "failed at validation" on Qwen3 8B** (F's note 6). Its Olmo arms decide whether M5 reaches Olmo's
+    test.
+  - Not yet reported beside M5u: B0's inserted-against-pasted gap (amendment 3), a channel split `f_report` doesn't
+    have yet (§10).
+- **§9's "Olmo first, then Qwen3 8B":** the validation runs went in as places freed, Qwen3 8B's first. No rule depends
+  on the order, and note 6 settles how the two models' verdicts combine before Olmo's M5 outputs exist.
 - **4212303** (B0 and B1's validation on Olmo) COMPLETED 21:02:56: the check passed, 1,600 of 1,600 saved once; B0
   796 answered, B1 797; 9.566 GPU-hours; outputs on the Mac, sha256 matching. No continuation needed.
 - **F's amendment 4 on Olmo (Dec 15, 21:05; [`results/f_power_olmo.json`](results/f_power_olmo.json)): no flag, at
@@ -164,10 +183,11 @@ in the ledger.**
     refuses any new v2 job until fewer than 4 are. Three jobs were running at once (two molt jobs and 4247035), so
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
-- **Next, when Sol is back:** read 4247035 (Olmo's B3 with its serving check, blind runs, M5u, M5s), 4247054 (M5's
-  validation on Qwen3 8B: summary, with the share of the room beside the reading) and 4248885 (B3's), whichever have
-  ended; copy 4248909's outputs; M3a's dry runs on Qwen3 8B from the blind dry run (`f_tasks.py --system M3a
-  --blind`), submitted when the gate has a place.
+- ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
+- **Next on Sol, as places free:** M3a's dry runs on both models (`in/f/fval-m3a_{qwen3-8b,olmo}_dry5.jsonl.gz`, 40
+  runs each, from the blind dry runs; written and re-rendered on the Mac, sha256 the same on Sol; line `M3`); the
+  blind runs' validation on Olmo (`in/f/fval-blind_olmo.jsonl.gz`, 640 runs, about 2.2 hours on 2 A100s, line
+  `Bval`). Then M3a's validation once the blind validation runs are read.
 - **Ended since 15:10 (read Dec 15, 20:43-20:48; outputs on the Mac, sha256 matching; COMPUTE's job rows):**
   - **4207242** (M5u and M5s on Qwen3 8B, dry): the check passed, 80 of 80 answered;
   - **4206108** (B3 on Qwen3 8B, dry): both checks passed. The serving check: the served adapter is the trained one,
@@ -466,12 +486,14 @@ in the ledger.**
       14:18 elapsed, exit 0, so its own check passed; its outputs are not read yet.
     - 4206108, 4207699 and 4212303 were pending at 15:36. Their state since is unknown.
 
-14. **The Sol connection is down again** (found Dec 16, 08:39; it was up at 21:24): no control socket, and
+14. ~~**The Sol connection is down again**~~ **Answered: Ritik reconnected it (Dec 16, by 08:44).** (Found Dec 16,
+    08:39; it was up at 21:24): no control socket, and
     `login.sol.rc.asu.edu` doesn't resolve (GitHub does: likely the VPN). By the brief, nothing more is tried until
     Ritik reconnects.
     - **Unknown since 21:24:** 4247035 (its 2:30 limit ended by 23:20), 4247054 and 4248885.
     - **Done meanwhile, on the Mac:** F's note 5 committed (cde56f3, 08:40).
-15. **The molt jobs and v2's 4 places** (Dec 15, 21:22): Ritik's `molt-pretrain` jobs run under the QoS `class`, so
+15. ~~**The molt jobs and v2's 4 places**~~ **Answered (Ritik, Dec 16, by 08:51): count only v2's jobs** (`gate.py`,
+    89a7169; COMPUTE). (Dec 15, 21:22): Ritik's `molt-pretrain` jobs run under the QoS `class`, so
     `gate.py` counts them (Ritik's 13:16 rule) and v2 waits while they fill the 4 places. **Open:** keep it so, or
     count v2's places apart from them?
 
