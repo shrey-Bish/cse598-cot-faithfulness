@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 20:32 MST, by Ritik.
+**Last updated:** 2026-12-15 20:51 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -29,6 +29,11 @@ writer, a dry run's check; 05bc709). F's first dry runs are queued: B0 and B1 on
 Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run is queued (4207242, line M5).
 `gate.py` counts only the class QoS's jobs (Ritik's 13:16 instruction; 308d9b6), so B3's dry run went in (4206108).
 4205186 (B0 and B1 on Qwen3 8B) started 13:33.**
+**Dec 15, 20:43: Sol is back (Ritik reconnected it; open question 13 answered). Every dry run on Qwen3 8B has passed
+its check (B0, B1, B3 with its serving check, M5u, M5s), and B0 and B1's validation on Qwen3 8B is read: F's
+amendment 4 raises no flag there (B0's wrong-tool adoption 58.75%, the room over B1 at r = 0.3 13.8 points), so
+methods' full validation runs on Qwen3 8B may go in. M5's (4247054) and Olmo's dry runs together (4247035) are queued.
+Budget used: 33.90 of 800.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -111,25 +116,40 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
 
 ## Running
 
-- **Dec 15, 15:10: four v2 jobs live (Sol unreachable from 20:32: open question 13), all through `gate.py`, out `/scratch/ragarw68/cse598-v2/out/fdry`, each with
-  `GEN_CHECK=1` (the dry run's own check fails the job):**
-  - ~~**4205186** `v2-gen-fdry-qwen3-8b`, line `Bval`: B0 and B1 (50 runs each), 0:45~~ **COMPLETED** 13:48 (0.256
-    GPU-hours): the check passed, 100 of 100 saved once, 99 answered (1 at the cap), 3 second rounds after calls, 0
-    errors; outputs on the Mac (session log 1316, §10);
-  - **4207699** `v2-gen-fval-qwen3-8b`, line `Bval`: B0 and B1's full validation run (1,600 runs), 2 A100s, 2:30;
-    submitted 13:51, pending;
-  - ~~**4205190** `v2-gen-fdry-olmo`, line `Bval`: B0 and B1, 1:30~~ **COMPLETED** 15:04 (0.821 GPU-hours): the check
-    passed, 100 of 100 saved once, 99 answered, 7 continuations past quoted calls, 0 errors (session log 1509);
+- **Dec 15, 20:49: four jobs live under the QoS `class`, three of them research v2's (all through `gate.py`, each
+  with `GEN_CHECK=1`, the dry run's or full run's own check failing the job):**
   - **4212303** `v2-gen-fval-olmo`, line `Bval`: B0 and B1's validation on Olmo (1,600 runs), 2 A100s, 5:00, drain
-    30; submitted 15:10, pending (a chained job takes what's left);
-  - **4206108** `v2-gen-fdryb3-qwen3-8b`, line `Bval`: B3 (50 runs) on its adapter, with the serving check
-    (`LORA_CHECK`), 1:00; submitted 13:22, pending;
-  - **4207242** `v2-gen-fdrym5-qwen3-8b`, line `M5`: M5u and M5s (40 runs each, one pass), 0:30; submitted 13:41,
-    pending;
-  - two non-v2 jobs, `molt-data` and `molt-pretrain`, under QoS `public` on `grp_hdavulcu`: Ritik's, intended
-    (14:23); left alone and, from 13:21, not counted by `gate.py` (question 12, answered).
-- **Next on Sol:** M5's Olmo dry run (`fval-m5u_olmo_dry5`, `fval-m5s_olmo_dry5`, line `M5`) when a place frees;
-  then each full validation run once its dry run's check passes and is read.
+    30, out `out/fval`; running from 16:15:57. At 20:46: B0's 800 runs saved, B1's 724 of 800, the drain begun. If it
+    ends short, a job of the same name chained after it (`--after 4212303`) takes what's left;
+  - **4247035** `v2-gen-fdryb3m5-olmo`, line `M5` (booked whole to the capped line; the other systems' share by tokens
+    when it ends): Olmo's dry runs together, out `out/fdry`: B3 on v1's A40 adapter
+    (`GEN_LORA=b3=/scratch/ragarw68/trackA/train/a40/final/adapter`) with its serving check
+    (`LORA_CHECK=in/f/lorachk_olmo_dry5.jsonl.gz`), the blind runs, M5u and M5s (170 runs and the check's 10); 1 A100,
+    2:30, drain 15; submitted 20:49, pending;
+  - **4247054** `v2-gen-fvalm5-qwen3-8b`, line `M5`: M5u and M5s's validation on Qwen3 8B (1,280 runs), 2 A100s,
+    2:30, drain 10, out `out/fval`; submitted 20:49, pending;
+  - `molt-pretrain` 4246130, Ritik's (on `class_cse598fall2026`, QoS `class`, running from about 20:46): left alone,
+    and counted by `gate.py` since it is under the class QoS. It holds one of the 4 places and one of the 2 running.
+- **Ended since 15:10 (read Dec 15, 20:43-20:48; outputs on the Mac, sha256 matching; COMPUTE's job rows):**
+  - **4207242** (M5u and M5s on Qwen3 8B, dry): the check passed, 80 of 80 answered;
+  - **4206108** (B3 on Qwen3 8B, dry): both checks passed. The serving check: the served adapter is the trained one,
+    it is on, the base arm is the base. 5 of B3's 40 tool runs hit the token cap (B0's dry run: 0 of 40), and its
+    tool runs are 1.5–2 times as long as B0's;
+  - **4207699** (B0 and B1's validation on Qwen3 8B): the check passed, 1,600 of 1,600 saved once; 1 and 3 runs at the
+    cap.
+- **F's amendment 4 on Qwen3 8B (Dec 15, 20:45; [`results/f_power_qwen3-8b.json`](results/f_power_qwen3-8b.json)):
+  no flag.** B0's wrong-tool adoption 58.75% (v1's base on F's channels 45.21%: 1.30 times; the flag line 22.6%);
+  B1's 40.94%. The room over B1: 17.7, 13.8, 9.8, 5.9 and 2.0 points at r = 0.1, 0.3, 0.5, 0.7 and 0.9 (the flag:
+  under 6 at r = 0.3). The smallest difference §5's test detects at 160 questions: 4.9, 3.9, 3.0, 2.4 and 2.3 points;
+  the power for 6 points 0.93 to 1.00. So methods' full validation runs on Qwen3 8B may go in once their dry runs
+  are read. The room is thin at high r (2.0 points at r = 0.9), as v1's was (3.6 at r = 0.7); the flag looks only at
+  r = 0.3, as amendment 4 fixed.
+- **Next on Sol, as places free:** B3's validation on Qwen3 8B (`in/f/fval-b3_qwen3-8b.jsonl.gz`,
+  `GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`, line `Bval`, 2 A100s, about 3:00, out `out/fval`); Qwen3 8B's
+  blind dry run (`in/f/fval-blind_qwen3-8b_dry5.jsonl.gz`, out `out/fdry`); then, once 4212303 is read, amendment 4
+  on Olmo; M3a's dry runs once the blind dry runs are read.
+- ~~**Next on Sol:** M5's Olmo dry run (`fval-m5u_olmo_dry5`, `fval-m5s_olmo_dry5`, line `M5`) when a place frees;
+  then each full validation run once its dry run's check passes and is read.~~ Done in 4247035 (above).
 - **F's amendment 4 (Dec 15, 14:04; Ritik's 14:01 message):** when B0's and B1's validation is read on a model,
   `f_report.power_check` runs first. B0's wrong-tool adoption is compared with v1's 45.21%, and the room over B1 and
   §5's power at 160 questions are computed. It is flagged if adoption is under half v1's, or the room at r = 0.3 is
@@ -141,7 +161,7 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     count; `f_read.py power --out DIR --model M` runs amendment 4;
   - `f_tasks.py --system M3a --blind DIR`: M3a's decision pass over the blind runs' answers;
   - the blind runs' task files (`fval-blind_<model>[_dry5]`) are on Sol;
-  - **next on Sol, as places free:** one Olmo job with Olmo's dry runs together (B3 from v1's A40 with the serving
+  - ~~**next on Sol, as places free:**~~ (Olmo's job submitted Dec 15, 20:49: 4247035, above) one Olmo job with Olmo's dry runs together (B3 from v1's A40 with the serving
     check, `GEN_LORA=b3=/scratch/ragarw68/trackA/train/a40/final/adapter`, `LORA_CHECK=in/f/lorachk_olmo_dry5.jsonl.gz`;
     the blind runs; M5u and M5s; 180 runs), then Qwen3 8B's blind dry run; M3a's dry runs once the blind dry runs
     are read.
@@ -401,7 +421,8 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     on Ritik's 13:16 instruction ([COMPUTE](COMPUTE.md#budget)). ~~**Open:** whether they are intended is Ritik's
     call.~~ Answered at 14:23 (above). `molt-pretrain` was later 4208312, running from 14:18.
 
-13. **The Sol connection is down** (found Dec 15, 20:32; it was up at 15:36): the shared connection is gone, and `login.sol.rc.asu.edu`
+13. ~~**The Sol connection is down**~~ **Answered: Ritik reconnected it (Dec 15, 20:43); the ended jobs were read
+    20:43-20:48.** (Found Dec 15, 20:32; it was up at 15:36): the shared connection is gone, and `login.sol.rc.asu.edu`
     doesn't resolve (GitHub does: likely the VPN). By the brief, nothing more is tried until Ritik reconnects.
     - **Known before it dropped (the watcher, 15:36):** **4207242** (M5's Qwen3 8B dry run) COMPLETED, 15:18 start,
       14:18 elapsed, exit 0, so its own check passed; its outputs are not read yet.

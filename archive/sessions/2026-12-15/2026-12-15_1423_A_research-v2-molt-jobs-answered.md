@@ -14,7 +14,7 @@
 
 - **Nothing on Sol:** no job was touched, cancelled or counted. Research v2 never uses `grp_hdavulcu`.
 - **STATE's question 12** is answered and struck, and its Running note says the jobs are Ritik's and intended.
-- **COMPUTE**, where it records why `gate.py` counts only the class QoS, adds his answer.
+- **COMPUTE**, where it records why `gate.py` counts only the class QoS, adds Ritik's answer.
 - **The gate stays as changed at 13:21:** jobs under another QoS are named, not counted.
 
 ## 2. Still running

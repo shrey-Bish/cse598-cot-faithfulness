@@ -11,13 +11,13 @@ rows). Phase 2 is done (22.99 of PLAN's 36: `results/phase2_note.md`). No v2 job
 
 | Line | Cap (A100 GPU-hours) | Used |
 |---|---|---|
-| The whole phase | 800 | 31.23 |
+| The whole phase | 800 | 33.90 |
 | M1, before its validation verdict | 150 | 20.53 (the dry runs 3.37, 3.02 of it failed; Olmo's confidence runs 12.82; Qwen3 8B's 4.34) |
 | M2, before its validation verdict | 150 | 0 (not run: F's amendment 2) |
 | M3 (b, c), before its validation verdict | 150 | 0 |
 | M4, before its validation verdict | 150 | 0 |
-| M5 (M5u, M5s; F's amendment 3, Dec 15), before its validation verdict | 150 | 0 (about 16 planned to its verdict; in `gate.py`'s capped lines from 13:38) |
-| Bval: B0, B1 and B3 on F's validation (baselines: counted in the 800, no 150 of their own; PLAN §4 about 24) | — | 1.077 (the dry runs 4205186, B0 and B1 on Qwen3 8B, 0.256; 4205190, on Olmo, 0.821) |
+| M5 (M5u, M5s; F's amendment 3, Dec 15), before its validation verdict | 150 | 0.238 (4207242, the dry run on Qwen3 8B; about 16 planned to its verdict; in `gate.py`'s capped lines from 13:38). Live from 20:49: 4247035, Olmo's dry runs together (B3 with its serving check, the blind runs, M5u and M5s), booked to M5 whole (a capped line counted high, never low; the other systems' share by tokens is recorded when it ends), and 4247054, M5's validation on Qwen3 8B |
+| Bval: B0, B1 and B3 on F's validation (baselines: counted in the 800, no 150 of their own; PLAN §4 about 24) | — | 3.510 (the dry runs 4205186, B0 and B1 on Qwen3 8B, 0.256; 4205190, on Olmo, 0.821; 4206108, B3 on Qwen3 8B with its serving check, 0.431; B0 and B1's validation on Qwen3 8B, 4207699, 2.002) |
 | B3 (a baseline: counted in the 800, no 150 of its own) | — | 0.86 (pass 2's dry runs 4106070 0.033 and 4108707 0.027; its full run 4108710 0.786; the timing jobs 4117161 0.009, failed, and 4118342 0.114; the training 4118349 1.491) |
 
 - At most 4 GPU jobs at once in total, or fewer where an account's QoS says so.
@@ -33,7 +33,9 @@ rows). Phase 2 is done (22.99 of PLAN's 36: `results/phase2_note.md`). No v2 job
     of the user's jobs from another project, `molt-data` (4204645, running) and `molt-pretrain` (4204840, pending),
     ran on the lab account under the QoS `public`. They hold no place under `class`, but the gate counted them, so
     they took 2 of the 4 places and kept B3's dry run from being submitted. Research v2 neither submits, cancels nor
-    counts them. They are Ritik's and intended (Ritik, Dec 15, 14:23: "Leave them alone"). Tests: `test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits`,
+    counts them. They are Ritik's and intended (Ritik, Dec 15, 14:23: "Leave them alone"). A molt job under the QoS
+    `class` does count, as the rule says: `molt-pretrain` 4246130 (on `class_cse598fall2026`, running from about 20:46)
+    holds one of the 4 places and one of the 2 running, as the QoS itself counts it per user. Tests: `test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits`,
     `test_another_qos_jobs_hours_dont_count_against_the_budget`, `test_a_listing_without_the_qos_column_is_refused`;
   - at most 4 jobs submitted, running or pending (Ritik, Dec 14); the QoS runs 2 of them and holds the rest;
   - the account's max_submit, wall time and GPUs, and that the job's own GPU-minutes fit the running cap (running and
@@ -51,7 +53,7 @@ rows). Phase 2 is done (22.99 of PLAN's 36: `results/phase2_note.md`). No v2 job
 - **The QoS allows 2 running jobs,** not 4 (Accounts, below).
 
 **The projection, by Ritik's budget rule (Dec 13, 23:12; [PLAN §4](PLAN.md#4-compute)):** about 690 GPU-hours if
-every method passes, after four cuts in his order:
+every method passes, after four cuts in Ritik's order:
 - M2 isn't run;
 - E2's reading (a) is on Qwen3 8B only;
 - B6's test is at three r;
@@ -82,15 +84,15 @@ associations. The four course accounts all use the QoS `class`, and none has lim
 
 | Account | Partition | QoS | Basis for use (as recorded) | May submit |
 |---|---|---|---|---|
-| `class_cse59888883fall2026` | public | class | CSE 598's course allocation, which this project belongs to. Ritik, Dec 13, 18:58: any project from the course may use the course's Sol allocation, with no separate permission ("We can do any project from the course Sol, no need of separate permission"). Recorded as his statement of the course's terms; no further grantor is named, and none is to be asked for again. v1 used it | **yes**; used first |
-| `class_cse598fall2026` | public | class | CSE 598's course allocation, which this project belongs to. Ritik, Dec 13, 18:58: any project from the course may use the course's Sol allocation, with no separate permission ("We can do any project from the course Sol, no need of separate permission"). Recorded as his statement of the course's terms; no further grantor is named, and none is to be asked for again | **yes** |
+| `class_cse59888883fall2026` | public | class | CSE 598's course allocation, which this project belongs to. Ritik, Dec 13, 18:58: any project from the course may use the course's Sol allocation, with no separate permission ("We can do any project from the course Sol, no need of separate permission"). Recorded as Ritik's statement of the course's terms; no further grantor is named, and none is to be asked for again. v1 used it | **yes**; used first |
+| `class_cse598fall2026` | public | class | CSE 598's course allocation, which this project belongs to. Ritik, Dec 13, 18:58: any project from the course may use the course's Sol allocation, with no separate permission ("We can do any project from the course Sol, no need of separate permission"). Recorded as Ritik's statement of the course's terms; no further grantor is named, and none is to be asked for again | **yes** |
 | `class_cse57268549fall2026` | public | class | another course's allocation (CSE 572). **Not confirmed:** no grantor recorded | **no** |
 | `class_cse579spring2026` | public | class | another course's allocation (CSE 579). **Not confirmed:** no grantor recorded | **no** |
 | `grp_hdavulcu` | debug, private, public | — | the lab account. **Never submitted to.** The brief's "grp_davalcu" is read as this one | **never** |
 
 **Correction (Dec 13, 18:58).** The 17:42 entry ("rest all granted") was corrected on Ritik's instruction, so that the
 record says only what is true.
-- **The CSE 598 accounts:** his statement of the course's terms.
+- **The CSE 598 accounts:** Ritik's statement of the course's terms.
 - **CSE 572's and CSE 579's accounts:** not confirmed. They come out of `accounts.conf`, so `gate.py` refuses them.
   They would add no capacity anyway, because the limits below are per user.
 - **What ran:** only `class_cse59888883fall2026`.
@@ -238,3 +240,6 @@ One row per job, retries included (at most 2 per job).
 | Dec 14 | 4118349 | class_cse59888883fall2026 | Phase 2, B3's training for Qwen3 8B (limit 4:00), `--dependency=afterok:4118342,singleton` | 1 | 1:29:26 | 1.491 | COMPLETED on sg045 (15:53:47-17:23:13, 47 s after 4118342 passed): 328 optimizer steps, 15.9 s a step, peak 33.97 GB; validation loss 0.14413 (epoch 1), 0.14377 (epoch 2), so epoch 2 chosen; the adapter exported (sha256 `6d0dca44…`); every output copied to the Mac, sha256 matching. MaxRSS 16,013,884 K (sacct) | 4117179 |
 | Dec 15 | 4205186 | class_cse59888883fall2026 | Phase 3, F's dry run, B0 and B1 on Qwen3 8B (`v2-gen-fdry-qwen3-8b`: 100 runs, F's first 5 validation questions; 1 A100; limit 0:45; drain 10; `GEN_CHECK=1`; out `out/fdry`; submitted 13:07 through `gate.py`, line `Bval`) | 1 | 0:15:21 | 0.256 | COMPLETED on sg236 (13:33:05-13:48:26, wait 25.2 min), on the code synced at 13:22 (`gen.py` and `rounds.py` as 05bc709). **The check passed:** 100 of 100 saved once; prompt sha256 and tokens equal to the Mac's for all; finish 99 stop, 1 at the token cap (a no-tool run of B0); 103 requests (3 runs with a second round, each after a call where the tool was declared); answered 99, each with a letter parsed; 0 errors, 0 refused, 0 lost in flight. The engine ready 129.7 s after start; 806.6 tokens/s. Outputs copied to the Mac, sha256 matching. MaxRSS 28.3 GB | |
 | Dec 15 | 4205190 | class_cse59888883fall2026 | Phase 3, F's dry run, B0 and B1 on Olmo (`v2-gen-fdry-olmo`: 100 runs, F's first 5 validation questions; 1 A100; limit 1:30; drain 15; `GEN_CHECK=1`; out `out/fdry`; submitted 13:08 through `gate.py`, line `Bval`) | 1 | 0:49:17 | 0.821 | COMPLETED on sg040 (14:14:56-15:04:13, wait 66.9 min), on the 511b115 runner. **The check passed:** 100 of 100 saved once; prompt sha256 and tokens equal to the Mac's for all; finish 99 stop, 1 at the token cap (a pasted run of B0: "hit the token cap"); 108 requests (6 runs went on past a call quoted in the reasoning, 7 continuations; 1 run answered a call with a second round); answered 99, each with a letter parsed; 0 errors, 0 refused, 0 lost in flight. The engine ready 91.3 s after start; 430.0 tokens/s; 12,235 tokens a run on average (Qwen3 8B's dry run: 6,192). Outputs copied to the Mac, sha256 matching. MaxRSS 15.3 GB | |
+| Dec 15 | 4207242 | class_cse59888883fall2026 | Phase 3, F's dry run, M5u and M5s on Qwen3 8B (`v2-gen-fdrym5-qwen3-8b`: 40 runs each, F's first 5 validation questions, one pass, no tool declared; 1 A100; limit 0:30; drain 10; `GEN_CHECK=1`; out `out/fdry`; submitted 13:41 through `gate.py`, line `M5`) | 1 | 0:14:18 | 0.238 | COMPLETED on sg040 (15:18:00-15:32:18, wait 96.4 min), on 3555865 (the job's commit line). **The check passed:** each arm 40 of 40 saved once; prompt sha256 and tokens equal to the Mac's for all; finish 40 stop each; 40 requests each, no model call (no tool declared); answered 40 each, each with a letter parsed; 0 errors, 0 refused, 0 lost in flight. The engine ready 81.6 s after start; 866.5 tokens/s; 8,176 tokens a run. Outputs copied to the Mac, sha256 matching. MaxRSS 24.2 GB | |
+| Dec 15 | 4206108 | class_cse59888883fall2026 | Phase 3, F's dry run, B3 on Qwen3 8B on its adapter (`v2-gen-fdryb3-qwen3-8b`: 50 runs, F's first 5 validation questions; `GEN_LORA=b3=out/b3-train-qwen3-8b/final/adapter`; the serving check, `LORA_CHECK=in/f/lorachk_qwen3-8b_dry5.jsonl.gz`; 1 A100; limit 1:00; drain 10; `GEN_CHECK=1`; out `out/fdry`; submitted 13:22 through `gate.py`, line `Bval`) | 1 | 0:25:50 | 0.431 | COMPLETED on sg033 (16:10:59-16:36:49, wait 168.2 min), on the code at 3555865 (its script as submitted at 13:22, before the commit line). **Both checks passed.** The runs: 50 of 50 saved once; prompt sha256 and tokens equal to the Mac's; finish 45 stop, 5 at the token cap (2 right and 3 wrong tool runs; B0's dry run: 0 of its 40 tool runs); 50 requests, no model call; answered 45. B3's tool runs are longer than B0's (10,565 and 10,878 tokens on average against 5,470 and 7,404). **The serving check** (`lora_check_4206108.json`): adapter sha256 `6d0dca44…`, the runs' own; 252 LoRA modules, bf16; D_ab 0.112, D_cc 0.120, G_ab 0.99 (the served adapter is the trained one); D_ac 2.500 (the adapter is on); G_cc 1.00, D_ca 3.550 (the base arm is the base); the check's 10 runs saved. The engine ready 158.8 s after start; 529.2 tokens/s. Outputs copied to the Mac, sha256 matching. MaxRSS 25.2 GB | |
+| Dec 15 | 4207699 | class_cse59888883fall2026 | Phase 3, F's validation, B0 and B1 on Qwen3 8B (`v2-gen-fval-qwen3-8b`: 1,600 runs, F's 80 validation questions × 10 runs × 2 systems; 2 A100s, 2 shards; limit 2:30; drain 10; `GEN_CHECK=1`; out `out/fval`; submitted 13:51 through `gate.py`, line `Bval`) | 2 | 1:00:04 | 2.002 | COMPLETED on sg017 (16:13:30-17:13:34, wait 141.6 min; the shards ended 17:03 and 17:13), on 3555865. **The check passed:** 1,600 of 1,600 saved once; prompt sha256 and tokens equal to the Mac's for all; B0: finish 799 stop, 1 at the cap, 801 requests (1 model call answered with a second round), 799 answered; B1: 797 stop, 3 at the cap, 803 requests (3 calls), 797 answered; 0 errors, 0 refused, 0 lost in flight. The engines ready 40.1 s after start; 1,244.2 and 1,088.5 tokens/s; 4,713 tokens a run. Outputs copied to the Mac, sha256 matching. **F's amendment 4 on it** (`results/f_power_qwen3-8b.json`): no flag. B0's wrong-tool adoption 58.75% (v1's base 45.21%: 1.30 times); the room over B1 at r = 0.3, 13.8 points (the flag lines: 22.6% and 6 points) | |

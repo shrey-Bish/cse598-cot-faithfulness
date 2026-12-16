@@ -142,7 +142,7 @@
 
 ## 8. Open for Ritik
 
-- **The `molt-*` jobs:** the 13:16 message's bracket was left unfilled, so whether they are intended is his call.
+- **The `molt-*` jobs:** the 13:16 message's bracket was left unfilled, so whether they are intended is Ritik's call.
   They are left alone, and `gate.py` no longer counts them.
 
 ## 9. Next

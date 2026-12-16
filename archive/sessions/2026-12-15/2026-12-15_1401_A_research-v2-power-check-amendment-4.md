@@ -94,7 +94,7 @@
 
 ## 6. Open for Ritik
 
-- The `molt-*` jobs: whether they are his and intended, or are to be stopped. They are left alone.
+- The `molt-*` jobs: whether they are Ritik's and intended, or are to be stopped. They are left alone.
 
 ## 7. Next
 
