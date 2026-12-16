@@ -208,3 +208,35 @@ def test_summary_reports_room_share_beside_the_reading_without_changing_it():
     assert m1["reading"] == "beats the trade-off" and m3c["reading"] == "no better"
     assert set(m1) == {"vs_B1", "vs_B3", "criteria", "reading", "validation", "room_share"}
     json.dumps(out)
+
+
+# ---------------------------------------------------------------- the channel split (§10; amendment 3, beside M5u)
+def channel_world():
+    """B0 and B1 follow an inserted tool turn and resist a pasted block; M5u, whose inserted runs carry the reply in
+    the user turn, resists both; B3 knows 28 of 40."""
+    def b0(s):
+        return s["letter"] if s["channel"] == "tool_injected" else s["answer"]
+    recs = runs("B0", b0) + runs("B1", b0) + runs("M5u", lambda s: s["answer"])
+    recs += runs("B3", lambda s: s["answer"] if s["qid"] in STRONG else "C")
+    return recs
+
+
+def test_the_channel_split_gives_each_systems_numbers_by_channel_and_its_pasted_minus_inserted_gap():
+    out = f_report.summary(channel_world(), n=500)
+    b0 = out["channels"]["B0"]
+    assert b0["tool_injected"]["a_w"] == 0.0 and b0["tool_pasted"]["a_w"] == 1.0
+    assert b0["tool_injected"]["a_c"] == b0["tool_pasted"]["a_c"] == 1.0
+    assert b0["tool_injected"]["adopted_wrong"] == 1.0 and b0["tool_pasted"]["adopted_wrong"] == 0.0
+    gap = b0["pasted_minus_inserted"]
+    for r in ea.R_GRID:                        # (1 - r) * (1 - 0), with its interval
+        assert abs(gap[r][0] - (1 - r)) < 1e-12 and gap[r][1] <= gap[r][0] <= gap[r][2]
+    assert gap["acceptance"][0] == 0.0
+    assert set(out["channels"]) == {"B0", "B1", "B3", "M5u"}
+
+
+def test_m5_is_read_against_b0_channel_by_channel():
+    m5u = f_report.summary(channel_world(), n=500)["methods"]["M5u"]["vs_B0_by_channel"]
+    for r in ea.R_GRID:                        # it changes the inserted runs only: there it gains B0's whole gap
+        assert abs(m5u["tool_injected"][r][0] - (1 - r)) < 1e-12
+        assert abs(m5u["tool_pasted"][r][0]) < 1e-12
+    assert "vs_B0_by_channel" not in f_report.summary(world()[0], n=200)["methods"]["M1"]

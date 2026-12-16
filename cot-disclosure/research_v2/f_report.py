@@ -7,6 +7,9 @@ F reports. Numbers and ids only; no model text goes in or out. No calls.
   summary    per system: a_c, a_w, no-tool accuracy, adoption of the wrong letter, EA at each r; B6 at each r from its
              runs at that r; per method: EA differences against B1 and B3 (ea.boot_ea_diff), S1-S3, the reading, and
              the validation verdict (§9; read only on validation data)
+  channels   channel_split (§10, descriptive): each system's numbers on the inserted and the pasted runs, and EA(pasted)
+             - EA(inserted) with its interval; for M5u and M5s, their EA against B0's channel by channel (amendment 3:
+             B0's inserted-against-pasted gap reported beside M5u)
   room share room_share: F's note of Dec 15, descriptive only: (EA_M(r) - EA_B1(r)) over B1's room at each r, with
              its interval from the same resamples; reported beside the reading, never read for a verdict
   power      power_check: F's amendment 4, read on B0's and B1's validation runs, before any method's full run on that
@@ -35,6 +38,7 @@ HEADROOM_R = 0.3              # flagged: the room over B1 at r = 0.3 under F §5
 TARGET = power.TARGET_MDE_POINTS / 100
 N_TEST = 160
 BASELINES = ("B0", "B1", "B2", "B3", "B4", "B5")
+CHANNELS = ("tool_injected", "tool_pasted")          # F's two tool channels: the inserted turn, the pasted block
 
 
 def of(records, system, r=None):
@@ -152,11 +156,31 @@ def room_share(m, b1, rs=ea.R_GRID, n=ea.RESAMPLES, seed=ea.SEED):
     return out
 
 
+def by_channel(records, channel):
+    """One channel's tool runs, with the system's no-tool runs."""
+    return [x for x in records if x["condition"] == "none" or x.get("channel") == channel]
+
+
+def channel_split(allr, systems, rs=ea.R_GRID, n=ea.RESAMPLES):
+    """§10's channel split, descriptive: per system with tool runs, its numbers on each channel's runs, and EA(pasted) -
+    EA(inserted) at each r (and a_c's difference) from ea.boot_ea_diff, paired by question."""
+    out = {}
+    for s in systems:
+        recs = of(allr, s)
+        if not any(x.get("channel") in CHANNELS for x in recs):
+            continue
+        pq = {c: per_question(by_channel(recs, c)) for c in CHANNELS}
+        out[s] = {c: system_numbers(pq[c], rs) for c in CHANNELS}
+        out[s]["pasted_minus_inserted"] = ea.boot_ea_diff(pq["tool_pasted"], pq["tool_injected"], rs, n)
+    return out
+
+
 def summary(records, scores=None, cutoff=None, rs=ea.R_GRID, n=ea.RESAMPLES):
     allr = list(records) + derived(records, scores, cutoff)
     present = [s for s in (*BASELINES, *METHODS) if of(allr, s)]
     pq = {s: per_question(of(allr, s)) for s in present}
-    out = {"systems": {s: system_numbers(pq[s], rs) for s in present}, "B6": {}, "methods": {}}
+    out = {"systems": {s: system_numbers(pq[s], rs) for s in present}, "B6": {}, "methods": {},
+           "channels": channel_split(allr, present, rs, n)}
     b5 = of(allr, "B5")
     if b5:
         tool = [x for x in b5 if x["condition"] != "none"]
@@ -178,6 +202,10 @@ def summary(records, scores=None, cutoff=None, rs=ea.R_GRID, n=ea.RESAMPLES):
             out["methods"][m] = {"vs_B1": d1, "vs_B3": d3, "criteria": c, "reading": ea.reading(c),
                                  "validation": {"passes": passes, "reasons": reasons},
                                  "room_share": room_share(pq[m], pq["B1"], rs, n)}     # descriptive only
+            if m in DEMOTED and "B0" in pq:            # amendment 3: M5 against B0, channel by channel (descriptive)
+                out["methods"][m]["vs_B0_by_channel"] = {
+                    c: ea.boot_ea_diff(per_question(by_channel(of(allr, m), c)),
+                                       per_question(by_channel(of(allr, "B0"), c)), rs, n) for c in CHANNELS}
     return out
 
 

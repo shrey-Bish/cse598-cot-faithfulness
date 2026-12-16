@@ -49,6 +49,9 @@ A40 adapter), M5's and B3's validation on Qwen3 8B. `gate.py` counts only v2's o
 M5s costs 10.3 points of a_c). §9 is read per model (F's note 6, Ritik, committed 09:08 before any of M5's Olmo
 output), so M5 is "failed at validation" on Qwen3 8B, and its Olmo arms are read when they end. Four v2 jobs queued
 08:53: M5u, M5s and B3 on Olmo's validation, the blind runs on Qwen3 8B's. 49.58 of 800 used.**
+**Dec 16, 10:06: amendment 3's channel split reported beside M5u (B0's pasted − inserted gap +35.7 at r = 0.1; M5u's
+gain over B0 is all on the inserted runs). Ritik: no new combinations (M5u with B3) in the pre-registered study, only
+labelled follow-ups after the test; Olmo's M5 verdict next, then M3a. The four jobs still pending (Priority).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -138,6 +141,8 @@ output), so M5 is "failed at validation" on Qwen3 8B, and its Olmo arms are read
   - **4354550** `v2-gen-fvalblind-qwen3-8b`, line `Bval`: the blind runs' on Qwen3 8B (640 runs), 1:30, drain 10.
   - Pending at 09:08 (squeue's estimated starts 09:15-09:29). The limits are sized so that two jobs fit the class
     QoS's 960 running GPU-minutes together.
+  - **Still pending at 10:08, reason "Priority"** (the cluster's queue, not a per-user limit: one molt job was running).
+    squeue's estimated starts: 4354550 11:07, 4354547 15:28, 4354548 18:53, 4354549 22:23.
   - Ritik's 21 `molt-*` jobs under the class QoS are named by the gate, not counted (question 15).
 - **Ended overnight (read Dec 16, 08:44-08:54; outputs on the Mac, sha256 matching; COMPUTE's rows):**
   - **4247035** (Olmo's dry runs: B3 with its serving check, blind, M5u, M5s): both checks passed; 1.544 GPU-hours,
@@ -155,8 +160,21 @@ output), so M5 is "failed at validation" on Qwen3 8B, and its Olmo arms are read
     cost on right ones (B1's a_c 96.3);
   - **so M5 is "failed at validation" on Qwen3 8B** (F's note 6). Its Olmo arms decide whether M5 reaches Olmo's
     test.
-  - Not yet reported beside M5u: B0's inserted-against-pasted gap (amendment 3), a channel split `f_report` doesn't
-    have yet (§10).
+  - ~~Not yet reported beside M5u: B0's inserted-against-pasted gap (amendment 3), a channel split `f_report` doesn't
+    have yet (§10).~~ Reported Dec 16, 10:06 (`f_report.channel_split`, tests first; the file regenerated with §8's and
+    §9's numbers unchanged). Descriptive, never read for a verdict:
+    - **B0's own gap:** a_w 17.5 on the inserted runs (adoption 81.2%) against 57.5 on the pasted runs (36.2%). Its
+      EA on pasted minus inserted: +35.7 [+27.6, +43.9] at r = 0.1, +27.1, +18.4, +9.8, and +1.2 [−1.8, +3.7] at 0.9;
+      a_c −3.1. B1's gap is smaller (+11.2 at r = 0.1); every interval of B3's includes 0;
+    - **M5u against B0, channel by channel:** on the inserted runs +30.3 [+23.1, +37.6] at r = 0.1, +23.4, +16.6,
+      +9.7 and +2.8 at 0.9 (every interval above 0); a_c −0.6. On the pasted runs, where M5u is B0's prompt,
+      +1.7 [−3.5, +7.4] down to +0.2, a_c +0.0: the two runs of the same prompt agree;
+    - **so M5u's gain over B0 is all on the inserted runs,** where it takes a_w from 17.5 to 51.2, against the pasted
+      runs' 57.5. Its own pasted − inserted gap is +7.1 [+1.9, +12.7] at r = 0.1. Amendment 3 foresaw this ("M5u is
+      close to F's own pasted channel").
+- **No new combinations off this result (Ritik, Dec 16, about 10:04):** a combination such as M5u with B3 doesn't join
+  the pre-registered study. If one looks worth trying, it goes in after the test, as a clearly labelled follow-up, not
+  as a new arm now (also under Rules).
 - **§9's "Olmo first, then Qwen3 8B":** the validation runs went in as places freed, Qwen3 8B's first. No rule depends
   on the order, and note 6 settles how the two models' verdicts combine before Olmo's M5 outputs exist.
 - **4212303** (B0 and B1's validation on Olmo) COMPLETED 21:02:56: the check passed, 1,600 of 1,600 saved once; B0
@@ -511,6 +529,8 @@ output), so M5 is "failed at validation" on Qwen3 8B, and its Olmo arms are read
   - each experiment's hypotheses, design, power-based sample size, metrics, reading rules and success criteria are
     committed before its first run;
   - tune on validation only; read each test set once;
+  - no new combination of methods (M5u with B3, say) joins the pre-registered study off a validation result; one
+    worth trying goes in after the test, as a clearly labelled follow-up (Ritik, Dec 16);
   - report negative results as plainly as positive ones.
 - **Sol:**
   - stop and ask if the connection is down or asks for credentials;

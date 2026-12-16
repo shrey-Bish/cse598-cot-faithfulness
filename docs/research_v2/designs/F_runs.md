@@ -237,6 +237,13 @@ works on numbers and ids only.
   - Its interval uses S1–S3's resamples (the same questions, seed and draws).
   - There is no share without room, and no interval when more than 2.5% of the resamples have no room.
   - Five mutations of it were each caught, and two of `f_read.room`.
+- **The channel split (§10; amendment 3's "that gap is reported beside it"; `channel_split`, Dec 16):** in `summary`,
+  each system's a_c, a_w, adoption and EA on the inserted runs and on the pasted runs, each with the no-tool runs, and
+  its pasted − inserted gap in EA with its interval.
+  - M5u and M5s are also read against B0 channel by channel (`vs_B0_by_channel`), so M5u's gain on the inserted runs
+    sits beside B0's own gap.
+  - Descriptive, never read for a verdict: §8's and §9's numbers are unchanged with it (checked on Qwen3 8B's read).
+  - Four mutations of it were each caught.
 - **The power check (F's amendment 4; `power_check`),** per model, on B0's and B1's validation runs, before any
   method's full validation run on that model:
   - B0's wrong-tool adoption against v1's 45.21% (`V1_ADOPTION`, v1's E2 base on F's two tool channels; a test
