@@ -11,7 +11,8 @@ After each phase, this folder gets:
 - **Phase 2 (data), done Dec 14:** [`phase2_note.md`](phase2_note.md), the short note;
   [`phase2_data.json`](phase2_data.json), its numbers (`research_v2/phase2_summary.py`).
 - **E1 on Voyager (two of six settings), read Dec 15:** [`e1_voyager_note.md`](e1_voyager_note.md), the short note;
-  [`e1_voyager.json`](e1_voyager.json), its numbers (`research_v2/e1_report.py`, run once).
+  [`e1_voyager.json`](e1_voyager.json), its numbers (`research_v2/e1_report.py`, run once). Since Dec 16 the note also
+  carries F's channel split on Qwen3 8B beside H3 (descriptive; E1's read unchanged).
 - [`power_f.json`](power_f.json): F's sample size from v1's E2 runs.
 - [`f_power_qwen3-8b.json`](f_power_qwen3-8b.json): F's amendment 4 on Qwen3 8B, from B0's and B1's validation runs
   (4207699; `research_v2/f_read.py power`, Dec 15, 20:45): no flag.

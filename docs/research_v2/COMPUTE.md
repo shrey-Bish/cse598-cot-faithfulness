@@ -48,6 +48,12 @@ rows). Phase 2 is done (22.99 of PLAN's 36: `results/phase2_note.md`). No v2 job
       `test_a_class_job_that_isnt_v2s_doesnt_count_against_the_budget`. Three mutations were each caught. Tests: `test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits`,
     `test_another_qos_jobs_hours_dont_count_against_the_budget`, `test_a_listing_without_the_qos_column_is_refused`;
   - at most 4 jobs submitted, running or pending (Ritik, Dec 14); the QoS runs 2 of them and holds the rest;
+  - **the queue's order** (Ritik, Dec 16, 10:49): among v2's pending jobs, the one that unblocks the most reads goes
+    first. Only v2's own pending jobs are reordered, never another's, and each change is in the session log.
+    - **On Sol a user may only hold, release, shorten a limit or rename a pending job.** `scontrol update ... nice=`
+      is refused ("Not permitted on your jobs: Nice", Dec 16, 10:52).
+    - So a job is held until the jobs meant to run before it have started, then released.
+    - Each hold or release is guarded to a pending job named `v2-...` of the user's.
   - the account's max_submit, wall time and GPUs, and that the job's own GPU-minutes fit the running cap (running and
     queued jobs together may pass it: the QoS keeps a job pending until it fits);
   - the 800 and 150 caps, counting `research_v2/sol/ledger.tsv`'s ended jobs plus every live job, running or queued,

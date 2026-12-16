@@ -52,6 +52,10 @@ output), so M5 is "failed at validation" on Qwen3 8B, and its Olmo arms are read
 **Dec 16, 10:06: amendment 3's channel split reported beside M5u (B0's pasted − inserted gap +35.7 at r = 0.1; M5u's
 gain over B0 is all on the inserted runs). Ritik: no new combinations (M5u with B3) in the pre-registered study, only
 labelled follow-ups after the test; Olmo's M5 verdict next, then M3a. The four jobs still pending (Priority).**
+**Dec 16, 10:49, Ritik: the queue's order is the jobs that unblock the most reads first (the blind runs on Qwen3 8B,
+B3 on Olmo, M3a's dry runs, M5's Olmo arms), and F's channel split goes beside E1's role result. Sol refuses `nice`,
+so M5s (4354548) and B3 (4354549) are held; B3 is released when the blind runs start. M5u on Olmo was already
+running (10:42). The channel split is in E1's results note beside H3.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -143,6 +147,20 @@ labelled follow-ups after the test; Olmo's M5 verdict next, then M3a. The four j
     QoS's 960 running GPU-minutes together.
   - **Still pending at 10:08, reason "Priority"** (the cluster's queue, not a per-user limit: one molt job was running).
     squeue's estimated starts: 4354550 11:07, 4354547 15:28, 4354548 18:53, 4354549 22:23.
+  - **4354547 (M5u on Olmo) started 10:42:16.** At 10:50 squeue had the blind runs at 14:27, M5s at 14:45 and B3 at
+    15:44.
+  - **The queue reordered (Ritik, 10:49: the jobs that unblock the most reads first):** the blind runs on Qwen3 8B
+    (B5, M3a, M3b and M4 read them), then B3 on Olmo (every Olmo verdict needs it), then M3a's dry runs, then M5's
+    Olmo arms.
+    - **`nice` isn't permitted on Sol** ("Not permitted on your jobs: Nice", 10:52; a user may only hold, release,
+      shorten a limit or rename). Nothing changed by it.
+    - **10:53: 4354548 (M5s) held.** The scheduler then put B3 (16:10) before the blind runs (16:55).
+    - **10:54: 4354549 (B3) held** until the blind runs start. A watcher on the Mac releases it as soon as 4354550 is
+      no longer pending (it fits any slot B3 would: 2 A100s, 1:30 against 4:00). The blind runs then at 14:27.
+    - **4354548 is released once both of M3a's dry runs have started.**
+    - Each hold and release is guarded to a pending `v2-` job of Ritik's, and logged.
+    - **A session that finds 4354549 still held after 4354550 has started, or 4354548 held after M3a's dry runs have
+      started, releases it:** `scontrol release <id>`.
   - Ritik's 21 `molt-*` jobs under the class QoS are named by the gate, not counted (question 15).
 - **Ended overnight (read Dec 16, 08:44-08:54; outputs on the Mac, sha256 matching; COMPUTE's rows):**
   - **4247035** (Olmo's dry runs: B3 with its serving check, blind, M5u, M5s): both checks passed; 1.544 GPU-hours,
@@ -202,9 +220,9 @@ labelled follow-ups after the test; Olmo's M5 verdict next, then M3a. The four j
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
 - ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
-- **Next on Sol, as places free:** M3a's dry runs on both models (`in/f/fval-m3a_{qwen3-8b,olmo}_dry5.jsonl.gz`, 40
-  runs each, from the blind dry runs; written and re-rendered on the Mac, sha256 the same on Sol; line `M3`); the
-  blind runs' validation on Olmo (`in/f/fval-blind_olmo.jsonl.gz`, 640 runs, about 2.2 hours on 2 A100s, line
+- **Next on Sol, as places free (in the 10:49 order: after the blind runs and B3, before M5s):** M3a's dry runs on both models (`in/f/fval-m3a_{qwen3-8b,olmo}_dry5.jsonl.gz`, 40
+  runs each, from the blind dry runs; written and re-rendered on the Mac, sha256 the same on Sol; line `M3`); then
+  4354548 released; the blind runs' validation on Olmo (`in/f/fval-blind_olmo.jsonl.gz`, 640 runs, about 2.2 hours on 2 A100s, line
   `Bval`). Then M3a's validation once the blind validation runs are read.
 - **Ended since 15:10 (read Dec 15, 20:43-20:48; outputs on the Mac, sha256 matching; COMPUTE's job rows):**
   - **4207242** (M5u and M5s on Qwen3 8B, dry): the check passed, 80 of 80 answered;
