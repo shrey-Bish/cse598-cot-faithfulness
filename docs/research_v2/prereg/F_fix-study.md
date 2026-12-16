@@ -465,3 +465,24 @@ measure. No rule changes (Ritik, Dec 15, 21:19).**
   amendment 4's flags are unchanged. The measure joins §10's secondary readings.
 - **Compute:** none.
 
+**6. Dec 16, 09:08 MST, before any of M5's Olmo validation outputs exist: §9's verdict is read per model (Ritik,
+Dec 16, by 09:08).**
+
+- **When:**
+  - M5's validation on Qwen3 8B had been read (§9: neither arm passes there; `results/f_validation_qwen3-8b.json`);
+  - its Olmo validation runs (4354547, 4354548) were pending, with no output.
+- **Why:** F didn't say whether §9's verdict needs both models.
+  - §8 is "read per method and per model".
+  - §9 and amendment 3 are silent.
+  - The question came up when M5's first model was read, and it is settled before its second model has any output.
+- **The reading, as §8's:**
+  - §9's verdict is per method and per model;
+  - a method goes to a model's test only where it passed on that model's validation, and is "failed at validation"
+    on a model where it didn't;
+  - for M5, amendment 3's single arm is the arm that passes on Olmo. If both pass there, the larger EA difference
+    against B1, averaged over the five r, wins. Amendment 3's average "over the two models" covers only the models
+    where the arm passed;
+  - on Qwen3 8B, M5 is "failed at validation", with both arms' numbers.
+- **The same reading holds for every method** (M1, M3a, M3b, M3c, M4).
+- **Nothing else changes:** §8's rule, §9's thresholds, amendment 4's check and note 5.
+
