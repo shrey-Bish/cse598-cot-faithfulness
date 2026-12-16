@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-15 15:13 MST, by Ritik.
+**Last updated:** 2026-12-15 20:32 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -111,7 +111,7 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
 
 ## Running
 
-- **Dec 15, 15:10: four v2 jobs live, all through `gate.py`, out `/scratch/ragarw68/cse598-v2/out/fdry`, each with
+- **Dec 15, 15:10: four v2 jobs live (Sol unreachable from 20:32: open question 13), all through `gate.py`, out `/scratch/ragarw68/cse598-v2/out/fdry`, each with
   `GEN_CHECK=1` (the dry run's own check fails the job):**
   - ~~**4205186** `v2-gen-fdry-qwen3-8b`, line `Bval`: B0 and B1 (50 runs each), 0:45~~ **COMPLETED** 13:48 (0.256
     GPU-hours): the check passed, 100 of 100 saved once, 99 answered (1 at the cap), 3 second rounds after calls, 0
@@ -400,6 +400,12 @@ Its runs are built (both arms, tests first; 511b115), and its Qwen3 8B dry run i
     `public`, not `class`, so since Dec 15, 13:21 `gate.py` counts only the class QoS's jobs and names the others,
     on Ritik's 13:16 instruction ([COMPUTE](COMPUTE.md#budget)). ~~**Open:** whether they are intended is Ritik's
     call.~~ Answered at 14:23 (above). `molt-pretrain` was later 4208312, running from 14:18.
+
+13. **The Sol connection is down** (found Dec 15, 20:32; it was up at 15:36): the shared connection is gone, and `login.sol.rc.asu.edu`
+    doesn't resolve (GitHub does: likely the VPN). By the brief, nothing more is tried until Ritik reconnects.
+    - **Known before it dropped (the watcher, 15:36):** **4207242** (M5's Qwen3 8B dry run) COMPLETED, 15:18 start,
+      14:18 elapsed, exit 0, so its own check passed; its outputs are not read yet.
+    - 4206108, 4207699 and 4212303 were pending at 15:36. Their state since is unknown.
 
 ## Rules (the brief, Dec 13)
 
