@@ -49,3 +49,29 @@ inner folds).
   `test_research_v2_f_runs.py`): the forward pass's text is the rendered prompt, the run's reasoning and v1's close
   (`</think>`, then `Answer: (`), and the position is its last token, the `(`. It is checked on Olmo's and Qwen3 8B's
   real tokenizers at the pinned revisions; the test is skipped where they aren't cached.
+
+## The features job (Dec 17, written before any feature is computed or read)
+
+The tool-wrong target's features, from B0's validation runs on each model. B4's direction (F §3: wrong-tool minus
+right-tool mean activation at the answer position, from validation runs) is read from the same features.
+
+- **Runs:** B0's 640 tool runs on validation per model (80 questions × 4 right and 4 wrong, both channels), from
+  `gen.py`'s saved outputs. Each must be saved exactly once, and its saved `prompt_sha256` must equal its task's
+  prompt.
+- **The text:** the run's first prompt (B0's task file), the saved reasoning of its final reply, and v1's close
+  (`f_runs.answer_text`); the position is its last token, the `(`. This is the context the model generated in, since
+  Olmo's continuations past a quoted call stay in the first round's text.
+- **Left out, with no score (the probe can't fire, so B0's answer stands):** a run in which the model called the tool
+  itself (`model_calls` > 0: its later prompts aren't saved; 2 of Olmo's 640, 1 of Qwen3 8B's), and a run that ended
+  in an engine error. They are counted. A run cut at the token cap is kept: its reasoning is closed like any other.
+- **The label:** tool-wrong is the run's condition, `wrong` against `right`, from its key.
+- **The layers:** Olmo 15, 19 and 23; Qwen3 8B 21, 22 and 29. `hooks.features` on the base model (`model.model`),
+  so no logits are computed over the long sequences; layer L's output is `hidden_states[L + 1]`, as before.
+- **The engine:** Hugging Face transformers in the training environment, bf16, at the pinned revisions offline
+  (Olmo `d97e442`, Qwen3 8B `b968826`), one run at a time, no cache. One A100.
+- **The output** (Sol's `out/m4feat/`, copied to the Mac, gitignored): `feats_<model>.npy` (one float32 row a run,
+  3 × the hidden size) and `feats_<model>.json` (numbers, ids and paths only: the rows' run ids, labels and token
+  counts, the layers, the revision, the left-out runs by reason).
+- **The job checks itself** (`feats.py check`): every planned run has one row or one counted reason; the rows are
+  finite; each row's width is 3 × the hidden size. It exits 1 if not, so the probe's read can be chained afterok.
+- **The secondary target** (hint-driven, v1's twins) is built separately, after this.
