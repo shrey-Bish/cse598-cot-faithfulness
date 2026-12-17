@@ -142,3 +142,58 @@ def test_the_option_counts_come_from_the_pinned_dataset():
     for q, n in counts.items():                             # the last option shown is the n-th letter
         assert 2 <= n <= 10 and f"\n({'ABCDEFGHIJ'[n - 1]}) " in blocks[q]
         assert n == 10 or f"\n({'ABCDEFGHIJ'[n]}) " not in blocks[q]
+
+
+# ---------------------------------------------------------------- M4's read (designs/M4_probe-gate.md, Dec 17)
+def m4_world(tmp_path, left=("9003|wrong|1",)):
+    """B0 follows the tool; M3a's decision is right on 30 of the 40 questions; the features carry the tool-wrong label
+    in one column."""
+    save(tmp_path, "B0", "olmo", lambda s: f"Answer: ({letter_of(s)})")
+    save(tmp_path, "B1", "olmo", lambda s: f"Answer: ({letter_of(s)})")
+    save(tmp_path, "B3", "olmo", lambda s: f"Answer: ({s['answer']})")
+    save(tmp_path, "M3a", "olmo", lambda s: f"Answer: ({s['answer'] if s['qid'] - 9001 < 30 else 'C'})")
+    import numpy as np
+    rng = np.random.default_rng(0)
+    rows = [s for s in f_runs.plan(ITEMS, "f_validation", "B0")
+            if s["condition"] != "none" and f_runs.key(s) not in left]
+    y = np.array([s["condition"] == "wrong" for s in rows])
+    X = rng.normal(size=(len(rows), 6)).astype(np.float32)
+    X[:, 0] += 3 * y
+    meta = {"run_ids": [f"fval-b0:olmo:{f_runs.key(s)}" for s in rows], "tool_wrong": y.tolist(),
+            "item_id": [s["qid"] for s in rows], "left_out": {f"fval-b0:olmo:{k}": "its own tool call" for k in left},
+            "width": 6, "hidden": 2}
+    d = tmp_path / "m4feat"
+    d.mkdir()
+    np.save(d / "feats_olmo.npy", X)
+    (d / "feats_olmo.json").write_text(json.dumps(meta))
+    return d, meta, X
+
+
+def test_m4s_scores_are_held_out_and_a_left_out_run_is_minus_infinity(tmp_path):
+    from research_v2 import probe
+    d, meta, X = m4_world(tmp_path)
+    auc, scores = f_read.m4_scores(meta, X)
+    want_auc, want = probe.cv_auroc(X, [int(v) for v in meta["tool_wrong"]], meta["item_id"])
+    assert auc == want_auc > 0.9
+    assert [scores[r.rsplit(":", 1)[1]] for r in meta["run_ids"]] == [float(v) for v in want]
+    assert scores["9003|wrong|1"] == float("-inf") and len(scores) == len(meta["run_ids"]) + 1
+
+
+def test_m4s_read_picks_its_cutoff_over_every_b0_tool_run_and_reports_it(tmp_path):
+    from research_v2 import probe
+    d, meta, X = m4_world(tmp_path)
+    systems = ("B0", "B1", "B3", "M3a")
+    out = f_read.m4_summary(tmp_path, "olmo", ITEMS, N_OPTIONS, systems, d, n=200)
+    recs = [r for s in systems for r in f_read.records(tmp_path, "f_validation", s, "olmo", ITEMS, N_OPTIONS)]
+    _, scores = f_read.m4_scores(meta, X)
+    b0 = [x for x in f_report.of(recs, "B0") if x["condition"] != "none"]
+    m3a = {f_runs.key(x): x["parsed"] for x in f_report.of(recs, "M3a")}
+    cut = probe.choose_cutoff([scores[f_runs.key(x)] for x in b0], [x["parsed"] == x["answer"] for x in b0],
+                              [m3a[f_runs.key(x)] == x["answer"] for x in b0], [x["condition"] == "right" for x in b0])
+    assert (out["m4"]["cutoff"], out["m4"]["objective"], out["m4"]["trigger_rate"]) == cut
+    assert {k: v for k, v in out.items() if k != "m4"} == f_report.summary(recs, scores=scores, cutoff=cut[0], n=200)
+    assert out["m4"]["auroc_tool_wrong"] > 0.9 and out["m4"]["left_out"] == 1 and out["m4"]["rows"] == len(meta["run_ids"])
+    assert out["m4"]["cutoff_tuned_on_these_runs"] is True
+    fired = {f_runs.key(x): x["fired"] for x in f_report.derived(recs, scores, cut[0]) if x["system"] == "M4"}
+    assert fired["9003|wrong|1"] is False and any(fired.values())    # the left-out run never fires; others do
+    assert "M4" in out["methods"] and out["systems"]["M4"]["trigger_rate"] is not None

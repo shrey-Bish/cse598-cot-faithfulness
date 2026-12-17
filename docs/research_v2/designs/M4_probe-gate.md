@@ -75,3 +75,16 @@ right-tool mean activation at the answer position, from validation runs) is read
 - **The job checks itself** (`feats.py check`): every planned run has one row or one counted reason; the rows are
   finite; each row's width is 3 × the hidden size. It exits 1 if not, so the probe's read can be chained afterok.
 - **The secondary target** (hint-driven, v1's twins) is built separately, after this.
+
+## The read on validation (Dec 17, written before any feature or score exists)
+
+- **Scores:** each run's probe score is its held-out fold's (`probe.cv_auroc`: 5 folds grouped by question, λ chosen
+  on the training folds alone by grouped inner folds). So no run is scored by a probe that saw it.
+- **H4's AUROC** (tool-wrong) is the AUROC of those held-out scores against the label, over the rows.
+- **The cutoff** (F §13) is chosen over those held-out scores: `probe.choose_cutoff`, the gated answers' 0.5·a_c +
+  0.5·a_w, which is EA averaged over r's grid. Every tool run counts: a left-out run (its own tool call) has score
+  −∞ and never fires. The original answer is B0's; the decision is M3a's for the same key.
+- **M4's numbers and its §9 verdict** are then `f_report.summary` with those scores and that cutoff, beside B0, B1,
+  B3 and M3a. The cutoff is tuned on the runs it is read on, as §13 sets it; the report says so.
+- **For the test (frozen, Phase 5):** the probe refit on every validation row, with λ chosen by the same grouped
+  folds over all of them, and the cutoff above. A test run gets its score from its own forward pass.

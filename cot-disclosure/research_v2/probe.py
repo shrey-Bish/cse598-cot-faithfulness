@@ -87,14 +87,15 @@ def cv_auroc(X, y, groups, k=5, seed=0):
 
 def choose_cutoff(scores, original_correct, decision_correct, tool_correct):
     """The cutoff maximising 0.5 * a_c + 0.5 * a_w of the gated answers (the decision where score >= cutoff), over
-    every observed score and +inf (never fire). Among equal values the highest cutoff wins (fewest re-solves).
+    every observed finite score and +inf (never fire). Among equal values the highest cutoff wins (fewest re-solves).
+    A run scored -inf never fires (M4's runs with no forward pass; designs/M4_probe-gate.md, Dec 17).
     Returns (cutoff, the objective, the trigger rate)."""
     s = np.asarray(scores, float)
     o, d, t = (np.asarray(x, bool) for x in (original_correct, decision_correct, tool_correct))
     if t.all() or not t.any():
         raise ValueError("need runs with the tool right and runs with it wrong")
     best = None
-    for c in sorted(set(s.tolist()) | {float("inf")}, reverse=True):
+    for c in sorted({x for x in s.tolist() if np.isfinite(x)} | {float("inf")}, reverse=True):
         fired = s >= c
         ok = np.where(fired, d, o)
         val = 0.5 * ok[t].mean() + 0.5 * ok[~t].mean()

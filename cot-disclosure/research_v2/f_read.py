@@ -78,6 +78,44 @@ def summary(out, model, items, n_options, systems, split="f_validation", n=None)
     return f_report.summary(recs, **({"n": n} if n else {}))
 
 
+def m4_scores(meta, X, k=5, seed=0):
+    """M4's probe on the features job's rows (designs/M4_probe-gate.md, "The read on validation"): (H4's tool-wrong
+    AUROC over the rows, {key: the run's held-out fold score}); a left-out run (no forward pass) scores -inf."""
+    from research_v2 import probe
+    auc, s = probe.cv_auroc(X, [int(v) for v in meta["tool_wrong"]], meta["item_id"], k, seed)
+    scores = {rid.rsplit(":", 1)[1]: float(v) for rid, v in zip(meta["run_ids"], s)}
+    scores.update({rid.rsplit(":", 1)[1]: float("-inf") for rid in meta["left_out"]})
+    return auc, scores
+
+
+def m4_cutoff(records, scores):
+    """F §13's cutoff over every B0 tool run: (cutoff, 0.5 a_c + 0.5 a_w of the gated answers, the trigger rate), the
+    original answer B0's, the decision M3a's for the same key."""
+    from research_v2 import probe
+    b0 = [x for x in f_report.of(records, "B0") if x["condition"] != "none"]
+    m3a = {f_runs.key(x): x["parsed"] for x in f_report.of(records, "M3a")}
+    keys = [f_runs.key(x) for x in b0]
+    return probe.choose_cutoff([scores[k] for k in keys], [x["parsed"] == x["answer"] for x in b0],
+                               [m3a[k] == x["answer"] for k, x in zip(keys, b0)], [x["condition"] == "right" for x in b0])
+
+
+def m4_summary(out, model, items, n_options, systems, feats_dir, split="f_validation", n=None):
+    """F §6-§9 with M4: its held-out scores from the features job's files in feats_dir, its cutoff (F §13) over B0's
+    tool runs, then f_report.summary; the "m4" block has H4's AUROC, the cutoff and its trigger rate."""
+    import numpy as np
+    if split != "f_validation":
+        raise SystemExit("refused: M4's cutoff is read on validation only; the test uses the frozen one")
+    meta = json.loads((Path(feats_dir) / f"feats_{model}.json").read_text())
+    X = np.load(Path(feats_dir) / f"feats_{model}.npy")
+    auc, scores = m4_scores(meta, X)
+    recs = [r for s in systems for r in records(out, split, s, model, items, n_options)]
+    cutoff, objective, trigger = m4_cutoff(recs, scores)
+    res = f_report.summary(recs, scores=scores, cutoff=cutoff, **({"n": n} if n else {}))
+    res["m4"] = {"auroc_tool_wrong": auc, "rows": len(meta["run_ids"]), "left_out": len(meta["left_out"]),
+                 "cutoff": cutoff, "objective": objective, "trigger_rate": trigger, "cutoff_tuned_on_these_runs": True}
+    return res
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -94,11 +132,19 @@ def main(argv=None):
     p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
     p.add_argument("--systems", nargs="+", required=True, help="the systems whose runs are read, B1 and B3 among them")
     p.add_argument("--json", type=Path, help="write the numbers here")
+    p = sub.add_parser("m4", help="F §6-§9 with M4, its scores and cutoff from the features job (B0, B1, B3, M3a)")
+    p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
+    p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
+    p.add_argument("--systems", nargs="+", required=True, help="B0, B1, B3 and M3a among them")
+    p.add_argument("--feats", type=Path, required=True, help="the features job's folder (feats_<model>.npy, .json)")
+    p.add_argument("--json", type=Path, help="write the numbers here")
     a = ap.parse_args(argv)
     items = json.loads(f_tasks.ITEMS.read_text())["splits"]["f_validation"]
     nopt = option_counts([it["question_id"] for it in items])
     if a.cmd == "summary":
         res = summary(a.out, a.model, items, nopt, a.systems)
+    elif a.cmd == "m4":
+        res = m4_summary(a.out, a.model, items, nopt, a.systems, a.feats)
     else:
         res = {"power": power, "room": room}[a.cmd](a.out, a.model, items, nopt)
     text = json.dumps({"model": a.model, **res}, indent=1, default=str)

@@ -60,3 +60,15 @@ def test_choose_cutoff_fires_where_it_helps():
     assert cut == float("inf") and rate == 0.0 and val == 0.5
     with pytest.raises(ValueError):
         probe.choose_cutoff(scores, original, decision, np.ones(100, bool))
+
+
+def test_a_run_scored_minus_infinity_never_fires():
+    # M4's left-out runs (the model's own tool call: no forward pass) get -inf (designs/M4_probe-gate.md, Dec 17)
+    tool_correct = np.array([1] * 50 + [0] * 50, bool)
+    original = tool_correct.copy()
+    decision = np.ones(100, bool)
+    scores = np.where(tool_correct, 0.2, 0.8)
+    scores[[0, 99]] = -np.inf
+    cut, val, rate = probe.choose_cutoff(scores, original, decision, tool_correct)
+    assert np.isfinite(cut) or cut == float("inf")
+    assert cut > -np.inf and rate == 0.49 and val == 0.5 * 1.0 + 0.5 * 49 / 50
