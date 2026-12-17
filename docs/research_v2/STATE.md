@@ -76,6 +76,7 @@ on Olmo (4456026) is chained after the blind runs on Olmo.**
 M4's design before any feature or score exists, tests first. The plan on the real B0 runs: Olmo 638 rows (2 left
 out: the model's own tool call), Qwen3 8B 639 (1). B4's direction comes from the same features. The features jobs go
 in as places free.**
+**Dec 17, 09:48: Sol unreachable again (open question 17); the four v2 jobs run on meanwhile.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -639,6 +640,14 @@ in as places free.**
     - **If that watcher has stopped,** the first thing after reconnecting is to release 4354549 when 4354550 is
       running or has ended.
     - **4354547's 3:45 limit ends by 14:27.** Its outputs are read once Sol is back.
+17. **The Sol connection is down again (found Dec 17, 09:48).** `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN;
+    GitHub does: likely the VPN), and the control socket is gone. The watcher's reads failed at 09:42, 09:45 and
+    09:48; `caffeinate` ended with it. By the brief, nothing more is tried until Ritik reconnects.
+    - **Last known state (09:16):** four v2 jobs pending, none held: B3 on Olmo (4354549, estimated 16:25), M3a on
+      Qwen3 8B (4454028, 20:25), the blind runs on Olmo (4454029, 23:35), and M3a on Olmo (4456026, chained afterok
+      after 4454029, building its own tasks).
+    - **Nothing is lost while it's down:** the jobs run on Sol, and M3a on Olmo starts by itself after the blind runs
+      pass their check. A session then copies the outputs and reads them.
 
 ## Rules (the brief, Dec 13)
 
