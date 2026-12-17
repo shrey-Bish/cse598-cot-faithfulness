@@ -30,6 +30,18 @@ MODEL=$1 DRAIN=$2 OUT=$3
 shift 3
 case "$OUT" in /*) ;; *) OUT=$V2/$OUT ;; esac
 case "$OUT" in "$V2"/*) ;; *) echo "refused: $OUT is outside $V2" >&2; exit 1 ;; esac
+export HF_HOME=/scratch/$USER/hf HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
+export VLLM_USE_FLASHINFER_SAMPLER=0      # vLLM's own sampler (no nvcc on Sol; v1, Oct 29)
+. cot-disclosure/research_v2/sol/jobenv.sh
+v2_caches "$V2/cache"
+# A task file built here from an earlier job's outputs (Ritik, Dec 17): sbatch --export=ALL,F_BUILD=<spec in $V2>,
+# chained --dependency=afterok:<that job>, so M3a's decision pass starts once the blind runs it reads have passed their
+# own check. jobenv.sh's v2_fbuild runs research_v2/f_tasks.py with the spec's arguments; the file it writes is one of
+# this job's tasks, checked below like any other.
+if [ -n "${F_BUILD:-}" ]; then
+    case "$F_BUILD" in /*) ;; *) F_BUILD=$V2/$F_BUILD ;; esac
+    v2_fbuild "$F_BUILD" "$V2/envs/train/bin/python" || { echo "the task build failed" >&2; exit 1; }
+fi
 TASKS=()
 for t in "$@"; do
     case "$t" in /*) ;; *) t=$V2/$t ;; esac
@@ -45,10 +57,6 @@ for try in 1 2 3; do
 done
 DEADLINE=$(date -d "$END" +%s) || { echo "no end time from squeue: '$END'" >&2; exit 1; }
 echo "job $SLURM_JOB_ID on $(hostname): ends $END ($DEADLINE); drain $DRAIN min; GPUs ${CUDA_VISIBLE_DEVICES:-none}; commit $(cat "$V2/V2_COMMIT" 2>/dev/null)"
-export HF_HOME=/scratch/$USER/hf HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
-export VLLM_USE_FLASHINFER_SAMPLER=0      # vLLM's own sampler (no nvcc on Sol; v1, Oct 29)
-. cot-disclosure/research_v2/sol/jobenv.sh
-v2_caches "$V2/cache"
 IFS=, read -ra GPU <<< "${CUDA_VISIBLE_DEVICES:?no GPUs in this job}"
 PROCS=${#GPU[@]}
 LOCAL=""

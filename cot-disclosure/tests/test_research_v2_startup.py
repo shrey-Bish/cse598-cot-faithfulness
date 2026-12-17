@@ -182,3 +182,38 @@ def test_the_unpack_extracts_every_part_and_fails_on_a_bad_one(tmp_path):
     out2 = tmp_path / "out2"
     out2.mkdir()
     assert bash(f'v2_unpack "{pack}" "{out2}"').returncode != 0
+
+
+# ---------------------------------------------------------------- a task file built in the job (Ritik, Dec 17)
+def fake_python(tmp_path, code=0):
+    py = tmp_path / "python"
+    py.write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" > "$ARGS_OUT"\nexit {code}\n')
+    py.chmod(0o755)
+    return py
+
+
+def test_a_jobs_task_build_runs_f_tasks_with_its_specs_arguments_in_order(tmp_path):
+    py = fake_python(tmp_path)
+    spec = tmp_path / "fval-m3a_olmo.build"
+    spec.write_text("# M3a's decision pass on Olmo, from the blind runs\n--system\nM3a\n\n--model\nolmo\n"
+                    "--blind\nout/fval\n--questions-file\nin/f/fval questions.json\n")
+    r = bash(f'v2_fbuild "{spec}" "{py}"', ARGS_OUT=str(tmp_path / "args"))
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "args").read_text().splitlines() == [
+        "cot-disclosure/research_v2/f_tasks.py", "--system", "M3a", "--model", "olmo", "--blind", "out/fval",
+        "--questions-file", "in/f/fval questions.json"]
+
+
+def test_a_task_build_that_fails_or_has_nothing_to_run_fails_the_job(tmp_path):
+    spec = tmp_path / "s.build"
+    spec.write_text("--system\nM3a\n")
+    assert bash(f'v2_fbuild "{spec}" "{fake_python(tmp_path, 3)}"', ARGS_OUT=str(tmp_path / "a")).returncode != 0
+    py = fake_python(tmp_path)
+    r = bash(f'v2_fbuild "{tmp_path / "none.build"}" "{py}"', ARGS_OUT=str(tmp_path / "a"))
+    assert r.returncode != 0 and "no build spec" in r.stderr
+    spec.write_text("# only a comment\n\n")
+    r = bash(f'v2_fbuild "{spec}" "{py}"', ARGS_OUT=str(tmp_path / "a"))
+    assert r.returncode != 0 and "no arguments" in r.stderr
+    spec.write_text("--system\nM3a\n")
+    r = bash(f'v2_fbuild "{spec}" "{tmp_path / "no-python"}"', ARGS_OUT=str(tmp_path / "a"))
+    assert r.returncode != 0 and "no Python" in r.stderr

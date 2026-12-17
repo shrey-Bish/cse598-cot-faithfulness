@@ -7,6 +7,8 @@ engine loads (gen.check_dialogues).
   python research_v2/f_tasks.py --system M5s --model qwen3-8b --split f_validation --out DIR      # M5u, M5s alike
   python research_v2/f_tasks.py --system M3a --model olmo --split f_validation --out DIR --blind SOL_OUT_DIR
       # the decision pass: each tool run with its paired blind run's answer (f_read; every blind run saved)
+  ... --questions-file FILE      # in a job on Sol (Ritik, Dec 17): the question blocks and option counts from
+      # research_v2/f_questions.py's file, not MMLU-Pro, which Sol's caches don't hold (jobenv.sh's v2_fbuild)
   python research_v2/f_tasks.py --system B3 --model qwen3-8b --split f_validation --out DIR --questions 5 \\
       --lora b3=ADAPTER_DIR          # its adapter_model.safetensors' sha256 goes in each run (gen.py checks it on Sol)
 
@@ -18,6 +20,7 @@ A dry run (--questions N) is the split's first N questions in the items file's o
 The tasks file holds model input text (questions, hints): it stays in gitignored folders and on Sol's scratch.
 """
 import argparse
+import gzip
 import hashlib
 import json
 import sys
@@ -78,10 +81,13 @@ def write(out_dir, runs, split, dry=None):
     """Writes the tasks file; returns its summary (numbers, ids and paths only)."""
     (task, model), = {(r["task"], r["model"]) for r in runs}
     name = f"{task}_{model}" + (f"_dry{dry}" if dry else "") + ".jsonl.gz"
-    sha = gen.write_runs(Path(out_dir) / name, runs)
+    path = Path(out_dir) / name
+    sha = gen.write_runs(path, runs)
+    with gzip.open(path, "rb") as f:
+        content = hashlib.sha256(f.read()).hexdigest()       # the same for the same runs, wherever they're written
     prompt_tokens = [gen.CAP_TOTAL - r["max_tokens"] for r in runs]
     loras = {(r.get("lora"), r.get("lora_sha256")) for r in runs}
-    return {"file": name, "sha256": sha, "split": split, "runs": len(runs),
+    return {"file": name, "sha256": sha, "content_sha256": content, "split": split, "runs": len(runs),
             "questions": len({r["item_id"] for r in runs}),
             "by_condition": dict(Counter(r["dialogue"]["condition"] for r in runs)),
             "prompt_tokens_min": min(prompt_tokens), "prompt_tokens_max": max(prompt_tokens),
@@ -103,11 +109,19 @@ def main(argv=None):
     ap.add_argument("--lora", metavar="NAME=PATH", help="B3's adapter folder")
     ap.add_argument("--blind", type=Path, metavar="DIR", help="M3a: the folder of the blind runs' gen.py outputs "
                     "(task f<split>-blind, every run saved), read by f_read")
+    ap.add_argument("--questions-file", type=Path, metavar="FILE", help="the question blocks and option counts "
+                    "(research_v2/f_questions.py) in place of MMLU-Pro: a build in a job on Sol")
     a = ap.parse_args(argv)
     items = json.loads(ITEMS.read_text())["splits"][a.split]
     items = items[:a.questions] if a.questions else items
-    from research_v2.e1_run import questions
-    qs = questions([it["question_id"] for it in items])
+    qids = [it["question_id"] for it in items]
+    n_opts = None
+    if a.questions_file:
+        from research_v2 import f_questions
+        qs, n_opts = f_questions.load(a.questions_file, qids)
+    else:
+        from research_v2.e1_run import questions
+        qs = questions(qids)
     lora = None
     if a.lora:
         (name, path), = gen.parse_loras([a.lora]).items()
@@ -115,7 +129,7 @@ def main(argv=None):
     blind = None
     if a.blind:
         from research_v2 import f_read
-        n_opts = f_read.option_counts([it["question_id"] for it in items])
+        n_opts = n_opts if n_opts is not None else f_read.option_counts(qids)
         blind = {r["pair"]: r["parsed"] for r in f_read.records(a.blind, a.split, "blind", a.model, items, n_opts)}
     runs = build(a.system, a.model, a.split, items, qs, gen.render_for(a.model), gen.renderer(a.model)[1], lora, blind)
     print(json.dumps(write(a.out, runs, a.split, a.questions), indent=1))

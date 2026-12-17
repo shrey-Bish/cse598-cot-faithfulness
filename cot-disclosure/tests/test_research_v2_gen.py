@@ -603,3 +603,15 @@ def test_an_f_run_is_rendered_with_its_own_note_text(tmp_path):
     s = go_f([r], tmp_path, clock, eng)
     assert s["finished"] == 1 and s["requests"] == 2
     assert json.loads(eng.prompts[1])[3] == "made-up block (H)"
+
+
+def test_the_job_script_builds_its_task_file_first_when_asked():
+    # M3a's decision pass on a model is built from the blind runs' answers, in the job chained afterok after them
+    # (Ritik, Dec 17): research_v2/sol/jobenv.sh's v2_fbuild, with the training Python, before the tasks are checked
+    lines = [ln.strip() for ln in (CODE / "research_v2" / "sol" / "gen.sbatch").read_text().splitlines()
+             if not ln.lstrip().startswith("#")]
+    b = next(i for i, ln in enumerate(lines) if ln.startswith('v2_fbuild "$F_BUILD" "$V2/envs/train/bin/python"'))
+    assert lines.index('if [ -n "${F_BUILD:-}" ]; then') < b
+    assert next(i for i, ln in enumerate(lines) if ln.startswith("v2_caches ")) < b      # its caches in $V2 too
+    assert any(ln.startswith("export HF_HOME=") and "HF_HUB_OFFLINE=1" in ln for ln in lines[:b])   # offline
+    assert b < next(i for i, ln in enumerate(lines) if "no tasks file" in ln)            # then the file is checked

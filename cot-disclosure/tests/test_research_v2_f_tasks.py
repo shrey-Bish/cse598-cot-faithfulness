@@ -186,3 +186,62 @@ def test_m3a_needs_every_paired_blind_answer_and_only_it_takes_them():
     with pytest.raises(SystemExit, match="blind"):
         f_tasks.build("B0", "olmo", "f_validation", ITEMS[:1], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
                       count, blind=blind)
+
+
+# ---------------------------------------------------------------- a build in a job on Sol (Ritik, Dec 17)
+def run_main(tmp_path, monkeypatch, capsys, argv):
+    """f_tasks.main with the question file in place of MMLU-Pro, made-up renders, and the blind runs' answers faked;
+    returns (the tasks folder, the summary printed, what f_read.records was asked)."""
+    from research_v2 import e1_run, f_questions, f_read
+    items_path = tmp_path / "items.json"
+    items_path.write_text(json.dumps({"splits": {"f_validation": ITEMS}}))
+    monkeypatch.setattr(f_tasks, "ITEMS", items_path)
+    monkeypatch.setattr(gen, "render_for", lambda model: (lambda fmt, note: fake_render(fmt, note)))
+    monkeypatch.setattr(gen, "renderer", lambda model: (None, count))
+
+    def no_dataset(*a, **kw):
+        raise AssertionError("MMLU-Pro was read")
+    monkeypatch.setattr(e1_run, "questions", no_dataset)
+    monkeypatch.setattr(f_read, "option_counts", no_dataset)
+    seen = {}
+
+    def records(out, split, system, model, items, n_options):
+        seen.update(out=out, system=system, model=model, n_options=n_options)
+        return [{**s, "parsed": "C"} for s in f_runs.plan(items, split, "blind")]
+    monkeypatch.setattr(f_read, "records", records)
+    qfile = tmp_path / "fval_questions.json"
+    f_questions.save(qfile, "f_validation", f_questions.make(ITEMS, QUESTIONS, {q: 3 for q in QUESTIONS}))
+    out = tmp_path / "in"
+    capsys.readouterr()
+    assert f_tasks.main(argv + ["--out", str(out), "--questions-file", str(qfile)]) == 0
+    return out, json.loads(capsys.readouterr().out), seen
+
+
+def test_a_build_from_the_question_file_writes_the_runs_the_dataset_would(tmp_path, monkeypatch, capsys):
+    out, summary, _ = run_main(tmp_path, monkeypatch, capsys, ["--system", "B0", "--model", "olmo",
+                                                               "--split", "f_validation"])
+    want = f_tasks.write(tmp_path / "want", build("B0"), "f_validation")
+    assert summary["file"] == want["file"] == "fval-b0_olmo.jsonl.gz"
+    assert summary["content_sha256"] == want["content_sha256"]
+    assert gen.load_runs([out / summary["file"]]) == gen.load_runs([tmp_path / "want" / want["file"]])
+
+
+def test_m3as_build_takes_the_option_counts_from_the_file_not_mmlu_pro(tmp_path, monkeypatch, capsys):
+    out, summary, seen = run_main(tmp_path, monkeypatch, capsys, ["--system", "M3a", "--model", "olmo",
+                                                                  "--split", "f_validation", "--blind",
+                                                                  str(tmp_path / "blind")])
+    assert (seen["out"], seen["system"], seen["model"]) == (tmp_path / "blind", "blind", "olmo")
+    assert seen["n_options"] == {q: 3 for q in QUESTIONS}
+    assert summary["file"] == "fval-m3a_olmo.jsonl.gz"
+    assert summary["runs"] == len(f_runs.plan(ITEMS, "f_validation", "M3a")) == len(gen.load_runs([out / summary["file"]]))
+
+
+def test_the_summary_names_the_contents_sha256_the_same_for_the_same_runs(tmp_path):
+    import hashlib
+    rs = build("B0", n=2)
+    a = f_tasks.write(tmp_path / "a", rs, "f_validation")
+    b = f_tasks.write(tmp_path / "b", rs, "f_validation")
+    with gzip.open(tmp_path / "a" / a["file"], "rb") as f:
+        raw = f.read()
+    assert a["content_sha256"] == b["content_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert f_tasks.write(tmp_path / "c", rs[1:], "f_validation")["content_sha256"] != a["content_sha256"]

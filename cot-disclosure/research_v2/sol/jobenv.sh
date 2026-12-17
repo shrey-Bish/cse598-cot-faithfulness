@@ -51,3 +51,21 @@ v2_unpack() {
     ls "$1"/part-*.tar.lz4 \
         | V2_UNPACK_TO=$2 xargs -P 8 -I{} bash -c 'set -o pipefail; lz4 -dc "$1" | tar -x -C "$V2_UNPACK_TO"' _ {}
 }
+
+# v2_fbuild <spec> <python>: a task file built in the job from an earlier job's outputs (Ritik, Dec 17: a successor
+# that needs no decision goes in at once, chained afterok after a job that checks itself). M3a's decision pass is built
+# from the blind runs' answers: research_v2/f_tasks.py, its arguments one a line in <spec> (blank lines and # lines
+# skipped), run from $V2 with <python> (the training environment: transformers for Olmo's token counts, offline) and
+# F's question file (research_v2/f_questions.py), since Sol's caches don't hold MMLU-Pro. Fails if the build fails, so
+# the job ends before its engines start.
+v2_fbuild() {
+    local spec=$1 py=$2 a
+    local args=()
+    [ -f "$spec" ] || { echo "refused: no build spec $spec" >&2; return 1; }
+    [ -x "$py" ] || { echo "refused: no Python $py for the build" >&2; return 1; }
+    while IFS= read -r a || [ -n "$a" ]; do
+        case "$a" in ""|"#"*) ;; *) args+=("$a") ;; esac
+    done < "$spec"
+    [ ${#args[@]} -gt 0 ] || { echo "refused: $spec has no arguments" >&2; return 1; }
+    "$py" cot-disclosure/research_v2/f_tasks.py "${args[@]}"
+}
