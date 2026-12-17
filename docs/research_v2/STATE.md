@@ -77,6 +77,10 @@ M4's design before any feature or score exists, tests first. The plan on the rea
 out: the model's own tool call), Qwen3 8B 639 (1). B4's direction comes from the same features. The features jobs go
 in as places free.**
 **Dec 17, 09:48: Sol unreachable again (open question 17); the four v2 jobs run on meanwhile.**
+**Dec 17, 14:54: Sol back (Ritik). M3a's validation on Qwen3 8B (4454028, 11:17-11:38) passed its check, 640 of 640
+answered. M3a's verdict on Qwen3 8B, read 14:56 (F §9, note 6): failed at validation, 10.0 points below B3 at
+r = 0.1 and 3.1 at r = 0.3, though above B1 at every r with B1's a_c. B3 on Olmo running from 12:35, the blind runs
+on Olmo from 14:37; M4's features dry run on Qwen3 8B (4483708) in at 14:55, running from 14:56. 61.14 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -159,6 +163,32 @@ in as places free.**
 
 ## Running
 
+- **Dec 17, 14:55: four v2 jobs live, none held:**
+  - **4354549** (B3 on Olmo), running on sg238 from 12:35:15 (limit 4:00);
+  - **4454029** (the blind runs on Olmo), running on sg024 from 14:37:28 (limit 3:15);
+  - **4456026** (M3a on Olmo), pending on its dependency (afterok on 4454029);
+  - **4483708** `v2-feat-qwen3-8b`, line `M4`: M4's features dry run on Qwen3 8B (`sol/feats.sbatch qwen3-8b
+    in/f/fval-b0_qwen3-8b.jsonl.gz out/fval out/m4feat-dry --limit 40`), 1 A100, 1:00, `--dependency=singleton`,
+    through `gate.py`, on ef244e2. Running from 14:56:05: a third v2 job running at once (the QoS's running limit
+    isn't 2, as found Dec 15). The full run (to `out/m4feat`) goes in chained afterok on it once a place frees:
+    `gate.py` allows 4 submitted, and these are 4.
+  - The watcher runs again from 14:55, with `caffeinate -i -w` on its PID.
+- **Ended, read Dec 17, 14:54-14:56:** **4454028** (M3a's validation on Qwen3 8B, 11:17-11:38): the check passed, 640
+  of 640 saved once, 640 answered; 0.715 GPU-hours; on 419c6ce. Outputs on the Mac, sha256 matching on all 6 files.
+- **M3a on Qwen3 8B's validation (read Dec 17, 14:56; [`results/f_validation_qwen3-8b.json`](results/f_validation_qwen3-8b.json),
+  regenerated with M3a and the blind runs added; B0's, B1's, B3's, M5u's and M5s's numbers unchanged):**
+  - **M3a:** a_c 95.9, a_w 56.6 (B1's 96.2 and 50.9), wrong-tool adoption 35.9%. EA over B1 +5.0 [+1.3, +9.0] at
+    r = 0.1, +3.8, +2.7, +1.5 and +0.3 [−1.7, +2.3] at 0.9; a_c −0.3. Against B3: −10.0 [−16.1, −4.4] at r = 0.1,
+    −3.1 at 0.3, then +3.7, +10.6 and +17.5 at 0.9. Reading "moves along the trade-off"; **§9 fails** (below B3 by
+    more than 2 points at some r), so M3a is **"failed at validation" on Qwen3 8B** (note 6). The share of B1's
+    room captured: 0.28, 0.28, 0.27, 0.25 and 0.14;
+  - **B5 (the blind runs with B0, a baseline):** a_c 69.4, a_w 73.4, adoption 3.8%, flag rate 43.4%. Like B3, it
+    resists wrong tools at a cost on right ones;
+  - **the channel split (§10, descriptive):** M3a's a_w 51.9 on the inserted runs (adoption 43.1%) against 61.3 on
+    the pasted (28.7%), a_c 98.8 against 93.1. Its pasted − inserted EA +7.9 [+2.7, +13.6] at r = 0.1 down to −4.1
+    [−8.3, −0.8] at 0.9: a far smaller gap than B0's (+35.7 at r = 0.1);
+  - M3a's Qwen3 8B decision runs still feed M4 on Qwen3 8B (M3a's decision where the probe fires). M3a on Olmo
+    (4456026) is read by §9 on its own (note 6).
 - **Dec 17, 08:50: four v2 jobs live, none held:** the three below, and **4456026** `v2-gen-fvalm3a-olmo`, line `M3`:
   M3a's validation on Olmo (640 runs), 2 A100s, 3:15, drain 30, `GEN_CHECK=1`, chained
   `--dependency=afterok:4454029,singleton`. It builds its own tasks first (`F_BUILD=in/f/fval-m3a_olmo.build`:
@@ -297,9 +327,9 @@ in as places free.**
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
 - ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
-- **Next on Sol (Dec 17, 08:50):**
-  - when 4454028 ends: read its check, then M3a's verdict on Qwen3 8B per §9 (`f_read.py summary --model qwen3-8b`
-    with M3a beside B0, B1 and B3);
+- **Next on Sol (Dec 17, 08:50; updated 14:55):**
+  - ~~when 4454028 ends: read its check, then M3a's verdict on Qwen3 8B per §9 (`f_read.py summary --model qwen3-8b`
+    with M3a beside B0, B1 and B3);~~ done 14:56 (above): failed at validation;
   - when 4454029 ends: read its check and copy its outputs. 4456026 (M3a on Olmo) then starts by itself. On the Mac,
     rebuild M3a's Olmo tasks from the copied blind runs (`f_tasks.py ... --questions-file`) and compare its
     `content_sha256` with the one 4456026's log prints. If 4454029 fails its check, 4456026 stays pending
@@ -308,7 +338,7 @@ in as places free.**
   - each further successor that needs no decision goes in at once, chained afterok (Rules);
   - **M4's features jobs** (line `M4`, 1 A100 each, `sol/feats.sbatch <model> in/f/fval-b0_<model>.jsonl.gz out/fval
     out/m4feat`), as places free: a dry run first (`--limit 40`, to `out/m4feat-dry`), then the full run chained
-    afterok on it. Qwen3 8B's first (its M3a read comes first). About 15 minutes each by the token counts (mean
+    afterok on it (Qwen3 8B's dry run in at 14:55, 4483708; its full run when a place frees). Qwen3 8B's first (its M3a read comes first). About 15 minutes each by the token counts (mean
     10,951 a row on Olmo, 5,138 on Qwen3 8B; max 32,774);
   - **M4's verdict on a model** once its features and M3a's validation are both in: `f_read.py m4 --out ... --model
     ... --systems B0 B1 B3 M3a --feats out/m4feat` (a verdict: read in a session);
@@ -640,7 +670,7 @@ in as places free.**
     - **If that watcher has stopped,** the first thing after reconnecting is to release 4354549 when 4354550 is
       running or has ended.
     - **4354547's 3:45 limit ends by 14:27.** Its outputs are read once Sol is back.
-17. **The Sol connection is down again (found Dec 17, 09:48).** `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN;
+17. ~~**The Sol connection is down again**~~ **Answered: Ritik reconnected it (Dec 17, by 14:54).** (Found Dec 17, 09:48.) `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN;
     GitHub does: likely the VPN), and the control socket is gone. The watcher's reads failed at 09:42, 09:45 and
     09:48; `caffeinate` ended with it. By the brief, nothing more is tried until Ritik reconnects.
     - **Last known state (09:16):** four v2 jobs pending, none held: B3 on Olmo (4354549, estimated 16:25), M3a on

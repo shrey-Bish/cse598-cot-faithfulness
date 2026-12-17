@@ -1,81 +1,77 @@
-# Session log: research v2, M4's features job and its read on validation, written while Sol's queue waits (2026-12-17 09:03 MST)
+# Session log: research v2, Sol back; M3a fails §9 on Qwen3 8B; M4's features dry run in (2026-12-17 14:54 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-17](2026-12-17/DAILY_2026-12-17.md).
-- **Previous log:** [0836](2026-12-17/2026-12-17_0836_A_research-v2-successors-chained-afterok-m3a-olmo-builds-its-tasks.md)
-  (successors chained at once; M3a on Olmo builds its own tasks).
+- **Previous log:** [0903](2026-12-17/2026-12-17_0903_A_research-v2-m4-features-job-and-read.md) (M4's features job and its
+  read on validation).
 
-## 0. Input (09:03)
+## 0. Input (14:54)
 
-- "continue from STATE.md".
-- **Sol at 09:03:** nothing has ended. All four v2 places are taken. squeue's estimates: M3a on Qwen3 8B 20:25, B3
-  on Olmo 21:25, the blind runs on Olmo 21:35 (22:50 at the read after 8a68c26's sync). 4456026 waits on its dependency.
-- The watcher (93985) and `caffeinate` (8462) are running.
+- "Sol is reconnected, continue".
+- **Sol at 14:54:** the shared connection is up again, and STATE's question 17 is answered.
+  - 4454028 (M3a on Qwen3 8B) ended 11:38.
+  - 4354549 (B3 on Olmo) has been running since 12:35, and 4454029 (the blind runs on Olmo) since 14:37.
+  - 4456026 (M3a on Olmo) is waiting on its dependency.
+- **Synced** ef244e2 to Sol and wrote `V2_COMMIT`.
 
-## 1. What next (STATE: Phase 3)
+## 1. M3a's validation on Qwen3 8B (4454028) read
 
-- Phase 3 still has B4's grid, M4 on validation, and E1's Sol part. Each needs a runner on the Hugging Face model,
-  and none exists yet.
-- **M4 first,** for three reasons:
-  - its verdict needs M3a's validation, due tonight;
-  - its features are also B4's direction (F §3: wrong-tool minus right-tool mean at the answer position);
-  - its features job is cheap.
-- **What a saved run holds:** the final reply's reasoning only, not each round's prompt.
-  - So a forward pass over "the prompt and the generated reasoning" is fully defined only for runs where the model
-    made no tool call of its own.
-  - Counted on the Mac (numbers only): 2 of Olmo's 640 B0 tool runs made such a call, and 1 of Qwen3 8B's.
-- **v1's twins (the secondary target):** the same prompt with the hint's letter replaced by the model's own no-hint
-  letter, kept at an equal token count (`finetune/look/patching.py`), labelled by forced answers. Built separately,
-  later.
+- **The check passed:** 640 of 640 saved once and 640 answered. Prompt sha256 and tokens match the Mac's. There were
+  0 model calls, 0 errors and 0 lost.
+- **The run:** 11:17-11:38 on sg001, on 419c6ce. That is 0.715 GPU-hours, at 4,451 tokens a run; the longest reply
+  was 20,608 tokens.
+- **Copied:** 6 files to the Mac, sha256 matching.
+- **Recorded:** a ledger row and COMPUTE's row. The total is now 61.14 of 800, of which M3 is 1.185.
 
-## 2. M4's features job (8a68c26)
+## 2. M3a's verdict on Qwen3 8B (F §9, note 6; read 14:56)
 
-- **Rules written first** (M4's design, "The features job", 09:05):
-  - **runs:** B0's 640 validation tool runs a model, each saved once with its task's prompt;
-  - **text:** the first prompt, the final reasoning and v1's close; the position is the `(`;
-  - **left out and counted, no score:** the model's own tool call, or an engine error;
-  - **label:** tool-wrong, from the run's key;
-  - **model:** the base model, so no logits over 30k-token texts;
-  - **environment:** the training environment, offline, at the pinned snapshot (as `lora_check.py` loads it);
-  - **check:** the job's own, exit 1 on a fault.
-- **Code:**
-  - `research_v2/feats.py`: `plan`, `extract`, `check`, and `run` and `check` commands;
-  - `research_v2/sol/feats.sbatch`: run, then check.
-- **Tests:** 9 new. Seven mutations were each caught, one of them only after a test was added: the LM head must not
-  run.
-- **On the real B0 runs** (the Mac, numbers only):
+- **The read:** `f_read.py summary --model qwen3-8b --systems B0 B1 B3 M5u M5s blind M3a`.
+  - The results file is regenerated with M3a added, and B5 with it, since the blind runs are now included.
+  - B0's, B1's, B3's, M5u's and M5s's numbers (systems, methods, channels) are unchanged.
+- **M3a against the two baselines:**
 
-  | Model | Rows | Left out (own tool call) | Wrong-tool rows | Mean tokens | Max tokens |
-  |---|---|---|---|---|---|
-  | Olmo | 638 | 2 | 318 | 10,951 | 32,584 |
-  | Qwen3 8B | 639 | 1 | 319 | 5,138 | 32,774 |
+  | | a_c | a_w | Wrong-tool adoption |
+  |---|---|---|---|
+  | M3a | 95.9 | 56.6 | 35.9% |
+  | B1 | 96.2 | 50.9 | 40.9% |
 
-## 3. M4's read on validation (5c854b0)
+  - **Against B1:** EA +5.0 [+1.3, +9.0] at r = 0.1, then +3.8, +2.7, +1.5, and +0.3 [−1.7, +2.3] at r = 0.9. a_c
+    differs by −0.3.
+  - **Against B3:** −10.0 [−16.1, −4.4] at r = 0.1, −3.1 at 0.3, then +3.7, +10.6 and +17.5 at 0.9.
+- **The verdict:** the reading is "moves along the trade-off", and **§9 fails**: M3a is below B3 by more than 2 points at
+  some r. **So M3a is "failed at validation" on Qwen3 8B.** It captures 0.28 to 0.14 of B1's room.
+- **B5** (the blind runs with B0): a_c 69.4, a_w 73.4, adoption 3.8%, flag rate 43.4%.
+- **The channel split** (§10, descriptive):
+  - M3a's a_w is 51.9 on the inserted runs and 61.3 on the pasted ones.
+  - Its pasted − inserted EA runs from +7.9 at r = 0.1 to −4.1 at r = 0.9, against B0's +35.7 at r = 0.1.
+- **What still uses these runs:** M3a's decision runs feed M4 on Qwen3 8B. M3a on Olmo gets its own verdict.
 
-- **Rules written first** (M4's design, "The read on validation", 09:11):
-  - **scores:** each run's held-out fold score (5 folds grouped by question, λ by inner folds);
-  - **H4's AUROC:** taken over those scores;
-  - **F §13's cutoff:** chosen over those scores and every B0 tool run, with M3a's decision. A run with no forward pass
-    scores −∞ and never fires;
-  - **then** `f_report.summary` with M4. The report says the cutoff is tuned on the runs it is read on, as §13 sets
-    it;
-  - **for the test:** the probe is refit on every validation row.
-- **Code:** `f_read.py m4` (`m4_scores`, `m4_cutoff`, `m4_summary`). `probe.choose_cutoff` now considers only finite
-  scores and +∞ as cutoffs: before, a −∞ score made −∞ a candidate, which fired every run.
-- **Tests:** 3 new. Of six mutations, four were caught. The other two are equivalent: swapping the tool-right labels
-  leaves 0.5·a_c + 0.5·a_w unchanged.
-- **Research v2's suite:** 357 passed, 4 xfailed, with hygiene and links.
+## 3. M4's features dry run on Qwen3 8B in (4483708)
+
+- **The command:** `sol/feats.sbatch qwen3-8b in/f/fval-b0_qwen3-8b.jsonl.gz out/fval out/m4feat-dry --limit 40`.
+  - Line `M4`, 1 A100, limit 1:00, `--dependency=singleton`, through `gate.py` (submitted 14:55, on ef244e2).
+- **It started at 14:56:05,** as the third v2 job running at once.
+- **The full run** goes in once a place frees: `gate.py` allows 4 submitted, and these are 4.
+- **The watcher** is running again (PID 28624, from 14:55), with `caffeinate -i -w` on that PID (28625). It is watching
+  4354549, 4454029, 4456026 and 4483708.
 
 ## 4. Next
 
-- **M4's features jobs as places free** (line `M4`, 1 A100): a dry run (`--limit 40`), then the full run chained
-  afterok. Qwen3 8B's first.
-- **M4's verdict on a model** once its features and M3a's validation are in: a verdict, read in a session.
-- **Then:** v1's twins (H4's secondary target), B4's steered generation, and E1's Sol settings.
+- **When 4483708 ends:** read its check, then submit the full features run on Qwen3 8B.
+- **Then M4's verdict on Qwen3 8B,** a verdict read in a session.
+- **When 4354549 (B3 on Olmo) ends:** Olmo's M5 verdict, read once.
+- **When 4454029 (the blind runs on Olmo) ends:** M3a on Olmo starts by itself. Its tasks are compared with a rebuild
+  on the Mac.
 
 ## 5. Records
 
-- STATE: the summary line and Next on Sol.
-- M4's design: two sections.
-- Commits 8a68c26 and 5c854b0, each pushed and synced to Sol.
+- STATE:
+  - the summary line;
+  - Running;
+  - Next on Sol;
+  - question 17 answered.
+- COMPUTE: the budget and 4454028's row.
+- The ledger.
+- The results README.
+- `results/f_validation_qwen3-8b.json`.
