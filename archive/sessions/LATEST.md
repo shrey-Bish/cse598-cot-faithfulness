@@ -1,91 +1,68 @@
-# Session log: research v2, Sol back; B3 was held past its point and its queue age reset; M3a's dry runs in; M5u on Olmo and the blind runs on Qwen3 8B read in (2026-12-16 15:09 MST)
+# Session log: research v2, Sol answering again; M3a's dry runs and M5s on Olmo read; M3a's validation on Qwen3 8B and the blind runs on Olmo in (2026-12-17 08:27 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
-- **Daily:** [DAILY_2026-12-16](2026-12-16/DAILY_2026-12-16.md).
-- **Previous log:** [1049](2026-12-16/2026-12-16_1049_A_research-v2-queue-reordered-by-hold-channel-split-beside-e1.md) (the
-  queue reordered by hold and release).
+- **Daily:** [DAILY_2026-12-17](2026-12-17/DAILY_2026-12-17.md).
+- **Previous log:** [1509](2026-12-16/2026-12-16_1509_A_research-v2-sol-back-b3-held-past-its-point-m3a-dry-runs-in.md)
+  (Dec 16: Sol back; M3a's dry runs in).
 
-## 0. Input (15:09)
+## 0. Input (08:27)
 
-- "Sol is reconnected, continue".
-- At 15:10:03 there was no control socket yet, and a plain connection was refused. By 15:11:01 the master was
-  running.
+- No prompt. The queue watcher had stopped after three failed reads: "Sol not answering x3", at Dec 16, 17:14, 18:16
+  and 18:20. The gaps between them are longer than its 3 minutes, so the Mac was likely asleep.
+- At 08:27 the shared connection was up, and a read with a 60 s limit answered.
 
-## 1. What happened while Sol was out
+## 1. What ended overnight
 
-- **Both ended with exit 0, with their checks passed:**
-  - 4354550, the blind runs on Qwen3 8B: ran 11:57:02-12:40:05;
-  - 4354547, M5u on Olmo: ran 10:42:16-13:15:59.
-- **B3 (4354549) stayed held from 11:57 to 15:11, past its point.**
-  - The release watcher's only logged failures were at 11:40:08 and 14:54:54. Between them it logged nothing, which
-    it does only while waiting on a call. So one ssh through the dead shared connection most likely hung for about
-    three hours, without failing.
-  - The queue watcher hung the same way, and reported "Sol not answering x3" only at 15:06.
-  - **Fix:** the new queue watcher kills each ssh after 60 s (a perl alarm, tested).
-- **Releasing B3 at 15:11:33 reset its queue age.** Slurm set its EligibleTime and AccrueTime to 15:11:35, against
-  its 08:53:22 submission. sprio then gave it an age factor of 281.
-  - So the hold cost B3 its ~6.3 hours of age, as well as the 3 hours held past its point.
-  - Its fair-share factor also fell from 18.55M to 15.44M. That comes from today's runs and applies to every v2 job.
-  - **squeue's estimated start for B3:** 15:44 at 10:50, before any hold; Dec 17, 07:05 at 15:13. The hold, the age
-    reset, the lower fair share and a busier cluster can't be told apart.
+- **All three exited 0, with their checks passed, on 0dab240:**
+  - **4378743,** M3a's dry run on Qwen3 8B (Dec 16, 16:52:25-16:59:39): 40 of 40 saved once, 40 answered;
+  - **4378744,** M3a's dry run on Olmo (Dec 16, 17:01:05-17:22:01): 40 of 40, 40 answered;
+  - **4354548,** M5s's validation on Olmo (Dec 17, 01:49:04-03:43:29): 640 of 640, 638 answered, 2 at the cap.
+- **The watcher didn't report 4378743's end at 16:59.** Its reads failed from 17:14, and the Mac was likely asleep
+  before that. So M3a's validation on Qwen3 8B went in about 15.5 hours after its dry run ended.
+- **14 files copied to the Mac,** sha256 matching Sol's: the outputs, the checks, the shard records and the three
+  logs.
+- **M5s on Olmo isn't read for M5's verdict yet.** Olmo's verdict is read once, with B3's runs, which are still
+  pending.
 
-## 2. The queue (15:11-15:14)
+## 2. Submitted, 08:29, through `gate.py`
 
-- **15:11:33: 4354549 (B3) released.** The release watcher was stopped first (by its task id).
-- **15:12: M3a's dry runs submitted,** both through `gate.py` on line `M3`:
-  - 4378743 `v2-gen-fdrym3a-qwen3-8b`: 1 A100, 0:45, drain 10;
-  - 4378744 `v2-gen-fdrym3a-olmo`: 1 A100, 1:30, drain 15;
-  - both `GEN_CHECK=1`, out `out/fdry`;
-  - the task files' sha256 on Sol are equal to the Mac's;
-  - Sol's tree synced to 30c97cb first.
-- **15:14:25: 4354548 (M5s) released.** A release resets age, so M5s now ranks below M3a's dry runs, which became
-  eligible at 15:12:13. Priority alone keeps the order B3 > M3a's dry runs > M5s, and no job is held.
-- **squeue's estimated starts at 15:14:**
+- **4454028** `v2-gen-fvalm3a-qwen3-8b`, line `M3`: M3a's validation on Qwen3 8B.
+  - 640 runs, 2 A100s, limit 1:00, drain 10, `GEN_CHECK=1`, out `out/fval`.
+  - The task file's sha256 is `4654add1…` on both sides.
+  - Sized from its dry run: 5,406 tokens a run, against the blind dry run's 10,102, whose validation took 43 minutes.
+    So about 25 minutes.
+- **4454029** `v2-gen-fvalblind-olmo`, line `Bval`: the blind runs' validation on Olmo.
+  - 640 runs, 2 A100s, limit 3:15, drain 30.
+  - The task file's sha256 is `60c4bf11…` on both sides.
+  - Its dry run's 12,319 tokens a run are about M5s's 12,176, whose validation took 1:54.
+- **The gate said:** "Live: 1 (0 running), 8 GPU-hours requested" before the first; "Live: 2 (0 running), 10" before
+  the second.
+- **The queue at 08:29:08:** B3 (4354549) estimated 18:18 today (07:05 at 15:14 yesterday); both new jobs with no
+  estimate yet. By age the two rank below B3, so Ritik's order (Dec 16, 10:49) holds without a hold.
+- **The class QoS's 960 running GPU-minutes:** B3 with the blind runs on Olmo is 870; B3 with M3a is 600.
 
-  | Job | Run | Estimated start |
-  |---|---|---|
-  | 4378743 | M3a's dry run, Qwen3 8B | 18:03 |
-  | 4378744 | M3a's dry run, Olmo | Dec 17, 06:40 |
-  | 4354549 | B3, Olmo | Dec 17, 07:05 |
-  | 4354548 | M5s, Olmo | not given |
+## 3. Compute
 
-- **A new queue watcher is running,** with the 60 s limit on each call.
+- **The ledger:** 45 rows, 60.425 GPU-hours.
+  - 4378743: 0.121 (1 A100, 434 s);
+  - 4378744: 0.349 (1 A100, 1,256 s);
+  - 4354548: 3.814 (2 A100s, 6,865 s).
+- **Lines:** M5 12.868 of 150; M3 0.470 of 150; Bval 16.938.
+- **COMPUTE's rows** have each job's engine start-up, tokens per second, tokens a run and MaxRSS.
 
-## 3. The two ended jobs read in (15:12-15:14)
+## 4. Next
 
-- **12 files copied to the Mac,** sha256 matching Sol's: the outputs, the checks, the shard records and the two
-  Slurm logs.
-- **4354547, M5u's validation on Olmo:** the check passed.
-  - 640 of 640 saved once; prompt sha256 and tokens equal to the Mac's.
-  - 635 answered, 5 at the cap; 0 errors.
-  - Ran on 35ce390. 5.124 GPU-hours.
-- **4354550, the blind runs' validation on Qwen3 8B:** the check passed.
-  - 640 of 640 saved once; 639 answered, 1 at the cap.
-  - Ran on f9cb9b6. 1.435 GPU-hours.
-- **The ledger:** 56.14 of 800 GPU-hours; M5 9.054 of its 150; Bval 16.938.
-- **COMPUTE:** both job rows, the budget table, and the hold rule (below).
+- **When 4454028 ends:** read its check, then M3a's verdict on Qwen3 8B per §9, with M3a beside B0, B1 and B3.
+- **When 4454029 ends:** read its check, then build M3a's validation tasks on Olmo from its answers
+  (`f_tasks.py --system M3a --blind DIR`), copy them to Sol with sha256 checked, and submit them (line `M3`).
+- **When 4354549 (B3 on Olmo) ends:** Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3, and the channel split
+  beside M5u.
+- **The rule kept:** no new combinations in the pre-registered study (Ritik, Dec 16).
 
-## 4. M3a's validation tasks on Qwen3 8B (15:15)
+## 5. Files
 
-- **`f_tasks.py --system M3a --model qwen3-8b --split f_validation --blind results/research_v2/sol_out/fval`:**
-  - 640 runs over 80 questions (320 inserted, 320 pasted), from the blind runs' 640 answers;
-  - one blind run had no answer, and its pair carries M3a's "no answer" note;
-  - `gen.check_dialogues` passed.
-- **On Sol** in `in/f/`, sha256 `4654add1…` on both sides.
-- **It goes in only after M3a's dry run on Qwen3 8B (4378743) passes.**
-
-## 5. The hold rule, amended
-
-- **In COMPUTE:** a hold resets the held job's queue age on release.
-  - So hold a job only when the order matters more than its age.
-  - A job released after another is submitted ranks below it by age, so releasing is itself a way to set an order.
-  - A watcher that releases a job must not hang. Each call gets a hard time limit.
-- **The Sol memory** records the same.
-
-## 6. Next
-
-- **When 4378743 ends:** read its check, then gate and submit M3a's validation on Qwen3 8B (line `M3`).
-- **The blind runs' validation on Olmo** goes in when a place frees. The 4 places are taken now: B3, the two M3a dry
-  runs and M5s.
-- **Olmo's M5 verdict** needs M5s's and B3's Olmo runs. Both are estimated for Dec 17.
+- [`docs/research_v2/STATE.md`](../../docs/research_v2/STATE.md): the summary line, Running and Next on Sol.
+- [`docs/research_v2/COMPUTE.md`](../../docs/research_v2/COMPUTE.md): the budget and three job rows.
+- `cot-disclosure/research_v2/sol/ledger.tsv`: three rows.
+- Gitignored: `cot-disclosure/results/research_v2/sol_out/fdry/` (8 files) and `sol_out/fval/` (6 files).

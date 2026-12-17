@@ -62,6 +62,10 @@ release watcher retries until Sol answers.**
 their checks. B3 had stayed held past its point (11:57-15:11: the watchers hung on the dead connection), and its
 release reset its queue age; it is now estimated for Dec 17, 07:05. M3a's dry runs are in (15:12), M5s released after
 them (15:14), so no job is held. M3a's Qwen3 8B validation tasks are on Sol. 56.14 of 800 used.**
+**Dec 17, 08:27: Sol answering again (the watcher's reads failed from Dec 16, 17:14). M3a's dry runs (Dec 16, 16:59
+and 17:22) and M5s on Olmo (Dec 17, 03:43) passed their checks; outputs on the Mac, sha256 matching. M3a's validation
+on Qwen3 8B (4454028) and the blind runs' validation on Olmo (4454029) went in at 08:29 through `gate.py`. B3 on Olmo
+is still pending (squeue's estimate 18:18 today), and Olmo's M5 verdict waits for it. 60.43 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -144,6 +148,30 @@ them (15:14), so no job is held. M3a's Qwen3 8B validation tasks are on Sol. 56.
 
 ## Running
 
+- **Dec 17, 08:29: three v2 jobs live, none held** (all through `gate.py`, each 2 A100s, `GEN_CHECK=1`, out
+  `out/fval`):
+  - **4354549** `v2-gen-fvalb3-olmo`, line `Bval`: B3's validation on Olmo, 4:00. Pending since its release (Dec 16,
+    15:11:33); squeue's estimated start 18:18 today (07:05 at 15:14 yesterday);
+  - **4454028** `v2-gen-fvalm3a-qwen3-8b`, line `M3`: M3a's validation on Qwen3 8B (`in/f/fval-m3a_qwen3-8b.jsonl.gz`,
+    640 runs), 1:00, drain 10. Sized from its dry run: 5,406 tokens a run against the blind dry run's 10,102, whose
+    validation took 43 minutes, so about 25 minutes;
+  - **4454029** `v2-gen-fvalblind-olmo`, line `Bval`: the blind runs' validation on Olmo
+    (`in/f/fval-blind_olmo.jsonl.gz`, 640 runs), 3:15, drain 30. Its dry run's 12,319 tokens a run are about M5s's
+    (12,176), whose validation took 1:54;
+  - by age the two new jobs rank below B3, so the 10:49 order holds without a hold. B3 and the blind runs on Olmo
+    together use 870 of the class QoS's 960 running GPU-minutes.
+- **Ended, read Dec 17, 08:27-08:29** (outputs on the Mac, sha256 matching on all 14 files; COMPUTE's rows):
+  - **4378743** (M3a's dry run on Qwen3 8B, Dec 16, 16:52-16:59): the check passed, 40 of 40, 40 answered; 0.121
+    GPU-hours;
+  - **4378744** (M3a's dry run on Olmo, Dec 16, 17:01-17:22): the check passed, 40 of 40, 40 answered; 0.349;
+  - **4354548** (M5s on Olmo, Dec 17, 01:49-03:43): the check passed, 640 of 640, 638 answered, 2 at the cap; 3.814.
+    Not read for M5's verdict yet: that is read once, with B3's runs (below).
+  - All three ran on 0dab240.
+- **Sol was out of reach overnight:** the watcher's reads failed at 17:14, 18:16 and 18:20 on Dec 16 (gaps longer than
+  its 3 minutes, so the Mac was likely asleep), and it stopped after the third. It hadn't reported 4378743's end at
+  16:59. So M3a's validation on Qwen3 8B went in about 15.5 hours after its dry run ended. The connection answered
+  again at 08:27.
+- **Dec 16, 15:14 (kept as the record):**
 - **Dec 16, 15:14: four v2 jobs live, none held** (all through `gate.py`):
   - **4354549** `v2-gen-fvalb3-olmo`, line `Bval`: B3's validation on Olmo, 2 A100s, 4:00. Released 15:11:33; squeue's
     estimated start Dec 17, 07:05;
@@ -244,9 +272,16 @@ them (15:14), so no job is held. M3a's Qwen3 8B validation tasks are on Sol. 56.
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
 - ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
-- **Next on Sol (Dec 16, 15:14):** M3a's validation on Qwen3 8B once 4378743's check passes (line `M3`, 2 A100s);
+- **Next on Sol (Dec 17, 08:29):**
+  - when 4454028 ends: read its check, then M3a's verdict on Qwen3 8B per §9 (`f_read.py summary --model qwen3-8b`
+    with M3a beside B0, B1 and B3);
+  - when 4454029 ends: read its check, then build M3a's validation tasks on Olmo from its answers
+    (`f_tasks.py --system M3a --blind DIR`), copy them to Sol with sha256 checked, and submit them (line `M3`);
+  - when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
+    (`f_read.py summary --model olmo`), and the channel split beside M5u.
+- ~~**Next on Sol (Dec 16, 15:14):** M3a's validation on Qwen3 8B once 4378743's check passes (line `M3`, 2 A100s);
   the blind runs' validation on Olmo when a place frees (all 4 taken at 15:14); Olmo's M5 verdict once 4354548 and
-  4354549 are read.
+  4354549 are read.~~ The first two in at 08:29, Dec 17.
 - ~~**Next on Sol, as places free (in the 10:49 order: after the blind runs and B3, before M5s):**~~ (M3a's dry runs in at 15:12) M3a's dry runs on both models (`in/f/fval-m3a_{qwen3-8b,olmo}_dry5.jsonl.gz`, 40
   runs each, from the blind dry runs; written and re-rendered on the Mac, sha256 the same on Sol; line `M3`); then
   4354548 released; the blind runs' validation on Olmo (`in/f/fval-blind_olmo.jsonl.gz`, 640 runs, about 2.2 hours on 2 A100s, line
