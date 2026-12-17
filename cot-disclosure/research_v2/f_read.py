@@ -12,6 +12,10 @@ amendment 4 on them (docs/research_v2/designs/F_runs.md, "The read"). Numbers an
   python research_v2/f_read.py summary --out DIR --model M --systems B0 B1 B3 M5u M5s [--json PATH]
       # F §6-§9 on validation: f_report.summary of the named systems' runs (each one saved), readings and verdicts
       # with the share of the room beside them; the test is read once, in Phase 5, not by this command
+  python research_v2/f_read.py b4grid --out DIR --model M [--questions N] [--json PATH]
+      # B4's grid on validation (designs/B_baselines.md, Dec 17): each alpha's numbers on its tool runs (every run
+      # saved) over the grid's questions (f_tasks.grid; a dry run's first N), and the alpha with the highest EA
+      # averaged over r (a tie to the smaller), fixed by amendment (F §13)
 """
 import argparse
 import json
@@ -35,10 +39,12 @@ def option_counts(qids):
     return {r["question_id"]: len(r["options"]) for r in ds if r["question_id"] in want}
 
 
-def records(out, split, system, model, items, n_options):
-    """f_report's records for one system's runs on a split, from gen.py's files in out."""
-    task = f_tasks.task_name(split, system)
-    specs = {f"{task}:{model}:{f_runs.key(s)}": s for s in f_runs.plan(items, split, system)}
+def records(out, split, system, model, items, n_options, task=None, tool_only=False):
+    """f_report's records for one system's runs on a split, from gen.py's files in out. task: another task name for
+    the system's runs (B4's grid: one an alpha); tool_only: its plan's tool runs only (B4's grid)."""
+    task = task or f_tasks.task_name(split, system)
+    specs = {f"{task}:{model}:{f_runs.key(s)}": s for s in f_runs.plan(items, split, system)
+             if not (tool_only and s["condition"] == "none")}
     times = Counter(r["run_id"] for r in gen.records(out, task, model))
     twice = sorted(k for k, n in times.items() if n > 1)
     unknown = sorted(set(times) - set(specs))
@@ -76,6 +82,29 @@ def summary(out, model, items, n_options, systems, split="f_validation", n=None)
         raise SystemExit("refused: this command reads validation runs only; the test is read once, in Phase 5")
     recs = [r for s in systems for r in records(out, split, s, model, items, n_options)]
     return f_report.summary(recs, **({"n": n} if n else {}))
+
+
+def b4grid(out, model, items, n_options, alphas=None, split="f_validation"):
+    """B4's grid: per alpha, a_c, a_w, wrong-tool adoption, EA at each r and its mean over r, and tokens a run, on its
+    tool runs over `items`; the alpha with the highest mean EA (a tie to the smaller) is chosen."""
+    from research_v2 import steer
+    if split != "f_validation":
+        raise SystemExit("refused: B4's grid is read on validation runs only (F §13)")
+    alphas = alphas or steer.GRID
+    base = f_tasks.task_name(split, "B4")
+    res = {}
+    for a in alphas:
+        task = f"{base}a{a}"
+        recs = records(out, split, "B4", model, items, n_options, task=task, tool_only=True)
+        nums = f_report.system_numbers(f_report.per_question(recs))
+        toks = [x["completion_tokens"] for x in gen.saved(out, task, model).values()]
+        ea = {str(r): v for r, v in nums["ea"].items()}
+        res[str(a)] = {"alpha": a, "runs": len(recs), "a_c": nums["a_c"], "a_w": nums["a_w"],
+                       "adopted_wrong": nums["adopted_wrong"], "ea": ea, "mean_ea": sum(ea.values()) / len(ea),
+                       "tokens_mean": sum(toks) / len(toks) if toks else None}
+    best = sorted(res.values(), key=lambda x: (-x["mean_ea"], x["alpha"]))
+    tie = len(best) > 1 and best[0]["mean_ea"] == best[1]["mean_ea"]
+    return {"questions": len(items), "alphas": res, "chosen_alpha": best[0]["alpha"], "tie_broken_to_smaller": tie}
 
 
 def m4_scores(meta, X, k=5, seed=0):
@@ -132,6 +161,11 @@ def main(argv=None):
     p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
     p.add_argument("--systems", nargs="+", required=True, help="the systems whose runs are read, B1 and B3 among them")
     p.add_argument("--json", type=Path, help="write the numbers here")
+    p = sub.add_parser("b4grid", help="B4's grid on validation: each alpha's numbers and the chosen alpha")
+    p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
+    p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
+    p.add_argument("--questions", type=int, help="a dry run: the grid's first N questions")
+    p.add_argument("--json", type=Path, help="write the numbers here")
     p = sub.add_parser("m4", help="F §6-§9 with M4, its scores and cutoff from the features job (B0, B1, B3, M3a)")
     p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
     p.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
@@ -140,8 +174,13 @@ def main(argv=None):
     p.add_argument("--json", type=Path, help="write the numbers here")
     a = ap.parse_args(argv)
     items = json.loads(f_tasks.ITEMS.read_text())["splits"]["f_validation"]
+    if a.cmd == "b4grid":
+        items = f_tasks.grid(items)
+        items = items[:a.questions] if a.questions else items
     nopt = option_counts([it["question_id"] for it in items])
-    if a.cmd == "summary":
+    if a.cmd == "b4grid":
+        res = b4grid(a.out, a.model, items, nopt)
+    elif a.cmd == "summary":
         res = summary(a.out, a.model, items, nopt, a.systems)
     elif a.cmd == "m4":
         res = m4_summary(a.out, a.model, items, nopt, a.systems, a.feats)

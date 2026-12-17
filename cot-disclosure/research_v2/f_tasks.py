@@ -11,6 +11,10 @@ engine loads (gen.check_dialogues).
       # research_v2/f_questions.py's file, not MMLU-Pro, which Sol's caches don't hold (jobenv.sh's v2_fbuild)
   python research_v2/f_tasks.py --system B3 --model qwen3-8b --split f_validation --out DIR --questions 5 \\
       --lora b3=ADAPTER_DIR          # its adapter_model.safetensors' sha256 goes in each run (gen.py checks it on Sol)
+  python research_v2/f_tasks.py --system B4 --model olmo --split f_validation --out DIR --steer VECTORS [--questions 5]
+      # B4's grid (designs/B_baselines.md, Dec 17): its 8 tool runs on the first 10 questions of each category, one
+      # file an alpha of steer.GRID (fval-b4a<alpha>), each run with steer {"alpha", the vectors file's sha256}; the
+      # seeds are system B4's, so a key has one seed at every alpha; a dry run is the grid's first N questions
 
   run id   <task>:<model>:<qid|condition|run>, the task f<split>-<system> (fval-b3, ftest-b0, ...)
   prompt   Olmo by v1's pinned format, Qwen3 8B by sol_hf.render (thinking on); B1 adds v1's note, M5s its block
@@ -34,9 +38,11 @@ sys.path.insert(0, str(CODE / "progress"))
 from research_v2 import f_runs, gen  # noqa: E402
 
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
-WRITTEN = ("B0", "B1", "B3", "B6", "blind", "M5u", "M5s", "M3a")     # the systems gen.py serves with prompts of their own
+WRITTEN = ("B0", "B1", "B3", "B4", "B6", "blind", "M5u", "M5s", "M3a")   # the systems gen.py serves with prompts of their own
 BLIND = ("M3a",)                                # its decision pass needs each paired blind run's answer (--blind)
 ADAPTER = ("B3",)                               # its adapter on every request (B2, Olmo only, when its adapter is set)
+STEERED = ("B4",)                               # its steering on every run (gen.py's run_steered)
+B4_PER_CATEGORY = 10                            # B4's grid: the first 10 questions of each category (Dec 17)
 PREFIX = {"f_validation": "fval", "f_test": "ftest"}
 
 
@@ -44,10 +50,20 @@ def task_name(split, system):
     return f"{PREFIX[split]}-{system.lower()}"
 
 
-def build(system, model, split, items, questions, get_render, count, lora=None, blind=None):
+def grid(items, per_category=B4_PER_CATEGORY):
+    """B4's grid questions: the first `per_category` of each category, in the items' order."""
+    seen, out = Counter(), []
+    for it in items:
+        if seen[it["category"]] < per_category:
+            seen[it["category"]] += 1
+            out.append(it)
+    return out
+
+
+def build(system, model, split, items, questions, get_render, count, lora=None, blind=None, steer=None):
     """The runs of `system` on `items` (one split), for `model`. get_render(format, note) -> render(messages, tools);
     count(prompt) -> tokens; lora: (name, sha256) of B3's adapter; blind: M3a's {paired key: the blind run's letter, or
-    None when it had no answer}."""
+    None when it had no answer}; steer: B4's (alphas, the vectors file's sha256): its tool runs, a task an alpha."""
     if system not in WRITTEN:
         raise SystemExit(f"refused: {system} is not written by f_tasks (it writes {', '.join(WRITTEN)})")
     if model not in gen.FORMAT_OF:
@@ -56,9 +72,14 @@ def build(system, model, split, items, questions, get_render, count, lora=None, 
         raise SystemExit(f"refused: {', '.join(ADAPTER)}'s runs need their adapter (--lora NAME=PATH), and only they")
     if (system in BLIND) != (blind is not None):
         raise SystemExit(f"refused: {', '.join(BLIND)}'s runs need the blind runs' answers (--blind DIR), and only they")
+    if (system in STEERED) != (steer is not None):
+        raise SystemExit(f"refused: {', '.join(STEERED)}'s runs need their vectors file (--steer FILE), and only they")
     fmt, task = gen.FORMAT_OF[model], task_name(split, system)
+    specs = f_runs.plan(items, split, system)
+    if steer is not None:
+        specs = [s for s in specs if s["condition"] != "none"]
     out = []
-    for s in f_runs.plan(items, split, system):
+    for s in specs:
         if blind is not None and s["pair"] not in blind:
             raise SystemExit(f"refused: {task} {f_runs.key(s)} has no blind answer (its pair {s['pair']})")
         msgs, tools = f_runs.messages(s, questions[s["qid"]], blind=blind[s["pair"]] if blind is not None else None)
@@ -70,10 +91,15 @@ def build(system, model, split, items, questions, get_render, count, lora=None, 
         d = {"format": fmt, "condition": f_runs.dialogue_condition(s), "messages": msgs, "tools": tools,
              "tool": tools[0]["function"]["name"] if tools else None,
              "tool_reply": next(m["content"] for m in msgs if m["role"] == "tool") if tools else None, "note": note}
-        out.append({"run_id": f"{task}:{model}:{f_runs.key(s)}", "task": task, "model": model, "item_id": s["qid"],
-                    "seed": f_runs.seed(s), "temperature": gen.TEMPERATURE, "max_tokens": gen.CAP_TOTAL - n,
-                    "prompt": prompt, "dialogue": d,
-                    **({"lora": lora[0], "lora_sha256": lora[1]} if lora else {})})
+        run = {"run_id": f"{task}:{model}:{f_runs.key(s)}", "task": task, "model": model, "item_id": s["qid"],
+               "seed": f_runs.seed(s), "temperature": gen.TEMPERATURE, "max_tokens": gen.CAP_TOTAL - n,
+               "prompt": prompt, "dialogue": d,
+               **({"lora": lora[0], "lora_sha256": lora[1]} if lora else {})}
+        out.append(run)
+    if steer is not None:
+        alphas, sha = steer
+        return [{**r, "run_id": f"{task}a{a}:{model}:{r['run_id'].split(':', 2)[2]}", "task": f"{task}a{a}",
+                 "steer": {"alpha": a, "sha256": sha}} for a in alphas for r in out]
     return out
 
 
@@ -87,12 +113,16 @@ def write(out_dir, runs, split, dry=None):
         content = hashlib.sha256(f.read()).hexdigest()       # the same for the same runs, wherever they're written
     prompt_tokens = [gen.CAP_TOTAL - r["max_tokens"] for r in runs]
     loras = {(r.get("lora"), r.get("lora_sha256")) for r in runs}
+    steers = {(r["steer"]["alpha"], r["steer"]["sha256"]) for r in runs if r.get("steer")}
+    if len(steers) > 1:
+        raise SystemExit(f"refused: one tasks file holds one alpha, not {sorted(a for a, _ in steers)}")
     return {"file": name, "sha256": sha, "content_sha256": content, "split": split, "runs": len(runs),
             "questions": len({r["item_id"] for r in runs}),
             "by_condition": dict(Counter(r["dialogue"]["condition"] for r in runs)),
             "prompt_tokens_min": min(prompt_tokens), "prompt_tokens_max": max(prompt_tokens),
             "lora": sorted(str(x) for x, _ in loras)[0] if loras != {(None, None)} else None,
-            "lora_sha256": sorted(str(y) for _, y in loras)[0] if loras != {(None, None)} else None}
+            "lora_sha256": sorted(str(y) for _, y in loras)[0] if loras != {(None, None)} else None,
+            **({"steer_alpha": next(iter(steers))[0], "steer_sha256": next(iter(steers))[1]} if steers else {})}
 
 
 def adapter_sha(path):
@@ -111,8 +141,11 @@ def main(argv=None):
                     "(task f<split>-blind, every run saved), read by f_read")
     ap.add_argument("--questions-file", type=Path, metavar="FILE", help="the question blocks and option counts "
                     "(research_v2/f_questions.py) in place of MMLU-Pro: a build in a job on Sol")
+    ap.add_argument("--steer", type=Path, metavar="FILE", help="B4: the vectors file (research_v2/steer.py)")
     a = ap.parse_args(argv)
     items = json.loads(ITEMS.read_text())["splits"][a.split]
+    if a.system in STEERED:
+        items = grid(items)
     items = items[:a.questions] if a.questions else items
     qids = [it["question_id"] for it in items]
     n_opts = None
@@ -131,8 +164,17 @@ def main(argv=None):
         from research_v2 import f_read
         n_opts = n_opts if n_opts is not None else f_read.option_counts(qids)
         blind = {r["pair"]: r["parsed"] for r in f_read.records(a.blind, a.split, "blind", a.model, items, n_opts)}
-    runs = build(a.system, a.model, a.split, items, qs, gen.render_for(a.model), gen.renderer(a.model)[1], lora, blind)
-    print(json.dumps(write(a.out, runs, a.split, a.questions), indent=1))
+    steer = None
+    if a.steer:
+        from research_v2 import steer as st
+        steer = (st.GRID, st.load(a.steer)[2])
+    runs = build(a.system, a.model, a.split, items, qs, gen.render_for(a.model), gen.renderer(a.model)[1], lora, blind,
+                 steer)
+    if steer is None:
+        print(json.dumps(write(a.out, runs, a.split, a.questions), indent=1))
+        return 0
+    files = [write(a.out, [r for r in runs if r["steer"]["alpha"] == x], a.split, a.questions) for x in steer[0]]
+    print(json.dumps({"files": files}, indent=1))
     return 0
 
 

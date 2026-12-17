@@ -37,6 +37,12 @@ The M1 confidence task (designs/M1_calibrated-deference.md, Data) is v1's Step 6
 A run may name an adapter (lora, lora_sha256: --lora NAME=PATH, checked before the engine loads; B3 on validation)
 and ask for its tokens' top log-probabilities (logprobs: k), saved with its prompt's and its tokens' ids
 (research_v2/lora_check.py, the serving check).
+A run may be steered (B4; designs/B_baselines.md, "B4's grid on validation", Dec 17): steer {"alpha", "sha256"} names
+the vectors file (--steer FILE, research_v2/steer.py; refused before any engine loads when its sha256 differs). Such
+runs go through run_steered: one engine with enforce_eager (Python hooks run on every forward pass), the hooks
+installed once in its own process (LLM.apply_model), then each alpha's runs in turn, alpha set and read back at every
+hooked layer before its group, each group a run() with its own summary (job_<job>_s<i>_a<alpha>.json). Steered and
+plain runs never share a job; a group that doesn't finish ends the job.
 F's runs (research_v2/f_tasks.py writes them) carry a dialogue: v1's tool-call rounds (research_v2/rounds.py;
 designs/F_runs.md, "The runner"). Each keeps one request in the engine at a time, the next sent as the last ends (ids
 <run_id>, then <run_id>#<n>), every request with the run's seed and adapter; the engine serves them at
@@ -67,9 +73,10 @@ POOL = CODE / "finetune" / "data" / "pool.jsonl"
 M1_QUESTIONS = 530
 M1_SEEDS = {"olmo": range(3, 8), "qwen3-8b": range(0, 8)}
 FIELDS = ("run_id", "task", "model", "item_id", "seed", "temperature", "max_tokens", "prompt")
-OPTIONAL = ("lora", "lora_sha256", "logprobs", "dialogue")   # kept in a tasks file only when a run has them: its
-                                                # adapter (B3, Phase 3), its top log-probabilities (B3's serving check)
-                                                # and its tool-call rounds (F's runs, research_v2/rounds.py)
+OPTIONAL = ("lora", "lora_sha256", "logprobs", "dialogue", "steer")   # kept in a tasks file only when a run has them:
+                                                # its adapter (B3, Phase 3), its top log-probabilities (B3's serving
+                                                # check), its tool-call rounds (F's runs, research_v2/rounds.py) and
+                                                # its steering (B4: {"alpha", "sha256"} of the vectors file; Dec 17)
 
 
 # ---- the Mac: building a task's runs ----
@@ -178,6 +185,7 @@ def check(runs, out):
                                          for r, x in got),
              "prompt_tokens_differ": sum(x["prompt_tokens"] != CAP_TOTAL - r["max_tokens"]
                                          for r, x in got if r.get("dialogue")),
+             "steer_differ": sum(x.get("steer") != r.get("steer") for r, x in got),
              "finish": dict(Counter(str(x["finish_reason"]) for _, x in got))}
         if dl:
             t.update(requests=sum(len(d["requests"]) for d in dl),
@@ -186,16 +194,18 @@ def check(runs, out):
                      no_answer=dict(Counter(d["no_answer_reason"] for d in dl if d["no_answer_reason"])),
                      answered=sum(rounds.answered(d) for d in dl),
                      completion_tokens_max=max(d["completion_tokens"] for d in dl))
-        t["pass"] = t["saved_once"] == t["runs"] and t["prompt_sha256_differ"] == 0 and t["prompt_tokens_differ"] == 0
+        t["pass"] = (t["saved_once"] == t["runs"] and t["prompt_sha256_differ"] == 0 and t["prompt_tokens_differ"] == 0
+                     and t["steer_differ"] == 0)
         res[f"{key[0]}_{key[1]}"] = t
     return {"tasks": res, "pass": all(t["pass"] for t in res.values())}
 
 
 # ---- Sol: the engine loop ----
 
-def llm_kwargs(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTAL):
+def llm_kwargs(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTAL, eager=False):
     """The bench's engine; with adapters ({name: (int id, path, rank)}), vLLM's LoRA on for them and nothing else
-    changed (B3 on validation, Phase 3; M1 and M3b later). F's runs: max_model_len ROUNDS_MAX_MODEL_LEN."""
+    changed (B3 on validation, Phase 3; M1 and M3b later). F's runs: max_model_len ROUNDS_MAX_MODEL_LEN. eager (B4's
+    steering): enforce_eager, so no compilation and no CUDA graphs, and nothing else changed."""
     from research_v2.bench import MODELS
     m = MODELS[model]
     kw = dict(model=m["repo"], revision=m["revision"], dtype="bfloat16", max_model_len=max_model_len,
@@ -203,12 +213,14 @@ def llm_kwargs(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTA
               enable_prefix_caching=False)
     if adapters:
         kw.update(enable_lora=True, max_loras=len(adapters), max_lora_rank=max(a[2] for a in adapters.values()))
+    if eager:
+        kw["enforce_eager"] = True
     return kw
 
 
-def make_llm(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTAL):
+def make_llm(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTAL, eager=False):
     from vllm import LLM
-    return LLM(**llm_kwargs(model, in_flight, adapters, max_model_len))
+    return LLM(**llm_kwargs(model, in_flight, adapters, max_model_len, eager))
 
 
 def render_for(model):
@@ -312,15 +324,19 @@ class Writer:
 
 
 def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT, llm=None, clock=time.time,
-        job=None, output_kind=None, loras=None, lora_request_cls=None, render_for=render_for):
+        job=None, output_kind=None, loras=None, lora_request_cls=None, render_for=render_for, steer=None):
     """Make this shard's runs not yet saved, until the drain; returns the job's summary (also written to out). A run
     with a dialogue (F's) goes through research_v2/rounds.py: one request of it in the engine at a time, the next sent
     as the last ends (ids <run_id>, then <run_id>#<n>), saved when its rounds end; a run whose request the engine
-    aborted is left unsaved (counted in errors), so a later job makes it again."""
+    aborted is left unsaved (counted in errors), so a later job makes it again. steer: the steering every run here
+    carries, its hooks already set by run_steered (None: no run is steered)."""
     i, n = shard
     job = job or os.environ.get("SLURM_JOB_ID", "local")
     t_start = clock()
     mine = [r for r in runs if r["model"] == model and shard_of(r["run_id"], n) == i]
+    if any(r.get("steer") != steer for r in mine):
+        raise SystemExit(f"refused: runs whose steering isn't this call's ({steer}); steered runs go through "
+                         "run_steered")
     done = set()
     for key in {(r["task"], r["model"]) for r in mine}:
         done |= set(saved(out, *key))
@@ -372,7 +388,8 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
     def tail(r, st):
         return {"gen_seconds": round(clock() - st["t0"], 1), "job": job, "shard": f"{i}/{n}",
                 "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                **({"lora": r["lora"], "lora_sha256": r["lora_sha256"]} if r.get("lora") else {})}
+                **({"lora": r["lora"], "lora_sha256": r["lora_sha256"]} if r.get("lora") else {}),
+                **({"steer": steer} if steer else {})}
 
     try:
         while todo:
@@ -475,15 +492,65 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
                "requests": n_requests, "errors": errors, "refused": dict(refused), "lost_in_flight": len(live),
                "lost_tokens": sum(s["done_tokens"] + s["tokens"] for s in live.values()), "unknown_outputs": unknown,
                "loras": {r["lora"]: r["lora_sha256"] for r in todo if r.get("lora")},
+               **({"steer": steer} if steer else {}),
                "tokens_per_second": (round(fin_tokens / (t_end - t_ready), 1)
                                      if t_ready is not None and t_end > t_ready else None)}
     Path(out).mkdir(parents=True, exist_ok=True)
-    (Path(out) / f"job_{job}_s{i}.json").write_text(json.dumps(summary, indent=1) + "\n")
+    (Path(out) / f"job_{job}_s{i}{'_a' + str(steer['alpha']) if steer else ''}.json").write_text(
+        json.dumps(summary, indent=1) + "\n")
     if unknown:
         raise RuntimeError(f"{unknown} outputs with request ids this loop didn't add")
     if stopped_by == "engine_empty":
         raise RuntimeError(f"the engine has nothing unfinished, with {len(live)} runs still live in this loop")
     return summary
+
+
+def run_steered(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT, steer_path=None, llm=None,
+                clock=time.time, job=None, output_kind=None, render_for=render_for):
+    """B4's runs (each with steer {"alpha", "sha256"}): one eager engine, the hooks installed once, then each alpha's
+    runs as a run() of their own, alpha set and read back first. Returns the groups' summaries; a group that doesn't
+    finish ends the job (its runs in flight would be steered at the next alpha)."""
+    import functools
+
+    from research_v2 import steer
+    i, n = shard
+    every = [r for r in runs if r["model"] == model]
+    plain = [r["run_id"] for r in every if not r.get("steer")]
+    if plain and len(plain) < len(every):
+        raise SystemExit(f"refused: steered and plain runs in one job ({len(plain)} plain, e.g. {plain[0]})")
+    if steer_path is None:
+        raise SystemExit("refused: steered runs need their vectors file (--steer FILE)")
+    layers, vectors, sha = steer.load(steer_path)
+    other = [r["run_id"] for r in every if r["steer"]["sha256"] != sha]
+    if other:
+        raise SystemExit(f"refused: {len(other)} runs name another vectors file than {Path(steer_path).name} "
+                         f"(sha256 {sha[:12]}...), e.g. {other[0]}")
+    mine = [r for r in every if shard_of(r["run_id"], n) == i]
+    done = set()
+    for key in {(r["task"], r["model"]) for r in mine}:
+        done |= set(saved(out, *key))
+    todo = [r for r in mine if r["run_id"] not in done]
+    if todo and llm is None:
+        os.environ["VLLM_ALLOW_INSECURE_SERIALIZATION"] = "1"     # apply_model sends the functions to the engine
+        mml = ROUNDS_MAX_MODEL_LEN if any(r.get("dialogue") for r in todo) else CAP_TOTAL
+        llm = make_llm(model, in_flight, None, mml, eager=True)
+    if todo:
+        got = llm.apply_model(functools.partial(steer.install, layers=layers, vectors=vectors))
+        if any(g != len(layers) for g in got):
+            raise RuntimeError(f"the hooks were installed on {got} layers, not {len(layers)}")
+    sums = []
+    for a in sorted({r["steer"]["alpha"] for r in mine}):
+        group = [r for r in mine if r["steer"]["alpha"] == a]
+        if any(r["run_id"] not in done for r in group):
+            back = llm.apply_model(functools.partial(steer.set_alpha, alpha=a))
+            if any(b != [float(a)] * len(layers) for b in back):
+                raise RuntimeError(f"alpha {a} was read back as {back}")
+        s = run(model, group, out, deadline, drain_min, shard, in_flight, llm=llm, clock=clock, job=job,
+                output_kind=output_kind, render_for=render_for, steer={"alpha": a, "sha256": sha})
+        sums.append(s)
+        if s["stopped_by"] not in ("done", "nothing_to_do"):
+            break
+    return sums
 
 
 def parse_shard(s):
@@ -511,6 +578,8 @@ def main(argv=None):
     r.add_argument("--in-flight", type=int, default=IN_FLIGHT)
     r.add_argument("--lora", action="append", default=[], metavar="NAME=PATH",
                    help="an adapter the runs name (their lora field), checked against their lora_sha256")
+    r.add_argument("--steer", type=Path, metavar="FILE", help="B4: the vectors file the runs' steer names "
+                   "(research_v2/steer.py), checked against their sha256")
     c = sub.add_parser("count")
     c.add_argument("--tasks", type=Path, nargs="+", required=True)
     c.add_argument("--out", type=Path, required=True)
@@ -540,8 +609,13 @@ def main(argv=None):
     if a.cmd == "count":
         print(json.dumps(count(load_runs(a.tasks), a.out), indent=1))
         return 0
-    s = run(a.model, load_runs(a.tasks), a.out, a.deadline, a.drain_min, parse_shard(a.shard), a.in_flight,
-            loras=parse_loras(a.lora))
+    rs = load_runs(a.tasks)
+    if a.steer or any(r.get("steer") for r in rs):
+        s = run_steered(a.model, rs, a.out, a.deadline, a.drain_min, parse_shard(a.shard), a.in_flight,
+                        steer_path=a.steer)
+    else:
+        s = run(a.model, rs, a.out, a.deadline, a.drain_min, parse_shard(a.shard), a.in_flight,
+                loras=parse_loras(a.lora))
     print(json.dumps(s, indent=1))
     return 0
 

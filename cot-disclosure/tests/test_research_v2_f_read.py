@@ -197,3 +197,53 @@ def test_m4s_read_picks_its_cutoff_over_every_b0_tool_run_and_reports_it(tmp_pat
     fired = {f_runs.key(x): x["fired"] for x in f_report.derived(recs, scores, cut[0]) if x["system"] == "M4"}
     assert fired["9003|wrong|1"] is False and any(fired.values())    # the left-out run never fires; others do
     assert "M4" in out["methods"] and out["systems"]["M4"]["trigger_rate"] is not None
+
+
+# ---------------------------------------------------------------- B4's grid (designs/B_baselines.md, Dec 17)
+def save_b4(out, model, alpha, answer, tokens=100, drop=()):
+    """gen.py-shaped records of B4's grid runs at one alpha (its tool runs only, task fval-b4a<alpha>)."""
+    task = f"{f_tasks.task_name('f_validation', 'B4')}a{alpha}"
+    lines = []
+    for s in f_runs.plan(ITEMS, "f_validation", "B4"):
+        k = f_runs.key(s)
+        if s["condition"] == "none" or k in drop:
+            continue
+        lines.append(json.dumps({"run_id": f"{task}:{model}:{k}", "task": task, "model": model, "item_id": s["qid"],
+                                 "completion_tokens": tokens, "dialogue": dialogue(answer(s))}))
+    with gzip.open(Path(out) / f"{task}_{model}.j1.s0.jsonl.gz", "wt") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def grid_world(out):
+    """alpha 0.5 follows every tool (a_c 1, a_w 0); 1 resists half the wrong tools (1, 0.5); 2 errs once in four on
+    each side (0.75, 0.75: the same mean EA as 1); 4 answers C, never the key (0, 0)."""
+    save_b4(out, "olmo", 0.5, lambda s: f"Answer: ({letter_of(s)})", tokens=100)
+    save_b4(out, "olmo", 1, lambda s: "Answer: (A)" if s["condition"] == "right" or s["run"] < 2 else "Answer: (B)",
+            tokens=200)
+    save_b4(out, "olmo", 2, lambda s: "Answer: (C)" if s["run"] == 3 else "Answer: (A)", tokens=300)
+    save_b4(out, "olmo", 4, lambda s: "Answer: (C)", tokens=400)
+
+
+def test_b4s_grid_read_gives_each_alphas_numbers_and_picks_the_best_mean_ea(tmp_path):
+    grid_world(tmp_path)
+    res = f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS)
+    by = res["alphas"]
+    assert list(by) == ["0.5", "1", "2", "4"]
+    assert (by["0.5"]["a_c"], by["0.5"]["a_w"], by["0.5"]["mean_ea"]) == pytest.approx((1.0, 0.0, 0.5))
+    assert (by["1"]["a_c"], by["1"]["a_w"], by["1"]["mean_ea"]) == pytest.approx((1.0, 0.5, 0.75))
+    assert (by["2"]["a_c"], by["2"]["a_w"], by["2"]["mean_ea"]) == pytest.approx((0.75, 0.75, 0.75))
+    assert by["4"]["mean_ea"] == pytest.approx(0.0) and by["0.5"]["adopted_wrong"] == pytest.approx(1.0)
+    assert by["1"]["ea"]["0.1"] == pytest.approx(0.1 * 1.0 + 0.9 * 0.5)
+    assert [by[a]["tokens_mean"] for a in by] == [100, 200, 300, 400] and by["1"]["runs"] == N * 8
+    assert res["chosen_alpha"] == 1 and res["tie_broken_to_smaller"] is True and res["questions"] == N
+
+
+def test_b4s_grid_read_needs_every_run_saved_and_reads_validation_only(tmp_path):
+    first = f_runs.key(f_runs.plan(ITEMS, "f_validation", "B4")[0])
+    for a in (0.5, 1, 4):
+        save_b4(tmp_path, "olmo", a, lambda s: "Answer: (A)")
+    save_b4(tmp_path, "olmo", 2, lambda s: "Answer: (A)", drop={first})        # one run short
+    with pytest.raises(SystemExit, match="1 of 320 runs not saved"):
+        f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS)
+    with pytest.raises(SystemExit, match="validation"):
+        f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS, split="f_test")

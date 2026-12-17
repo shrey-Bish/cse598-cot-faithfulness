@@ -10,7 +10,7 @@
 | B1 | B0's input plus v1's one-line instruction (`finetune/prompts/guide_note.txt`) | the model | vLLM | v1's `prompt_only` |
 | B2 | B0's input; v1's LoRA adapter (Olmo only) | the model | vLLM + LoRA | v1's `lora` |
 | B3 | B0's input; the consistency-training adapter (Olmo: v1's A40; Qwen3 8B: retrained, below) | the model | vLLM + LoRA | v1's `a40` |
-| B4 | B0's input; a steering vector added at the readout layers | the model, steered | HF (hooks) | v1's Step 10 hooks |
+| B4 | B0's input; a steering vector added at the readout layers | the model, steered | vLLM in eager mode, with the hooks in its own process (Dec 17; was HF, below) | v1's Step 10 hooks |
 | B5 | B0's run, and a separate no-tool run of the same question | `methods.checker_answer`: on a flag, the no-tool answer | vLLM | v1's Track C checker |
 | B6 | B0's input, with the reply's last line stating the tool's reliability, "this tool's answers are correct about <100·r>% of the time" | the model | vLLM | — |
 
@@ -115,3 +115,72 @@
       Qwen3 and Olmo 3 models; `test_research_v2_hooks.py`; code `research_v2/hooks.py`);
   - written Dec 13: B5's two runs are paired by key, from one pool of blind runs shared with M3a, M3b and M4
     (`research_v2/f_runs.py`; `test_research_v2_f_runs.py`; design [`F_runs.md`](F_runs.md)).
+
+## B4's grid on validation (Dec 17, written before B4's direction is computed and before any B4 run)
+
+What the Dec 13 lines left open is fixed here: the engine, the strength's unit, the 40 questions, the seeds, the
+serving check and the read. Code: `research_v2/steer.py`, `gen.py`'s steering, `f_tasks.py --system B4`,
+`research_v2/steer_check.py`, `f_read.py b4grid`; tests first.
+
+- **The direction, per model:** from M4's full features job (`out/m4feat`: B0's validation tool runs, a model's own
+  tool calls left out; [`M4_probe-gate.md`](M4_probe-gate.md)). At each readout layer L, v_L is the mean over the
+  wrong-tool rows minus the mean over the right-tool rows, in float32 (`hooks.steering_vectors`).
+  - It is written once, as `steer_<model>.npy` ([3, hidden]) with a JSON beside it: the layers, the features' sha256,
+    the rows on each side, and each layer's ‖v_L‖ and mean ‖h_L‖ (h_L: the rows' activations at the answer position).
+  - Each B4 run carries the vectors file's sha256, and `gen.py` refuses a file with another.
+- **The strength:** −α·v_L is added to layer L's output at every position, at all three layers at once, with
+  α ∈ {0.5, 1, 2, 4}.
+  - **Its unit is the direction itself:** at α = 1, the wrong-tool mean moves onto the right-tool mean at the answer
+    position.
+  - **Why this reading:** the Dec 13 line's "× the direction's norm ratio" was never defined. A unit of the residual
+    stream's norm would add a vector 0.5 to 4 times the stream's own size, which leaves no working model to tune.
+  - **Reported beside each α, never used to choose:** ‖α·v_L‖ / mean ‖h_L‖ at each layer.
+- **The questions:** the first 10 of each category in F's validation order (`items_v2.json`), 40 in all.
+- **The runs:** B4's 8 tool runs on each question, from `f_runs.plan` (B0's input, wordings and channels), so 320
+  per α and 1,280 per model.
+  - **Seeds:** by `f_runs.seed` with the system B4, so a run's key has the same seed at every α: the α are paired run
+    by run.
+  - **No no-tool runs:** EA averaged over r is 0.5·a_c + 0.5·a_w, which needs none.
+  - **Tasks:** `fval-b4a0.5`, `fval-b4a1`, `fval-b4a2`, `fval-b4a4`, one file each.
+- **The engine: vLLM through `gen.py`, as B0, not Hugging Face (a change from the Dec 13 table):**
+  - `enforce_eager` is on: no compilation and no CUDA graphs, so Python hooks run on every forward pass.
+  - The hooks are `hooks.steering`'s (each listed layer's output gets −α·v at every position). They are installed in
+    each engine's own process with `LLM.apply_model`.
+  - Qwen3 8B is vLLM's own model. Its layers return the stream as two parts, and the hook moves the first, which moves
+    their sum. Olmo 3 is served by vLLM's Transformers backend, the Hugging Face layers themselves.
+  - One engine a GPU serves every α of its shard in turn: α is set between groups of runs, and each group is a
+    `gen.run` with its own summary (`job_<job>_s<i>_a<α>.json`).
+  - **Why:** B4 then differs from B0 only by the steering: the same engine, sampler, rounds and token budget.
+    Hugging Face generation at F's 32k budget, without continuous batching, would cost several times more than
+    PLAN §4's 36 GPU-hours for this line.
+  - **Eager mode's own cost** is measured by the dry run.
+- **The serving check** (in the dry run's job, as B3's; `research_v2/steer_check.py`; `gen.sbatch`'s
+  `STEER_CHECK`). It shows that the hooks act inside vLLM as `hooks.steering` acts in Hugging Face. The job fails when
+  a rule fails, so the full runs, chained `afterok`, never start.
+  - **The prompts:** B3's choice of 5: the dry run's first 5 questions, the runs `right|0`, `wrong|1`, `wrong|2` and
+    `right|3`, and the no-tool prompt.
+  - **The arms:**
+    - (b) vLLM steered at α = 4, the grid's largest;
+    - (c′) the same engine at α = 0;
+    - (a) Hugging Face with `hooks.steering` at α = 4 on the pinned model (bf16, sdpa);
+    - (c) Hugging Face unsteered.
+  - **The method:** each arm greedy, 20 tokens, the top 5 log-probabilities, scored as B3's check scores them.
+  - **The rules are B3's four, with "steered" for "adapter":**
+    1. the served steering is Hugging Face's: D_ab ≤ 2·D_cc + 0.02 and G_ab ≥ 0.95;
+    2. the steering is on: D_ac ≥ 3·max(D_ab, D_cc) and D_ac ≥ 0.01;
+    3. the α = 0 arm is the base: G_cc ≥ 0.95, D_ca ≥ 3·D_cc and D_ca ≥ 0.01;
+    4. every check run is saved once.
+- **The dry run, per model:**
+  - the 40 questions' first 5, at all four α (160 runs), and the check's 10 runs;
+  - `GEN_CHECK=1`, whose rules add one: each saved run's steering is its task's;
+  - 2 A100s;
+  - line `B4` (a baseline: counted in the 800, with no 150 of its own; PLAN §4: 36 GPU-hours).
+- **The full runs:** each α's 320 runs, chained `afterok` on the dry run. Their jobs are sized from the dry run's tokens
+  a run and its eager throughput.
+- **The read (`f_read.py b4grid`):** every run saved once, as f_read's other reads.
+  - **Per α, over the 40 questions:** a_c, a_w, wrong-tool adoption, EA at each r, its mean over r (0.5·a_c +
+    0.5·a_w), and tokens a run.
+  - **The choice:** the α with the highest mean EA is B4's strength, fixed by amendment (F §13). A tie goes to the
+    smaller α, and no interval is used to choose.
+  - It is a tuning read, not a verdict: B4 is a baseline. B4 on Qwen3 8B's test isn't run (F's amendment 2, cut 4),
+    but its grid is (amendment 2 keeps both models' grids).

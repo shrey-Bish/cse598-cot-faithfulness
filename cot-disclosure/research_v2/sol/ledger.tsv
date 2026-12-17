@@ -46,3 +46,6 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-17	4354548	class_cse59888883fall2026	M5	2	6865	3.814	COMPLETED (F's validation, M5s on Olmo: 640 of 640 saved once, the check passed)	
 2026-12-17	4455531	class_cse59888883fall2026	M3	0	228	0.000	COMPLETED (the build check: M3a's dry run on Olmo built on Sol from F's question file, its content sha256 equal to the Mac's; CPU only)	
 2026-12-17	4454028	class_cse59888883fall2026	M3	2	1287	0.715	COMPLETED (F's validation, M3a on Qwen3 8B: 640 of 640 saved once, the check passed)	
+2026-12-17	4483708	class_cse59888883fall2026	M4	1	518	0.144	COMPLETED (M4's features dry run on Qwen3 8B: 40 rows, 1 left out, the check passed)	
+2026-12-17	4485238	class_cse59888883fall2026	M4	1	538	0.149	COMPLETED (M4's features on Qwen3 8B: 639 rows, 1 left out, the check passed)	
+2026-12-17	4487517	class_cse59888883fall2026	M4	1	234	0.065	COMPLETED (M4's features dry run on Olmo: 40 rows, 2 left out, the check passed)	

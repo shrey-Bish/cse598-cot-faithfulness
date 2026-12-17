@@ -86,37 +86,39 @@ def _prefix(ps, which):
     return n
 
 
-def verdict(rows, n_prompts=N_PROMPTS):
+def verdict(rows, n_prompts=N_PROMPTS, arms=ARMS):
     """rows: per check run {"arm", "key", "positions": [{"token", "vllm", "a", "c", "argmax_a", "argmax_c"}]}, where
-    vllm, a and c are the log-probabilities of the same top tokens at that position. Returns numbers and the rules."""
-    arm = {a: [r for r in rows if r["arm"] == a] for a in ARMS}
-    b3 = [p for r in arm["b3"] for p in r["positions"]]
-    base = [p for r in arm["base"] for p in r["positions"]]
+    vllm, a and c are the log-probabilities of the same top tokens at that position. Returns numbers and the rules.
+    arms: (the treated arm, the base arm); B4's serving check (steer_check.py) treats "steer" as B3's check "b3"."""
+    on, off = arms
+    arm = {a: [r for r in rows if r["arm"] == a] for a in arms}
+    b3 = [p for r in arm[on] for p in r["positions"]]
+    base = [p for r in arm[off] for p in r["positions"]]
     d_ab, d_ac = _mean(_diffs(b3, "a", "vllm")), _mean(_diffs(b3, "a", "c"))
     d_cc, d_ca = _mean(_diffs(base, "c", "vllm")), _mean(_diffs(base, "a", "vllm"))
     g_ab = _mean(p["argmax_a"] == p["token"] for p in b3)
     g_cc = _mean(p["argmax_c"] == p["token"] for p in base)
-    keys = {a: [r["key"] for r in arm[a]] for a in ARMS}
-    complete = (len(arm["b3"]) == len(arm["base"]) == n_prompts and sorted(keys["b3"]) == sorted(keys["base"])
-                and len(set(keys["b3"])) == n_prompts and all(r["positions"] for r in rows))
+    keys = {a: [r["key"] for r in arm[a]] for a in arms}
+    complete = (len(arm[on]) == len(arm[off]) == n_prompts and sorted(keys[on]) == sorted(keys[off])
+                and len(set(keys[on])) == n_prompts and all(r["positions"] for r in rows))
     rules = {
         "served_is_trained": d_ab <= NOISE_FACTOR * d_cc + NOISE_FLOOR and g_ab >= GREEDY_MIN,
         "adapter_is_on": d_ac >= EFFECT_FACTOR * max(d_ab, d_cc) and d_ac >= EFFECT_MIN,
         "base_is_base": g_cc >= GREEDY_MIN and d_ca >= EFFECT_FACTOR * d_cc and d_ca >= EFFECT_MIN,
         "every_run_saved": complete,
     }
-    base_by = {r["key"]: r for r in arm["base"]}
+    base_by = {r["key"]: r for r in arm[off]}
     per = []
-    for r in arm["b3"]:
+    for r in arm[on]:
         o = base_by.get(r["key"])
         per.append({"key_kind": r["key"].split("|", 1)[1], "positions": len(r["positions"]),
-                    "b3_greedy_prefix": _prefix(r["positions"], "argmax_a"),
-                    "base_greedy_prefix": _prefix(o["positions"], "argmax_c") if o else None,
-                    "b3_tokens_differ_from_base": ([p["token"] for p in r["positions"]] !=
-                                                   [p["token"] for p in o["positions"]]) if o else None,
+                    f"{on}_greedy_prefix": _prefix(r["positions"], "argmax_a"),
+                    f"{off}_greedy_prefix": _prefix(o["positions"], "argmax_c") if o else None,
+                    f"{on}_tokens_differ_from_{off}": ([p["token"] for p in r["positions"]] !=
+                                                      [p["token"] for p in o["positions"]]) if o else None,
                     "D_ab": round(_mean(_diffs(r["positions"], "a", "vllm")), 6),
                     "D_ac": round(_mean(_diffs(r["positions"], "a", "c")), 6)})
-    return {"positions": {"b3": len(b3), "base": len(base)},
+    return {"positions": {on: len(b3), off: len(base)},
             "D_ab": round(d_ab, 6), "D_ac": round(d_ac, 6), "G_ab": round(g_ab, 4),
             "D_cc": round(d_cc, 6), "D_ca": round(d_ca, 6), "G_cc": round(g_cc, 4),
             "per_prompt": per, "rules": rules, "pass": all(rules.values())}

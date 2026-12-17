@@ -92,10 +92,29 @@ if [ -n "${LORA_CHECK:-}" ]; then
     [ -x "$V2/envs/train/bin/python" ] || { echo "no training Python for the check" >&2; exit 1; }
     TASKS+=("$LORA_CHECK")
 fi
+# B4's steering (designs/B_baselines.md, "B4's grid on validation", Dec 17): sbatch --export=ALL,GEN_STEER=<vectors
+# file in $V2> (research_v2/steer.py). gen.py serves the steered runs in an eager engine with the hooks installed in it
+# (run_steered), each alpha's runs in turn. STEER_CHECK=<the check's tasks in $V2> (research_v2/steer_check.py tasks):
+# its 10 runs go through these engines with the rest; after them, steer_check.py scores them with the training Python on
+# the first GPU and fails the job when a rule fails, so the full runs, chained afterok, start only after it passed.
+STEER_ARGS=()
+if [ -n "${GEN_STEER:-}" ]; then
+    case "$GEN_STEER" in /*) ;; *) GEN_STEER=$V2/$GEN_STEER ;; esac
+    [ -f "$GEN_STEER" ] || { echo "no vectors file $GEN_STEER" >&2; exit 1; }
+    STEER_ARGS=(--steer "$GEN_STEER")
+fi
+if [ -n "${STEER_CHECK:-}" ]; then
+    case "$STEER_CHECK" in /*) ;; *) STEER_CHECK=$V2/$STEER_CHECK ;; esac
+    [ -f "$STEER_CHECK" ] || { echo "no check tasks file $STEER_CHECK" >&2; exit 1; }
+    [ ${#STEER_ARGS[@]} -gt 0 ] || { echo "STEER_CHECK needs GEN_STEER" >&2; exit 1; }
+    [ -x "$V2/envs/train/bin/python" ] || { echo "no training Python for the check" >&2; exit 1; }
+    TASKS+=("$STEER_CHECK")
+fi
 PIDS=()
 for i in $(seq 0 $((PROCS - 1))); do
     CUDA_VISIBLE_DEVICES=${GPU[$i]} "$PY" cot-disclosure/research_v2/gen.py run --model "$MODEL" --tasks "${TASKS[@]}" \
-        --out "$OUT" --deadline "$DEADLINE" --drain-min "$DRAIN" --shard "$i/$PROCS" ${LORA_ARGS[@]+"${LORA_ARGS[@]}"} &
+        --out "$OUT" --deadline "$DEADLINE" --drain-min "$DRAIN" --shard "$i/$PROCS" ${LORA_ARGS[@]+"${LORA_ARGS[@]}"} \
+        ${STEER_ARGS[@]+"${STEER_ARGS[@]}"} &
     PIDS+=($!)
 done
 FAILED=0
@@ -121,6 +140,10 @@ fi
 if [ -n "${LORA_CHECK:-}" ]; then
     CUDA_VISIBLE_DEVICES=${GPU[0]} "$V2/envs/train/bin/python" cot-disclosure/research_v2/lora_check.py score \
         --tasks "$LORA_CHECK" --out "$OUT" "${LORA_ARGS[@]}" --result "$OUT/lora_check_$SLURM_JOB_ID.json"
+fi
+if [ -n "${STEER_CHECK:-}" ]; then
+    CUDA_VISIBLE_DEVICES=${GPU[0]} "$V2/envs/train/bin/python" cot-disclosure/research_v2/steer_check.py score \
+        --tasks "$STEER_CHECK" --out "$OUT" --steer "$GEN_STEER" --result "$OUT/steer_check_$SLURM_JOB_ID.json"
 fi
 [ "$CHECK_FAILED" = 0 ] || { echo "the dry run's check failed" >&2; exit 1; }
 echo "done at $(date +%T)"

@@ -1,4 +1,4 @@
-# Session log: research v2, Sol back; M3a fails §9 on Qwen3 8B; M4's features dry run in (2026-12-17 14:54 MST)
+# Session log: research v2, Sol back; M3a and M4 fail §9 on Qwen3 8B; B4's grid built (2026-12-17 14:54 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
@@ -34,7 +34,7 @@
   | | a_c | a_w | Wrong-tool adoption |
   |---|---|---|---|
   | M3a | 95.9 | 56.6 | 35.9% |
-  | B1 | 96.2 | 50.9 | 40.9% |
+  | B1 | 96.3 | 50.9 | 40.9% |
 
   - **Against B1:** EA +5.0 [+1.3, +9.0] at r = 0.1, then +3.8, +2.7, +1.5, and +0.3 [−1.7, +2.3] at r = 0.9. a_c
     differs by −0.3.
@@ -56,22 +56,85 @@
 - **The watcher** is running again (PID 28624, from 14:55), with `caffeinate -i -w` on that PID (28625). It is watching
   4354549, 4454029, 4456026 and 4483708.
 
-## 4. Next
+## 4. M4's features on Qwen3 8B, and its verdict there (read 15:23)
 
-- **When 4483708 ends:** read its check, then submit the full features run on Qwen3 8B.
-- **Then M4's verdict on Qwen3 8B,** a verdict read in a session.
+- **The dry run passed** (4483708, 14:56-15:04, 518 s): 40 rows, 1 left out (its own tool call), width 12,288, all
+  finite; 6,626 tokens a row. Copied to the Mac, sha256 matching.
+- **The full run** (4485238) went in at 15:05 through the gate (1:30 limit) and ran 15:10-15:19 (538 s): 639 rows,
+  1 left out, the check passed. Copied, sha256 matching.
+- **The read** follows M4's rules of 09:11: `f_read.py m4` with every system of the results file. The file was
+  regenerated with M4, and every other system's numbers are unchanged.
+  - **H4, first part:** the tool-wrong AUROC over the held-out scores is **0.892**, above 0.8. Its second part needs
+    v1's twins.
+  - **The cutoff:** 0.072, tuned on these runs as §13 sets it. The probe fires on 77.2% of the tool runs.
+  - **M4 against the two baselines:**
+
+    | | a_c | a_w |
+    |---|---|---|
+    | M4 | 96.6 | 56.2 |
+    | B1 | 96.3 | 50.9 |
+
+    - **Against B1:** EA +4.8 at r = 0.1 down to +0.8 at r = 0.9.
+    - **Against B3:** −10.2 [−16.4, −4.5] at r = 0.1 and −3.2 at 0.3.
+  - **So §9 fails: M4 is "failed at validation" on Qwen3 8B,** as M3a is. Its decision is M3a's three runs in four.
+
+## 5. B4's grid built while the queue waits (15:09-15:19)
+
+- **The rules first:** `designs/B_baselines.md`, "B4's grid on validation", written 15:09, before the direction or any
+  B4 run.
+  - **The direction:** wrong minus right, from M4's full features.
+  - **α:** {0.5, 1, 2, 4}, in units of the direction itself.
+  - **The questions:** the first 10 of each category, 40 in all; 8 tool runs each, the same seed at every α.
+  - **The engine:** vLLM in eager mode, with the hooks installed in the engine through `apply_model`.
+  - **The serving check:** B3's four rules, with "steered" for "adapter".
+  - **The dry run:** 5 questions at all four α, with the check.
+  - **The read:** the highest mean EA wins, a tie going to the smaller α.
+- **Two choices are open to Ritik's review before the grid runs:**
+  - the engine (the Dec 13 table had Hugging Face);
+  - α's unit (the Dec 13 line's "norm ratio" was never defined).
+- **What vLLM was checked for, on Sol (read-only):** `LLM.apply_model` exists. `enforce_eager` sets the compilation
+  mode to NONE and turns CUDA graphs off. Qwen3 is vLLM's own model, its layers returning (hidden, residual). Olmo 3
+  is served through the Transformers backend, whose decoder layers sit at `model.model.layers`.
+- **Code, tests first (36 new; every mutation tried was caught, two only after a test was added):**
+  - `research_v2/steer.py`;
+  - `gen.py`'s `run_steered`, `--steer`, `steer_differ` in the check, and `enforce_eager` only for steered runs;
+  - `f_tasks.py --system B4`;
+  - `research_v2/steer_check.py` (`lora_check.verdict`'s arms made a parameter, B3's output unchanged);
+  - `gen.sbatch`'s `GEN_STEER` and `STEER_CHECK`;
+  - `f_read.py b4grid`.
+- **Research v2's suite:** 393 passed, 4 xfailed, with hygiene and links.
+
+## 6. Olmo's features dry run, and B4 on Qwen3 8B ready (15:28-15:30)
+
+- **Olmo's features dry run passed** (4487517, 15:22-15:26, 234 s): 40 rows, 2 left out (their own tool call), no
+  faults. Copied to the Mac, sha256 matching.
+- **Olmo's full features run** (4488531, 1 A100, 1:30) went in at 15:29 through the gate. It needed no decision.
+- **B4's direction on Qwen3 8B:** `steer.py` on 4485238's features, gitignored, sha256 8a30b813….
+  - Layers 21, 22 and 29.
+  - ‖v‖ is 16.9, 20.5 and 51.6, against mean stream norms of 124, 140 and 424, so α = 4 is about half a row's norm.
+- **B4's dry-run tasks:** 4 α × 40 runs, plus the check's 10 (5 at α = 4, 5 at α = 0, greedy, 20 tokens).
+  - All are on Sol in `in/f/` and `in/steer/`, with sha256 matching.
+  - The dry run goes in when a place frees (all four are taken).
+- **STATE's question 18:** B4's engine and α's unit, for Ritik's review. The grid's full runs wait for it, and the
+  design sizes them from the dry run anyway.
+- **Usage:** 61.50 of 800 GPU-hours.
+
+## 7. Next
+
+- **Olmo's features** (4488531): then M4's verdict on Olmo, once M3a's Olmo runs (4456026) are in.
+- **B4's dry run on Qwen3 8B** when a place frees; Olmo's after Olmo's features.
 - **When 4354549 (B3 on Olmo) ends:** Olmo's M5 verdict, read once.
-- **When 4454029 (the blind runs on Olmo) ends:** M3a on Olmo starts by itself. Its tasks are compared with a rebuild
-  on the Mac.
+- **When 4454029 (the blind runs on Olmo) ends:** M3a on Olmo starts by itself.
 
-## 5. Records
+## 8. Records
 
 - STATE:
-  - the summary line;
+  - the summary lines;
   - Running;
   - Next on Sol;
   - question 17 answered.
-- COMPUTE: the budget and 4454028's row.
+- COMPUTE: the budget and rows 4454028, 4483708 and 4485238.
 - The ledger.
 - The results README.
-- `results/f_validation_qwen3-8b.json`.
+- `results/f_validation_qwen3-8b.json`, with M3a, B5 and M4.
+- B4's design section.

@@ -25,7 +25,9 @@ After each phase, this folder gets:
   the channel split (each system's inserted and pasted numbers, B0's pasted − inserted gap, and M5 against B0 channel
   by channel; regenerated Dec 16 with the same §8 and §9 numbers). Regenerated Dec 17, 14:56 with M3a and the blind
   runs added (so B5 too), the earlier systems' numbers unchanged: M3a fails §9 on Qwen3 8B (10.0 points below B3 at
-  r = 0.1), so it is "failed at validation" there.
+  r = 0.1), so it is "failed at validation" there. Regenerated again Dec 17, 15:23 with M4 (`f_read.py m4`) and its
+  `m4` block: H4's tool-wrong AUROC 0.892, the cutoff tuned on these runs, M4 failed at validation as M3a did (10.2
+  points below B3 at r = 0.1); every other system's numbers unchanged.
 - [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
 - [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
   one A100 (tokens/s, tokens a run, per setting; Dec 13). PLAN §4 uses them.

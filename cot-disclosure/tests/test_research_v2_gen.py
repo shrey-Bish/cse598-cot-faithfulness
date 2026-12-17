@@ -615,3 +615,134 @@ def test_the_job_script_builds_its_task_file_first_when_asked():
     assert next(i for i, ln in enumerate(lines) if ln.startswith("v2_caches ")) < b      # its caches in $V2 too
     assert any(ln.startswith("export HF_HOME=") and "HF_HUB_OFFLINE=1" in ln for ln in lines[:b])   # offline
     assert b < next(i for i, ln in enumerate(lines) if "no tasks file" in ln)            # then the file is checked
+
+
+# ---------------------------------------------------------------- B4: steering (research_v2/steer.py; B_baselines.md, Dec 17)
+class SteerLLM(LLM):
+    """The fake engine with vLLM's apply_model: each call's function name and keywords are recorded with how many runs
+    had been sent by then. install reports a hook a layer; set_alpha reads alpha back at each layer (or `readback`)."""
+
+    def __init__(self, engine, readback=None):
+        super().__init__(engine)
+        self.calls, self.readback = [], readback
+
+    def apply_model(self, fn):
+        name, kw = fn.func.__name__, dict(fn.keywords)
+        self.calls.append((name, kw, len(self.llm_engine.added)))
+        if name == "install":
+            return [len(kw["layers"])]
+        if name == "set_alpha":
+            return [self.readback if self.readback is not None else [kw["alpha"]] * 3]
+        raise AssertionError(name)
+
+
+def vectors_file(root):
+    import numpy as np
+
+    from research_v2 import steer
+    v = np.arange(12, dtype=np.float32).reshape(3, 4)
+    return steer.save(root, "olmo", v, {"model": "olmo", "layers": [15, 19, 23], "hidden": 4})
+
+
+def steered(n, alpha, sha, start=0):
+    return [{**r, "run_id": f"fval-b4a{alpha}:olmo:q{start + i}:3", "task": f"fval-b4a{alpha}",
+             "item_id": f"q{start + i}", "steer": {"alpha": alpha, "sha256": sha}}
+            for i, r in enumerate(runs(n))]
+
+
+def go_steer(rs, out, clock, llm, steer_path, deadline=10 ** 6, drain_min=0):
+    return gen.run_steered("olmo", rs, out, deadline, drain_min, (0, 1), 4, steer_path=steer_path, llm=llm,
+                           clock=clock, job="j1", output_kind="delta")
+
+
+def test_steered_runs_go_alpha_by_alpha_with_the_hooks_installed_once(tmp_path):
+    import numpy as np
+    npy, sha = vectors_file(tmp_path / "v")
+    clock = Clock()
+    llm = SteerLLM(Engine(clock))
+    rs = steered(3, 2, sha) + steered(2, 0.5, sha, start=3)
+    sums = go_steer(rs, tmp_path / "out", clock, llm, npy)
+    names = [(c[0], c[1].get("alpha"), c[2]) for c in llm.calls]
+    assert names == [("install", None, 0), ("set_alpha", 0.5, 0), ("set_alpha", 2, 2)]     # 0.5's 2 runs, then 2's
+    assert llm.calls[0][1]["layers"] == [15, 19, 23] and np.array_equal(llm.calls[0][1]["vectors"],
+                                                                       np.arange(12).reshape(3, 4))
+    assert [s["finished"] for s in sums] == [2, 3] and [s["steer"]["alpha"] for s in sums] == [0.5, 2]
+    for a, n in ((0.5, 2), (2, 3)):
+        got = gen.saved(tmp_path / "out", f"fval-b4a{a}", "olmo")
+        assert len(got) == n and all(r["steer"] == {"alpha": a, "sha256": sha} for r in got.values())
+        s = json.loads((tmp_path / "out" / f"job_j1_s0_a{a}.json").read_text())
+        assert s["finished"] == n and s["steer"] == {"alpha": a, "sha256": sha}
+    assert not (tmp_path / "out" / "job_j1_s0.json").exists()
+
+
+def test_steered_runs_with_another_vectors_file_or_none_or_mixed_with_plain_runs_are_refused(tmp_path):
+    npy, sha = vectors_file(tmp_path / "v")
+    for rs, path, why in ((steered(2, 1, "0" * 64), npy, "sha256"),
+                          (steered(2, 1, sha), None, "--steer"),
+                          (steered(2, 1, sha) + runs(1), npy, "plain")):
+        clock = Clock()
+        llm = SteerLLM(Engine(clock))
+        with pytest.raises(SystemExit, match=why):
+            go_steer(rs, tmp_path / "out", clock, llm, path)
+        assert llm.calls == [] and llm.llm_engine.added == []
+
+
+def test_a_plain_run_call_refuses_steered_runs(tmp_path):
+    clock = Clock()
+    with pytest.raises(SystemExit, match="steer"):
+        go(steered(1, 1, "0" * 64), tmp_path, clock, Engine(clock))
+
+
+def test_an_alpha_not_read_back_at_every_layer_stops_before_its_runs(tmp_path):
+    npy, sha = vectors_file(tmp_path / "v")
+    clock = Clock()
+    llm = SteerLLM(Engine(clock), readback=[1.0, 0.0, 1.0])
+    with pytest.raises(RuntimeError, match="alpha"):
+        go_steer(steered(2, 1, sha), tmp_path / "out", clock, llm, npy)
+    assert llm.llm_engine.added == []
+
+
+def test_a_group_that_does_not_finish_ends_the_steered_job(tmp_path):
+    # the next alpha's hooks would act on the runs left in flight; the deadline ends the job instead
+    npy, sha = vectors_file(tmp_path / "v")
+    clock = Clock()
+    llm = SteerLLM(Engine(clock, length=lambda seed: 100))
+    sums = go_steer(steered(2, 0.5, sha) + steered(2, 1, sha, start=2), tmp_path / "out", clock, llm, npy,
+                    deadline=clock.t + 90)
+    assert [s["stopped_by"] for s in sums] == ["deadline"] and [c[0] for c in llm.calls] == ["install", "set_alpha"]
+
+
+def test_a_steered_job_loads_an_eager_engine_that_may_take_the_hooks(tmp_path, monkeypatch):
+    npy, sha = vectors_file(tmp_path / "v")
+    clock = Clock()
+    made = {}
+
+    def fake_make(model, in_flight, adapters, mml, eager=False):
+        made.update(eager=eager, mml=mml, env=os.environ.get("VLLM_ALLOW_INSECURE_SERIALIZATION"))
+        return SteerLLM(Engine(clock))
+    import os
+    monkeypatch.delenv("VLLM_ALLOW_INSECURE_SERIALIZATION", raising=False)
+    monkeypatch.setattr(gen, "make_llm", fake_make)
+    gen.run_steered("olmo", steered(1, 1, sha), tmp_path / "out", 10 ** 6, 0, (0, 1), 4, steer_path=npy, clock=clock,
+                    job="j1", output_kind="delta")
+    assert made == {"eager": True, "mml": gen.CAP_TOTAL, "env": "1"}
+    assert gen.llm_kwargs("olmo", 64, eager=True) == {**gen.llm_kwargs("olmo", 64), "enforce_eager": True}
+    assert "enforce_eager" not in gen.llm_kwargs("olmo", 64)
+
+
+def test_a_tasks_file_keeps_a_runs_steering(tmp_path):
+    rs = runs(1) + steered(1, 2, "ab" * 32)
+    gen.write_runs(tmp_path / "t.jsonl.gz", rs)
+    got = gen.load_runs([tmp_path / "t.jsonl.gz"])
+    assert "steer" not in got[0] and got[1]["steer"] == {"alpha": 2, "sha256": "ab" * 32}
+
+
+def test_the_check_counts_a_saved_run_whose_steering_is_not_its_tasks(tmp_path):
+    npy, sha = vectors_file(tmp_path / "v")
+    clock = Clock()
+    rs = steered(2, 2, sha)
+    go_steer(rs, tmp_path / "out", clock, SteerLLM(Engine(clock)), npy)
+    assert gen.check(rs, tmp_path / "out")["pass"] is True
+    other = [{**r, "steer": {"alpha": 4, "sha256": sha}} for r in rs]
+    res = gen.check(other, tmp_path / "out")
+    assert res["tasks"]["fval-b4a2_olmo"]["steer_differ"] == 2 and res["pass"] is False

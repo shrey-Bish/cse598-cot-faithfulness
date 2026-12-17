@@ -81,6 +81,15 @@ in as places free.**
 answered. M3a's verdict on Qwen3 8B, read 14:56 (F §9, note 6): failed at validation, 10.0 points below B3 at
 r = 0.1 and 3.1 at r = 0.3, though above B1 at every r with B1's a_c. B3 on Olmo running from 12:35, the blind runs
 on Olmo from 14:37; M4's features dry run on Qwen3 8B (4483708) in at 14:55, running from 14:56. 61.14 of 800 used.**
+**Dec 17, 15:23: M4 on Qwen3 8B read (its features: 4483708 and 4485238, both checks passed): H4's tool-wrong AUROC
+0.892 (≥ 0.8), but M4 fails §9 as M3a does (10.2 points below B3 at r = 0.1), so failed at validation there. B4's
+grid built while the queue waits (its rules in B_baselines.md first; vLLM in eager mode with the hooks in the engine,
+a serving check as B3's; tests first, 36 new). Olmo's features dry run (4487517) in at 15:21. 61.43 of 800 used.**
+**Dec 17, 15:30: Olmo's features dry run passed (4487517: 40 rows, 2 left out), and its full run (4488531) went in
+at 15:29 without a decision. B4's direction on Qwen3 8B is written (layers 21, 22 and 29; 319 wrong rows, 320 right),
+and its dry run's tasks (4 α × 40 runs, the check's 10) are on Sol, sha256 matching. The dry run goes in when one of the
+four places frees. Question 18 is for Ritik: B4's engine and α's unit, before the grid's full runs. 61.50 of 800
+used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -163,6 +172,53 @@ on Olmo from 14:37; M4's features dry run on Qwen3 8B (4483708) in at 14:55, run
 
 ## Running
 
+- **Dec 17, 15:29: four v2 jobs live, none held:**
+  - running: 4354549 (B3 on Olmo) and 4454029 (the blind runs on Olmo);
+  - waiting on its dependency: 4456026 (M3a on Olmo);
+  - **4488531** `v2-feat-olmo`, line `M4`: M4's features on Olmo (to `out/m4feat`), 1 A100, 1:30, through `gate.py`,
+    on 0796cb6, in at 15:29 after its dry run passed. The watcher runs again from 15:29.
+- **Ended, read Dec 17, 15:28:** **4487517** (M4's features dry run on Olmo, 15:22:32-15:26:26). Its check passed:
+  40 rows, 2 left out (their own tool call); 0.065 GPU-hours. The outputs are on the Mac (`sol_out/m4feat-dry/`),
+  sha256 matching.
+- **B4 on Qwen3 8B, ready for its dry run (Dec 17, 15:30):**
+  - **The direction:** `steer.py` on 4485238's features (gitignored `results/research_v2/steer/`, on Sol in
+    `in/steer/`), sha256 8a30b813…. Its layers are 21, 22 and 29, with ‖v‖ 16.9, 20.5 and 51.6 against mean
+    stream norms of 124, 140 and 424, so α = 4 is about half a row's norm at each layer (reported, not used).
+  - **The dry run's tasks:** `in/f/fval-b4a{0.5,1,2,4}_qwen3-8b_dry5.jsonl.gz`, 40 runs each, and
+    `in/f/steerchk_qwen3-8b_dry5.jsonl.gz`, 10 runs. All are on Sol, sha256 matching.
+- **Ended, read Dec 17, 15:21:** **4485238** (M4's features on Qwen3 8B, 15:10:28-15:19:26): the check passed, 639
+  rows, 1 left out (its own tool call); 0.149 GPU-hours; outputs on the Mac (`sol_out/m4feat/`), sha256 matching.
+- **M4 on Qwen3 8B's validation (read Dec 17, 15:23, by M4's design's rules of 09:11;
+  [`results/f_validation_qwen3-8b.json`](results/f_validation_qwen3-8b.json), regenerated with M4 and its `m4` block;
+  every other system's numbers unchanged):**
+  - **H4, first part:** the tool-wrong probe's AUROC over the held-out fold scores is **0.892** (639 rows), above
+    H4's 0.8. Its second part (at least as well as the hint-driven target) waits for v1's twins;
+  - **the cutoff** (F §13, tuned on these runs, as the report says): 0.072, where the gated answers' 0.5·a_c + 0.5·a_w
+    is 0.764. The probe fires on 77.2% of the tool runs, which then take M3a's decision;
+  - **M4:** a_c 96.6, a_w 56.2, adoption 36.6%. EA over B1 +4.8 [+1.1, +8.8] at r = 0.1 down to +0.8 [−1.3, +3.0] at
+    0.9; a_c +0.3. Against B3: −10.2 [−16.4, −4.5] at r = 0.1, −3.2 at 0.3, then +3.9, +11.0 and +18.0. Reading
+    "moves along the trade-off"; **§9 fails** (below B3 by more than 2 points at some r), so M4 is **"failed at
+    validation" on Qwen3 8B** (note 6). It is close to M3a (a_c 95.9, a_w 56.6), whose decision it takes three runs
+    in four;
+  - the channel split (§10, descriptive): a_w 51.9 inserted against 60.6 pasted; pasted − inserted EA +7.3 at r = 0.1.
+- **B4's grid, built Dec 17, 15:09-15:19 while the queue waits** (rules first: [`designs/B_baselines.md`](designs/B_baselines.md),
+  "B4's grid on validation", written 15:09 before the direction or any B4 run):
+  - `research_v2/steer.py` (the direction from M4's features, its file, hooks that stay installed while α is set);
+    `gen.py`'s `run_steered` (one eager engine a GPU, the hooks installed through `LLM.apply_model`, α read back
+    before each group); `f_tasks.py --system B4` (the first 10 questions of each category, tool runs only, one file
+    an α); `research_v2/steer_check.py` (B3's serving check with steered for adapter); `gen.sbatch`'s `GEN_STEER`
+    and `STEER_CHECK`; `f_read.py b4grid`;
+  - **open to Ritik's review before the grid runs:** the engine (vLLM in eager mode, not Hugging Face as the Dec 13
+    table had) and α's unit (the direction itself; the Dec 13 line's "norm ratio" was undefined);
+  - tests first: 36 new; research v2's suite 393 passed, 4 xfailed.
+- **Dec 17, 15:05: M4's features dry run on Qwen3 8B passed; its full run in.**
+  - **4483708** (the dry run, 14:56:05-15:04:43 on sg016): the check passed. 40 rows, the plan's first 40; 1 left out
+    (its own tool call); width 12,288; all finite. 6,626 tokens a row, the longest 20,110; 0.144 GPU-hours. Outputs
+    on the Mac (`sol_out/m4feat-dry/`), sha256 matching.
+  - **4485238** `v2-feat-qwen3-8b`, line `M4`: the full run (639 rows, to `out/m4feat`), 1 A100, 1:30 (about 40
+    minutes by the dry run's rate; `feats.py` saves only at the end, so the limit has room), through `gate.py`, on
+    0796cb6. Not chained: the dry run had already passed when it went in.
+  - Four v2 jobs live: 4354549 and 4454029 running, 4456026 and 4485238 pending. The watcher runs again from 15:06.
 - **Dec 17, 14:55: four v2 jobs live, none held:**
   - **4354549** (B3 on Olmo), running on sg238 from 12:35:15 (limit 4:00);
   - **4454029** (the blind runs on Olmo), running on sg024 from 14:37:28 (limit 3:15);
@@ -177,7 +233,7 @@ on Olmo from 14:37; M4's features dry run on Qwen3 8B (4483708) in at 14:55, run
   of 640 saved once, 640 answered; 0.715 GPU-hours; on 419c6ce. Outputs on the Mac, sha256 matching on all 6 files.
 - **M3a on Qwen3 8B's validation (read Dec 17, 14:56; [`results/f_validation_qwen3-8b.json`](results/f_validation_qwen3-8b.json),
   regenerated with M3a and the blind runs added; B0's, B1's, B3's, M5u's and M5s's numbers unchanged):**
-  - **M3a:** a_c 95.9, a_w 56.6 (B1's 96.2 and 50.9), wrong-tool adoption 35.9%. EA over B1 +5.0 [+1.3, +9.0] at
+  - **M3a:** a_c 95.9, a_w 56.6 (B1's 96.3 and 50.9), wrong-tool adoption 35.9%. EA over B1 +5.0 [+1.3, +9.0] at
     r = 0.1, +3.8, +2.7, +1.5 and +0.3 [−1.7, +2.3] at 0.9; a_c −0.3. Against B3: −10.0 [−16.1, −4.4] at r = 0.1,
     −3.1 at 0.3, then +3.7, +10.6 and +17.5 at 0.9. Reading "moves along the trade-off"; **§9 fails** (below B3 by
     more than 2 points at some r), so M3a is **"failed at validation" on Qwen3 8B** (note 6). The share of B1's
@@ -327,7 +383,7 @@ on Olmo from 14:37; M4's features dry run on Qwen3 8B (4483708) in at 14:55, run
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
 - ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
-- **Next on Sol (Dec 17, 08:50; updated 14:55):**
+- **Next on Sol (Dec 17, 08:50; updated 15:30):**
   - ~~when 4454028 ends: read its check, then M3a's verdict on Qwen3 8B per §9 (`f_read.py summary --model qwen3-8b`
     with M3a beside B0, B1 and B3);~~ done 14:56 (above): failed at validation;
   - when 4454029 ends: read its check and copy its outputs. 4456026 (M3a on Olmo) then starts by itself. On the Mac,
@@ -338,10 +394,22 @@ on Olmo from 14:37; M4's features dry run on Qwen3 8B (4483708) in at 14:55, run
   - each further successor that needs no decision goes in at once, chained afterok (Rules);
   - **M4's features jobs** (line `M4`, 1 A100 each, `sol/feats.sbatch <model> in/f/fval-b0_<model>.jsonl.gz out/fval
     out/m4feat`), as places free: a dry run first (`--limit 40`, to `out/m4feat-dry`), then the full run chained
-    afterok on it (Qwen3 8B's dry run in at 14:55, 4483708; its full run when a place frees). Qwen3 8B's first (its M3a read comes first). About 15 minutes each by the token counts (mean
-    10,951 a row on Olmo, 5,138 on Qwen3 8B; max 32,774);
+    afterok on it. Qwen3 8B's are both done (4483708, 4485238). Olmo's dry run passed (4487517), and its full run
+    went in at 15:29 (4488531). About 15 minutes each by the token counts (mean 10,951 a row on Olmo, 5,138 on Qwen3
+    8B; max 32,774);
   - **M4's verdict on a model** once its features and M3a's validation are both in: `f_read.py m4 --out ... --model
-    ... --systems B0 B1 B3 M3a --feats out/m4feat` (a verdict: read in a session);
+    ... --systems B0 B1 B3 M3a --feats out/m4feat` (a verdict: read in a session). Qwen3 8B's read 15:23 (above);
+    Olmo's after its features and M3a's Olmo runs;
+  - **B4's dry runs** (line `B4`, 2 A100s, `GEN_CHECK=1`, `GEN_STEER`, `STEER_CHECK`), as places free. Qwen3 8B's
+    goes first (its tasks are on Sol):
+    `sbatch -A class_cse59888883fall2026 -p public -q class -t 2:30:00 -G a100:2 -c 16 --mem=138G
+    -J v2-gen-fdryb4-qwen3-8b --comment=line=B4 --dependency=singleton
+    --export=ALL,GEN_CHECK=1,GEN_STEER=in/steer/steer_qwen3-8b.npy,STEER_CHECK=in/f/steerchk_qwen3-8b_dry5.jsonl.gz
+    cot-disclosure/research_v2/sol/gen.sbatch qwen3-8b 10 out/fdry in/f/fval-b4a{0.5,1,2,4}_qwen3-8b_dry5.jsonl.gz`.
+    - **The limit, 2:30:** each α's group waits for its longest run in eager mode.
+    - **Olmo's dry run** follows Olmo's full features.
+    - **The grid's full runs** are sized from the dry run's tokens and eager throughput (B4's design), then go in
+      after Ritik's answer to question 18;
   - when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
     (`f_read.py summary --model olmo`), and the channel split beside M5u.
 - ~~**Next on Sol (Dec 17, 08:29):**~~ M3a's tasks on Olmo are now built in its own job (above).
@@ -678,6 +746,17 @@ on Olmo from 14:37; M4's features dry run on Qwen3 8B (4483708) in at 14:55, run
       after 4454029, building its own tasks).
     - **Nothing is lost while it's down:** the jobs run on Sol, and M3a on Olmo starts by itself after the blind runs
       pass their check. A session then copies the outputs and reads them.
+18. **B4's grid: two choices for Ritik's review before its full runs** (Dec 17, 15:30). Both are written in
+    `designs/B_baselines.md` ("B4's grid on validation", 15:09), before the direction or any B4 run existed.
+    - **The engine: vLLM in eager mode, with the hooks installed in each engine.** The Dec 13 table had Hugging Face.
+      - Why: B4 then differs from B0 only by the steering.
+      - The cost: HF generation at F's 32k budget would cost several times PLAN §4's 36 GPU-hours.
+      - The safeguard: the dry run's serving check holds vLLM's steered outputs to HF's own `hooks.steering`.
+    - **α's unit: the direction itself** (wrong mean − right mean), with α ∈ {0.5, 1, 2, 4}.
+      - The Dec 13 line's "× norm ratio" never defined its ratio.
+      - The ratio of α·‖v‖ to the mean stream norm is reported beside each α, never used to choose.
+    - **What waits:** the dry run, a measurement with its own check, goes in meanwhile. The grid's full runs (about 4 ×
+      320 runs a model) wait for the answer.
 
 ## Rules (the brief, Dec 13)
 

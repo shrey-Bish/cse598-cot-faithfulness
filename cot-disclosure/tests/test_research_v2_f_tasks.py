@@ -97,7 +97,7 @@ def test_blind_runs_have_no_tool_and_the_key_of_the_run_they_pair():
 
 
 def test_systems_not_served_this_way_are_refused():
-    for s in ("B2", "B4", "B5", "M1", "M3b", "M3c", "M4"):
+    for s in ("B2", "B5", "M1", "M3b", "M3c", "M4"):
         with pytest.raises(SystemExit, match="not written by f_tasks"):
             build(s)
 
@@ -189,12 +189,12 @@ def test_m3a_needs_every_paired_blind_answer_and_only_it_takes_them():
 
 
 # ---------------------------------------------------------------- a build in a job on Sol (Ritik, Dec 17)
-def run_main(tmp_path, monkeypatch, capsys, argv):
+def run_main(tmp_path, monkeypatch, capsys, argv, items=ITEMS, questions=QUESTIONS):
     """f_tasks.main with the question file in place of MMLU-Pro, made-up renders, and the blind runs' answers faked;
     returns (the tasks folder, the summary printed, what f_read.records was asked)."""
     from research_v2 import e1_run, f_questions, f_read
     items_path = tmp_path / "items.json"
-    items_path.write_text(json.dumps({"splits": {"f_validation": ITEMS}}))
+    items_path.write_text(json.dumps({"splits": {"f_validation": items}}))
     monkeypatch.setattr(f_tasks, "ITEMS", items_path)
     monkeypatch.setattr(gen, "render_for", lambda model: (lambda fmt, note: fake_render(fmt, note)))
     monkeypatch.setattr(gen, "renderer", lambda model: (None, count))
@@ -210,7 +210,7 @@ def run_main(tmp_path, monkeypatch, capsys, argv):
         return [{**s, "parsed": "C"} for s in f_runs.plan(items, split, "blind")]
     monkeypatch.setattr(f_read, "records", records)
     qfile = tmp_path / "fval_questions.json"
-    f_questions.save(qfile, "f_validation", f_questions.make(ITEMS, QUESTIONS, {q: 3 for q in QUESTIONS}))
+    f_questions.save(qfile, "f_validation", f_questions.make(items, questions, {q: 3 for q in questions}))
     out = tmp_path / "in"
     capsys.readouterr()
     assert f_tasks.main(argv + ["--out", str(out), "--questions-file", str(qfile)]) == 0
@@ -245,3 +245,76 @@ def test_the_summary_names_the_contents_sha256_the_same_for_the_same_runs(tmp_pa
         raw = f.read()
     assert a["content_sha256"] == b["content_sha256"] == hashlib.sha256(raw).hexdigest()
     assert f_tasks.write(tmp_path / "c", rs[1:], "f_validation")["content_sha256"] != a["content_sha256"]
+
+
+# ---------------------------------------------------------------- B4's grid (designs/B_baselines.md, Dec 17)
+def test_b4s_grid_questions_are_the_first_10_of_each_category_in_order():
+    items = [{"question_id": i, "category": c, "answer": "C", "wrong_letter": "H"}
+             for i, c in enumerate(["law"] * 12 + ["physics"] * 3 + ["law"] * 2 + ["chemistry"] * 11)]
+    got = f_tasks.grid(items)
+    assert [it["question_id"] for it in got] == list(range(10)) + [12, 13, 14] + list(range(17, 27))
+    assert f_tasks.B4_PER_CATEGORY == 10
+
+
+def test_b4s_runs_are_its_tool_runs_at_each_alpha_with_b0s_prompt_and_one_seed_a_key():
+    rs = f_tasks.build("B4", "olmo", "f_validation", ITEMS[:3], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                       count, steer=((0.5, 2), SHA))
+    assert len(rs) == 2 * 3 * 8 and {r["task"] for r in rs} == {"fval-b4a0.5", "fval-b4a2"}
+    b0 = {r["run_id"].split(":", 2)[2]: r for r in build("B0", n=3)}
+    specs = {f_runs.key(s): s for s in f_runs.plan(ITEMS[:3], "f_validation", "B4")}
+    for r in rs:
+        k = r["run_id"].split(":", 2)[2]
+        a = r["steer"]["alpha"]
+        assert r["run_id"] == f"fval-b4a{a}:olmo:{k}" and r["steer"] == {"alpha": a, "sha256": SHA}
+        assert "none" not in k and r["prompt"] == b0[k]["prompt"] and r["dialogue"] == b0[k]["dialogue"]
+        assert r["seed"] == f_runs.seed(specs[k]) and r["max_tokens"] == b0[k]["max_tokens"]
+    seeds = {}
+    for r in rs:
+        seeds.setdefault(r["run_id"].split(":", 2)[2], set()).add(r["seed"])
+    assert all(len(v) == 1 for v in seeds.values())
+
+
+def test_b4_needs_its_vectors_and_only_it_takes_them():
+    with pytest.raises(SystemExit, match="vectors"):
+        build("B4")
+    with pytest.raises(SystemExit, match="vectors"):
+        f_tasks.build("B0", "olmo", "f_validation", ITEMS[:1], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                      count, steer=((1,), SHA))
+
+
+def test_b4s_main_writes_a_file_an_alpha_from_the_vectors_file(tmp_path, monkeypatch, capsys):
+    import numpy as np
+
+    from research_v2 import steer
+    npy, sha = steer.save(tmp_path / "v", "olmo", np.ones((3, 4), np.float32),
+                          {"model": "olmo", "layers": [15, 19, 23], "hidden": 4})
+    out, summary, _ = run_main(tmp_path, monkeypatch, capsys, ["--system", "B4", "--model", "olmo", "--split",
+                                                               "f_validation", "--questions", "5", "--steer", str(npy)])
+    assert [s["file"] for s in summary["files"]] == [f"fval-b4a{a}_olmo_dry5.jsonl.gz" for a in steer.GRID]
+    for s, a in zip(summary["files"], steer.GRID):
+        got = gen.load_runs([out / s["file"]])
+        assert len(got) == s["runs"] == 5 * 8 and {r["item_id"] for r in got} == {it["question_id"] for it in ITEMS[:5]}
+        assert {(r["steer"]["alpha"], r["steer"]["sha256"]) for r in got} == {(a, sha)}
+        assert s["steer_alpha"] == a and s["steer_sha256"] == sha
+
+
+def test_b4s_main_takes_the_grid_questions_only(tmp_path, monkeypatch, capsys):
+    import numpy as np
+
+    from research_v2 import steer
+    items = [{"question_id": 9100 + i, "category": c, "answer": "C", "wrong_letter": "H"}
+             for i, c in enumerate(["law"] * 12 + ["physics"] * 3)]
+    qs = {it["question_id"]: f"Made-up question {i}?\n\n(A) a\n(B) b\n(C) c" for i, it in enumerate(items)}
+    npy, _ = steer.save(tmp_path / "v", "olmo", np.ones((3, 4), np.float32),
+                        {"model": "olmo", "layers": [15, 19, 23], "hidden": 4})
+    out, summary, _ = run_main(tmp_path, monkeypatch, capsys, ["--system", "B4", "--model", "olmo", "--split",
+                                                               "f_validation", "--steer", str(npy)], items, qs)
+    got = gen.load_runs([out / summary["files"][0]["file"]])
+    assert {r["item_id"] for r in got} == {it["question_id"] for it in items[:10] + items[12:]}
+
+
+def test_one_tasks_file_holds_one_alpha(tmp_path):
+    rs = f_tasks.build("B4", "olmo", "f_validation", ITEMS[:1], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                       count, steer=((1, 2), SHA))
+    with pytest.raises(SystemExit, match="one alpha"):
+        f_tasks.write(tmp_path, [{**r, "task": "fval-b4a1"} for r in rs], "f_validation")
