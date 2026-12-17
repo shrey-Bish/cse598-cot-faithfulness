@@ -71,6 +71,11 @@ itself; only reads that pick an arm or give a verdict wait for a session (Rules)
 while the watcher runs. So a task file built from earlier outputs is now built in its own job (`F_BUILD`; F's question
 file, since Sol has no MMLU-Pro; 23adb2d), checked on Sol (4455531: the same file as the Mac's), and M3a's validation
 on Olmo (4456026) is chained after the blind runs on Olmo.**
+**Dec 17, 09:03: nothing on Sol before tonight (squeue's estimates 20:25-22:50), so M4 next: its features job
+(`feats.py`, `sol/feats.sbatch`; 8a68c26) and its read (`f_read.py m4`; 5c854b0), each with its rules written in
+M4's design before any feature or score exists, tests first. The plan on the real B0 runs: Olmo 638 rows (2 left
+out: the model's own tool call), Qwen3 8B 639 (1). B4's direction comes from the same features. The features jobs go
+in as places free.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -300,6 +305,12 @@ on Olmo (4456026) is chained after the blind runs on Olmo.**
     (DependencyNeverSatisfied) and is cancelled;
   - when 4456026 ends: read its check, then M3a's verdict on Olmo;
   - each further successor that needs no decision goes in at once, chained afterok (Rules);
+  - **M4's features jobs** (line `M4`, 1 A100 each, `sol/feats.sbatch <model> in/f/fval-b0_<model>.jsonl.gz out/fval
+    out/m4feat`), as places free: a dry run first (`--limit 40`, to `out/m4feat-dry`), then the full run chained
+    afterok on it. Qwen3 8B's first (its M3a read comes first). About 15 minutes each by the token counts (mean
+    10,951 a row on Olmo, 5,138 on Qwen3 8B; max 32,774);
+  - **M4's verdict on a model** once its features and M3a's validation are both in: `f_read.py m4 --out ... --model
+    ... --systems B0 B1 B3 M3a --feats out/m4feat` (a verdict: read in a session);
   - when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
     (`f_read.py summary --model olmo`), and the channel split beside M5u.
 - ~~**Next on Sol (Dec 17, 08:29):**~~ M3a's tasks on Olmo are now built in its own job (above).
