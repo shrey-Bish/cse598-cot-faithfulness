@@ -96,6 +96,10 @@ below B3. On Olmo it trusts wrong tools more than B1 (adoption 46.6% against 26.
 lands on B3's curve. The channel split explains M5u: Olmo trusts the pasted channel more (B0's adoption 43.8% pasted
 against 25.0% inserted), the reverse of Qwen3 8B, and M5u moves the inserted runs to the pasted channel's numbers.
 B4's dry run on Qwen3 8B (4489786) went in at 15:41. 67.63 of 800 used.**
+**Dec 17, 16:52: the blind runs on Olmo (4454029) and Olmo's features (4488531) passed their checks. M3a on Olmo
+(4456026) now waits on priority (squeue's estimate Dec 18, 03:25). The Mac's build of its tasks from the copied blind
+runs has content sha256 7ba3e255…, to compare with the job's own. B4's direction on Olmo is written (layers 15, 19
+and 23), and Olmo's B4 dry run (4495567) went in at 16:51 without a decision. 72.23 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -178,9 +182,24 @@ B4's dry run on Qwen3 8B (4489786) went in at 15:41. 67.63 of 800 used.**
 
 ## Running
 
-- **Dec 17, 15:41: four v2 jobs live, none held:**
-  - running: 4454029 (the blind runs on Olmo) and 4488531 (M4's features on Olmo, below);
-  - waiting on its dependency: 4456026 (M3a on Olmo);
+- **Dec 17, 16:51: three v2 jobs live, none held, all pending on priority** (squeue's estimates: 4489786 Dec 18,
+  03:10; 4456026 03:25):
+  - 4456026 (M3a on Olmo), its dependency met at 16:44;
+  - **4495567** `v2-gen-fdryb4-olmo`, line `B4`: B4's dry run on Olmo (the 4 α × 40 runs, the check's 10;
+    `GEN_CHECK=1`, `GEN_STEER=in/steer/steer_olmo.npy`, `STEER_CHECK=in/f/steerchk_olmo_dry5.jsonl.gz`; drain 30;
+    out `out/fdry`), 2 A100s, 3:30 (Olmo's slower rate and longer runs), through `gate.py`, on b0ff20e, in at 16:51;
+  - 4489786 (B4's dry run on Qwen3 8B, below). The watcher runs again from 16:52.
+- **Ended, read Dec 17, 16:50:**
+  - **4454029** (the blind runs on Olmo, 14:37:28-16:44:28): the check passed, 640 of 640 saved once, 2 at the cap;
+    4.233 GPU-hours. The outputs are on the Mac, sha256 matching. On the Mac, M3a's Olmo tasks were rebuilt from
+    them, with F's question file and with MMLU-Pro; both have content sha256 `7ba3e255…` (640 runs). When 4456026
+    starts, its log's build is compared with this.
+  - **4488531** (M4's features on Olmo, 15:29:05-15:51:07): the check passed, 638 rows, 2 left out (their own tool
+    call); 0.367 GPU-hours. The outputs are on the Mac, sha256 matching.
+- **B4 on Olmo, its direction (Dec 17, 16:51):** `steer.py` on 4488531's features, sha256 b9740e29…; layers 15, 19 and
+  23; ‖v‖ 1.3, 2.4 and 3.1, against mean stream norms of 15.1, 22.6 and 28.7 (α = 4: 0.35 to 0.44 of a row's norm;
+  reported, not used). The dry run's tasks are on Sol in `in/f/` and `in/steer/`, sha256 matching.
+- **Dec 17, 15:41:**
   - **4489786** `v2-gen-fdryb4-qwen3-8b`, line `B4`: B4's dry run on Qwen3 8B (the 4 α × 40 runs, the check's 10;
     `GEN_CHECK=1`, `GEN_STEER`, `STEER_CHECK`; out `out/fdry`), 2 A100s, 2:30, through `gate.py`, on 1d8c422, in at
     15:41. The watcher runs again from 15:41.
@@ -431,13 +450,12 @@ B4's dry run on Qwen3 8B (4489786) went in at 15:41. 67.63 of 800 used.**
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
 - ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
-- **Next on Sol (Dec 17, 08:50; updated 15:42):**
+- **Next on Sol (Dec 17, 08:50; updated 16:52):**
   - ~~when 4454028 ends: read its check, then M3a's verdict on Qwen3 8B per §9 (`f_read.py summary --model qwen3-8b`
     with M3a beside B0, B1 and B3);~~ done 14:56 (above): failed at validation;
-  - when 4454029 ends: read its check and copy its outputs. 4456026 (M3a on Olmo) then starts by itself. On the Mac,
-    rebuild M3a's Olmo tasks from the copied blind runs (`f_tasks.py ... --questions-file`) and compare its
-    `content_sha256` with the one 4456026's log prints. If 4454029 fails its check, 4456026 stays pending
-    (DependencyNeverSatisfied) and is cancelled;
+  - ~~when 4454029 ends: read its check and copy its outputs.~~ Done 16:51: it passed, and the Mac's build of M3a's
+    Olmo tasks has content sha256 `7ba3e255…`. **When 4456026 starts:** compare that with the `content_sha256` its
+    log prints;
   - when 4456026 ends: read its check, then M3a's verdict on Olmo;
   - each further successor that needs no decision goes in at once, chained afterok (Rules);
   - **M4's features jobs** (line `M4`, 1 A100 each, `sol/feats.sbatch <model> in/f/fval-b0_<model>.jsonl.gz out/fval
@@ -455,7 +473,7 @@ B4's dry run on Qwen3 8B (4489786) went in at 15:41. 67.63 of 800 used.**
     --export=ALL,GEN_CHECK=1,GEN_STEER=in/steer/steer_qwen3-8b.npy,STEER_CHECK=in/f/steerchk_qwen3-8b_dry5.jsonl.gz
     cot-disclosure/research_v2/sol/gen.sbatch qwen3-8b 10 out/fdry in/f/fval-b4a{0.5,1,2,4}_qwen3-8b_dry5.jsonl.gz`.
     - **The limit, 2:30:** each α's group waits for its longest run in eager mode.
-    - **Olmo's dry run** follows Olmo's full features.
+    - **Olmo's dry run** went in at 16:51 (4495567; 3:30, drain 30).
     - **The grid's full runs** are sized from the dry run's tokens and eager throughput (B4's design), then go in
       after Ritik's answer to question 18;
   - ~~when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3

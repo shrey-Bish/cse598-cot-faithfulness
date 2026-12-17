@@ -144,14 +144,27 @@
     the pasted channel's a_w (41.3 against 41.9).
 - **Usage:** 67.63 of 800 GPU-hours.
 
-## 8. Next
+## 8. The blind runs and Olmo's features in; B4's Olmo dry run in (16:50-16:52)
 
-- **Olmo's features** (4488531): then M4's verdict on Olmo, once M3a's Olmo runs (4456026) are in.
+- **The watcher** found 4454029 and 4488531 gone at 16:50 (one read had failed at 16:16, then the next worked).
+- **The blind runs on Olmo passed their check** (4454029, 14:37-16:44): 640 of 640, 2 at the cap, 4.233 GPU-hours.
+  Copied, sha256 matching.
+  - M3a on Olmo (4456026) had its dependency met and now waits on priority (squeue: Dec 18, 03:25).
+  - The Mac's rebuild of its tasks from the copied blind runs gives content sha256 `7ba3e255…`, the same with F's
+    question file as with MMLU-Pro. It is compared with the job's own build when it starts.
+- **Olmo's features passed their check** (4488531, 15:29-15:51): 638 rows, 2 left out. Copied, sha256 matching.
+- **B4's direction on Olmo:** layers 15, 19 and 23. α = 4 comes to 0.35 to 0.44 of a row's norm (reported, not used).
+- **Olmo's B4 dry run** (4495567, 2 A100s, 3:30, drain 30) went in at 16:51 through the gate. It needed no decision.
+- **Usage:** 72.23 of 800 GPU-hours.
+
+## 9. Next
+
+- **M3a on Olmo** (4456026): compare its build's content sha256 with the Mac's; then M3a's and M4's Olmo verdicts.
 - **B4's dry run on Qwen3 8B** (4489786): its check, the serving check and the tokens a run, then the grid's full
-  runs sized from it, after Ritik's answer to question 18. Olmo's dry run follows Olmo's features.
+  runs sized from it, after Ritik's answer to question 18. The same for Olmo's (4495567).
 - **When 4454029 (the blind runs on Olmo) ends:** M3a on Olmo starts by itself.
 
-## 9. Records
+## 10. Records
 
 - STATE:
   - the summary lines;

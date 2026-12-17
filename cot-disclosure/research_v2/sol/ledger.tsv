@@ -50,3 +50,5 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-17	4485238	class_cse59888883fall2026	M4	1	538	0.149	COMPLETED (M4's features on Qwen3 8B: 639 rows, 1 left out, the check passed)	
 2026-12-17	4487517	class_cse59888883fall2026	M4	1	234	0.065	COMPLETED (M4's features dry run on Olmo: 40 rows, 2 left out, the check passed)	
 2026-12-17	4354549	class_cse59888883fall2026	Bval	2	11041	6.134	COMPLETED (F's validation, B3 on Olmo: 800 of 800 saved once, the check passed)	
+2026-12-17	4454029	class_cse59888883fall2026	Bval	2	7620	4.233	COMPLETED (F's validation, the blind runs on Olmo: 640 of 640 saved once, the check passed)	
+2026-12-17	4488531	class_cse59888883fall2026	M4	1	1322	0.367	COMPLETED (M4's features on Olmo: 638 rows, 2 left out, the check passed)	
