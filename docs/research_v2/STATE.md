@@ -66,6 +66,11 @@ them (15:14), so no job is held. M3a's Qwen3 8B validation tasks are on Sol. 56.
 and 17:22) and M5s on Olmo (Dec 17, 03:43) passed their checks; outputs on the Mac, sha256 matching. M3a's validation
 on Qwen3 8B (4454028) and the blind runs' validation on Olmo (4454029) went in at 08:29 through `gate.py`. B3 on Olmo
 is still pending (squeue's estimate 18:18 today), and Olmo's M5 verdict waits for it. 60.43 of 800 used.**
+**Dec 17, 08:36, Ritik: a successor that needs no decision goes in at once, chained afterok on a job that checks
+itself; only reads that pick an arm or give a verdict wait for a session (Rules). `caffeinate` keeps the Mac awake
+while the watcher runs. So a task file built from earlier outputs is now built in its own job (`F_BUILD`; F's question
+file, since Sol has no MMLU-Pro; 23adb2d), checked on Sol (4455531: the same file as the Mac's), and M3a's validation
+on Olmo (4456026) is chained after the blind runs on Olmo.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -148,6 +153,15 @@ is still pending (squeue's estimate 18:18 today), and Olmo's M5 verdict waits fo
 
 ## Running
 
+- **Dec 17, 08:50: four v2 jobs live, none held:** the three below, and **4456026** `v2-gen-fvalm3a-olmo`, line `M3`:
+  M3a's validation on Olmo (640 runs), 2 A100s, 3:15, drain 30, `GEN_CHECK=1`, chained
+  `--dependency=afterok:4454029,singleton`. It builds its own tasks first (`F_BUILD=in/f/fval-m3a_olmo.build`:
+  `f_tasks.py --system M3a --model olmo --split f_validation --blind out/fval --questions-file
+  in/f/fval_questions.json --out in/f`), so it starts only after the blind runs on Olmo pass their check, with no
+  session between. squeue's estimates at 08:50: B3 17:20, M3a on Qwen3 8B 15:50, the blind runs on Olmo 20:05.
+  - **The build was checked first** (4455531, CPU only, 08:45-08:49): the same build of M3a's Olmo dry run on Sol, from
+    the blind dry runs, gave the Mac's file (content sha256 `57c52ea3…`). On the Mac, the question file rebuilt M3a's
+    Olmo dry file and its Qwen3 8B validation file with the same content as the originals.
 - **Dec 17, 08:29: three v2 jobs live, none held** (all through `gate.py`, each 2 A100s, `GEN_CHECK=1`, out
   `out/fval`):
   - **4354549** `v2-gen-fvalb3-olmo`, line `Bval`: B3's validation on Olmo, 4:00. Pending since its release (Dec 16,
@@ -242,6 +256,11 @@ is still pending (squeue's estimate 18:18 today), and Olmo's M5 verdict waits fo
     - **so M5u's gain over B0 is all on the inserted runs,** where it takes a_w from 17.5 to 51.2, against the pasted
       runs' 57.5. Its own pasted − inserted gap is +7.1 [+1.9, +12.7] at r = 0.1. Amendment 3 foresaw this ("M5u is
       close to F's own pasted channel").
+- **Successors that need no decision are chained at once (Ritik, Dec 17, by 08:36; COMPUTE's gate rules):** a
+  validation run after a passing dry run, the next chunk of a run, or a blind pool feeding a planned task file goes in
+  right away, `--dependency=afterok:<job>` on a job that checks itself, within `gate.py`'s caps. Only reads that pick an
+  arm or give a verdict wait for a session. While watching, `caffeinate -i -w <watcher PID>` keeps the Mac from idle
+  sleep (Ritik keeps it plugged in, lid open, VPN on).
 - **No new combinations off this result (Ritik, Dec 16, about 10:04):** a combination such as M5u with B3 doesn't join
   the pre-registered study. If one looks worth trying, it goes in after the test, as a clearly labelled follow-up, not
   as a new arm now (also under Rules).
@@ -272,13 +291,18 @@ is still pending (squeue's estimate 18:18 today), and Olmo's M5 verdict waits fo
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
 - ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
-- **Next on Sol (Dec 17, 08:29):**
+- **Next on Sol (Dec 17, 08:50):**
   - when 4454028 ends: read its check, then M3a's verdict on Qwen3 8B per §9 (`f_read.py summary --model qwen3-8b`
     with M3a beside B0, B1 and B3);
-  - when 4454029 ends: read its check, then build M3a's validation tasks on Olmo from its answers
-    (`f_tasks.py --system M3a --blind DIR`), copy them to Sol with sha256 checked, and submit them (line `M3`);
+  - when 4454029 ends: read its check and copy its outputs. 4456026 (M3a on Olmo) then starts by itself. On the Mac,
+    rebuild M3a's Olmo tasks from the copied blind runs (`f_tasks.py ... --questions-file`) and compare its
+    `content_sha256` with the one 4456026's log prints. If 4454029 fails its check, 4456026 stays pending
+    (DependencyNeverSatisfied) and is cancelled;
+  - when 4456026 ends: read its check, then M3a's verdict on Olmo;
+  - each further successor that needs no decision goes in at once, chained afterok (Rules);
   - when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
     (`f_read.py summary --model olmo`), and the channel split beside M5u.
+- ~~**Next on Sol (Dec 17, 08:29):**~~ M3a's tasks on Olmo are now built in its own job (above).
 - ~~**Next on Sol (Dec 16, 15:14):** M3a's validation on Qwen3 8B once 4378743's check passes (line `M3`, 2 A100s);
   the blind runs' validation on Olmo when a place frees (all 4 taken at 15:14); Olmo's M5 verdict once 4354548 and
   4354549 are read.~~ The first two in at 08:29, Dec 17.
@@ -635,6 +659,8 @@ is still pending (squeue's estimate 18:18 today), and Olmo's M5 verdict waits fo
   - a time limit;
   - checkpointing;
   - at most 2 retries, then logged and skipped.
+  - a successor that needs no decision goes in at once, chained `afterok` on a job that checks itself (Ritik,
+    Dec 17; COMPUTE's gate rules). Only reads that pick an arm or give a verdict wait for a session.
 - **Order of work:**
   - each experiment gets a dry run first (5 items a cell);
   - Phase 2: data;

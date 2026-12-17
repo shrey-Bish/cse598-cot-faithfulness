@@ -1,68 +1,76 @@
-# Session log: research v2, Sol answering again; M3a's dry runs and M5s on Olmo read; M3a's validation on Qwen3 8B and the blind runs on Olmo in (2026-12-17 08:27 MST)
+# Session log: research v2, successors chained at once; M3a on Olmo builds its own tasks, chained afterok after the blind runs (2026-12-17 08:36 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-17](2026-12-17/DAILY_2026-12-17.md).
-- **Previous log:** [1509](2026-12-16/2026-12-16_1509_A_research-v2-sol-back-b3-held-past-its-point-m3a-dry-runs-in.md)
-  (Dec 16: Sol back; M3a's dry runs in).
+- **Previous log:** [0827](2026-12-17/2026-12-17_0827_A_research-v2-m3a-dry-runs-and-m5s-olmo-read-m3a-validation-in.md) (the
+  overnight jobs read; M3a's validation on Qwen3 8B and the blind runs on Olmo in).
 
-## 0. Input (08:27)
+## 0. Input (by 08:36)
 
-- No prompt. The queue watcher had stopped after three failed reads: "Sol not answering x3", at Dec 16, 17:14, 18:16
-  and 18:20. The gaps between them are longer than its 3 minutes, so the Mac was likely asleep.
-- At 08:27 the shared connection was up, and a read with a 60 s limit answered.
+- Ritik's reply, pasted: "Yes: start caffeinate -i -w <watcher's PID>. I'll keep the Mac plugged in, lid open, VPN
+  on."
+- And: "whenever a job's successor needs no decision from you or me (a validation run after a passing dry run, the
+  next chunk of a run, a blind pool feeding a planned task file), submit the successor right away, chained with
+  --dependency=afterok on a job that checks itself before exiting (as B3 does). Keep within gate.py's caps, counting
+  chained jobs as submitted. Only reads that pick an arm or give a verdict wait for a session. Continue from
+  STATE.md."
 
-## 1. What ended overnight
+## 1. caffeinate
 
-- **All three exited 0, with their checks passed, on 0dab240:**
-  - **4378743,** M3a's dry run on Qwen3 8B (Dec 16, 16:52:25-16:59:39): 40 of 40 saved once, 40 answered;
-  - **4378744,** M3a's dry run on Olmo (Dec 16, 17:01:05-17:22:01): 40 of 40, 40 answered;
-  - **4354548,** M5s's validation on Olmo (Dec 17, 01:49:04-03:43:29): 640 of 640, 638 answered, 2 at the cap.
-- **The watcher didn't report 4378743's end at 16:59.** Its reads failed from 17:14, and the Mac was likely asleep
-  before that. So M3a's validation on Qwen3 8B went in about 15.5 hours after its dry run ended.
-- **14 files copied to the Mac,** sha256 matching Sol's: the outputs, the checks, the shard records and the three
-  logs.
-- **M5s on Olmo isn't read for M5's verdict yet.** Olmo's verdict is read once, with B3's runs, which are still
-  pending.
+- **08:36:16:** `caffeinate -i -w 93985` (the queue watcher's PID), as PID 8462. `pmset -g assertions` shows its
+  PreventUserIdleSystemSleep "on behalf of Process ID 93985". It ends when the watcher does.
+- It stops idle sleep only. A closed lid on battery, or a dropped VPN, still cuts the watcher off.
 
-## 2. Submitted, 08:29, through `gate.py`
+## 2. Which successors need no decision now
 
-- **4454028** `v2-gen-fvalm3a-qwen3-8b`, line `M3`: M3a's validation on Qwen3 8B.
-  - 640 runs, 2 A100s, limit 1:00, drain 10, `GEN_CHECK=1`, out `out/fval`.
-  - The task file's sha256 is `4654add1…` on both sides.
-  - Sized from its dry run: 5,406 tokens a run, against the blind dry run's 10,102, whose validation took 43 minutes.
-    So about 25 minutes.
-- **4454029** `v2-gen-fvalblind-olmo`, line `Bval`: the blind runs' validation on Olmo.
-  - 640 runs, 2 A100s, limit 3:15, drain 30.
-  - The task file's sha256 is `60c4bf11…` on both sides.
-  - Its dry run's 12,319 tokens a run are about M5s's 12,176, whose validation took 1:54.
-- **The gate said:** "Live: 1 (0 running), 8 GPU-hours requested" before the first; "Live: 2 (0 running), 10" before
-  the second.
-- **The queue at 08:29:08:** B3 (4354549) estimated 18:18 today (07:05 at 15:14 yesterday); both new jobs with no
-  estimate yet. By age the two rank below B3, so Ritik's order (Dec 16, 10:49) holds without a hold.
-- **The class QoS's 960 running GPU-minutes:** B3 with the blind runs on Olmo is 870; B3 with M3a is 600.
+- `GEN_CHECK=1` makes `gen.sbatch` exit 1 when the check fails, so `afterok` is safe on F's jobs.
+- **M3a on Olmo after the blind runs on Olmo (4454029):** a blind pool feeding a planned task file. This is the only
+  one now.
+- **Not chained, since each is a read:** M3a's verdict on Qwen3 8B (after 4454028), and Olmo's M5 verdict (after B3,
+  4354549).
+- **The obstacle:** M3a's tasks are built from the blind runs' parsed answers plus MMLU-Pro's question blocks and
+  option counts. Sol's caches hold no MMLU-Pro (`/scratch/ragarw68/hf` has models only, and it is v1's, read-only).
+  The build so far ran on the Mac.
 
-## 3. Compute
+## 3. A task file built in its own job (23adb2d; tests first)
 
-- **The ledger:** 45 rows, 60.425 GPU-hours.
-  - 4378743: 0.121 (1 A100, 434 s);
-  - 4378744: 0.349 (1 A100, 1,256 s);
-  - 4354548: 3.814 (2 A100s, 6,865 s).
-- **Lines:** M5 12.868 of 150; M3 0.470 of 150; Bval 16.938.
-- **COMPUTE's rows** have each job's engine start-up, tokens per second, tokens a run and MaxRSS.
+- **`research_v2/f_questions.py`:** F's question file, the split's 80 question blocks and option counts from
+  MMLU-Pro at v1's revision, written on the Mac. It refuses another revision or a missing question.
+- **`f_tasks.py --questions-file FILE`** reads it in place of MMLU-Pro. Each summary now also gives `content_sha256`,
+  the hash of the uncompressed runs, which is the same wherever they are written (the gzip header holds a time).
+- **`jobenv.sh`'s `v2_fbuild <spec> <python>`** runs `f_tasks.py` with the spec's arguments (one a line). It fails on
+  a missing spec, an empty spec, a missing Python, or a failed build.
+- **`gen.sbatch`'s `F_BUILD=<spec>`** calls it with the training Python, after the caches are set and before the tasks
+  are checked. The engines then render each prompt again and compare it with the build's, as for any task file.
+- **Tests:** 11 new (5 for the question file, 3 for `f_tasks`, 2 for `v2_fbuild`, 1 for `gen.sbatch`). Each failed
+  before its code. Six mutations were each caught. Research v2's suite: 345 passed, 4 xfailed, with hygiene and links.
 
-## 4. Next
+## 4. The build checked, on the Mac and on Sol
 
-- **When 4454028 ends:** read its check, then M3a's verdict on Qwen3 8B per §9, with M3a beside B0, B1 and B3.
-- **When 4454029 ends:** read its check, then build M3a's validation tasks on Olmo from its answers
-  (`f_tasks.py --system M3a --blind DIR`), copy them to Sol with sha256 checked, and submit them (line `M3`).
-- **When 4354549 (B3 on Olmo) ends:** Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3, and the channel split
-  beside M5u.
-- **The rule kept:** no new combinations in the pre-registered study (Ritik, Dec 16).
+- **On the Mac,** rebuilt from the question file:
+  - M3a's Olmo dry file: content `57c52ea3…`, equal to the original's (built Dec 16 from MMLU-Pro);
+  - M3a's Qwen3 8B validation file (640 runs): content `411507f4…`, equal to the original's.
+- **On Sol, 4455531** (`v2-fbuildcheck-olmo`, CPU only, through `gate.py` with `--gpus 0`, `sbatch --wrap`), ran
+  08:45:46-08:49:34 on sc009, exit 0. It built the same Olmo dry file from the blind dry runs (4247035) with the
+  training Python: content `57c52ea3…`, the Mac's. 0 GPU-hours.
+- The question file and both specs are on Sol in `in/f/`, sha256 matching.
 
-## 5. Files
+## 5. Submitted, 08:50
 
-- [`docs/research_v2/STATE.md`](../../docs/research_v2/STATE.md): the summary line, Running and Next on Sol.
-- [`docs/research_v2/COMPUTE.md`](../../docs/research_v2/COMPUTE.md): the budget and three job rows.
-- `cot-disclosure/research_v2/sol/ledger.tsv`: three rows.
-- Gitignored: `cot-disclosure/results/research_v2/sol_out/fdry/` (8 files) and `sol_out/fval/` (6 files).
+- **4456026** `v2-gen-fvalm3a-olmo`, line `M3`: M3a's validation on Olmo, 2 A100s, 3:15, drain 30, `GEN_CHECK=1`.
+  - `--dependency=afterok:4454029,singleton`, as `gate.py` printed with `--after 4454029 --ok`.
+  - `F_BUILD=in/f/fval-m3a_olmo.build`, writing `in/f/fval-m3a_olmo.jsonl.gz` from `out/fval`'s blind runs.
+  - squeue: Dependency, `afterok:4454029(unfulfilled)`.
+- **Four v2 jobs live, none held.** squeue's estimates at 08:50: B3 17:20, M3a on Qwen3 8B 15:50, the blind runs on
+  Olmo 20:05.
+- **If 4454029 fails its check,** 4456026 stays pending and holds a place until a session cancels it.
+- **Once 4454029's outputs are on the Mac,** the Mac rebuilds M3a's Olmo tasks and compares `content_sha256` with
+  4456026's log.
+
+## 6. Records
+
+- STATE: the summary line, Running, Next on Sol, and the rule under Rules (Jobs).
+- COMPUTE: the gate rule "successors chained at once", the M3 line, and 4455531's row.
+- The ledger: 4455531 (0 GPUs, 228 s, 0.000); still 60.425.
+- Memory: the Sol rule, with the chaining rule and `caffeinate`.
