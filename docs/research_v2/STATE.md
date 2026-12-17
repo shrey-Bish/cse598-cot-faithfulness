@@ -90,6 +90,12 @@ at 15:29 without a decision. B4's direction on Qwen3 8B is written (layers 21, 2
 and its dry run's tasks (4 α × 40 runs, the check's 10) are on Sol, sha256 matching. The dry run goes in when one of the
 four places frees. Question 18 is for Ritik: B4's engine and α's unit, before the grid's full runs. 61.50 of 800
 used.**
+**Dec 17, 15:42: B3 on Olmo (4354549) passed its check (800 of 800), so M5's Olmo verdict was read once (F §9,
+note 6): both arms fail at validation, so M5 fails on both models. M5u is 8.1 points below B1 at r = 0.1 and 11.3
+below B3. On Olmo it trusts wrong tools more than B1 (adoption 46.6% against 26.2%). M5s costs 15.3 points of a_c and
+lands on B3's curve. The channel split explains M5u: Olmo trusts the pasted channel more (B0's adoption 43.8% pasted
+against 25.0% inserted), the reverse of Qwen3 8B, and M5u moves the inserted runs to the pasted channel's numbers.
+B4's dry run on Qwen3 8B (4489786) went in at 15:41. 67.63 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -172,9 +178,15 @@ used.**
 
 ## Running
 
-- **Dec 17, 15:29: four v2 jobs live, none held:**
-  - running: 4354549 (B3 on Olmo) and 4454029 (the blind runs on Olmo);
+- **Dec 17, 15:41: four v2 jobs live, none held:**
+  - running: 4454029 (the blind runs on Olmo) and 4488531 (M4's features on Olmo, below);
   - waiting on its dependency: 4456026 (M3a on Olmo);
+  - **4489786** `v2-gen-fdryb4-qwen3-8b`, line `B4`: B4's dry run on Qwen3 8B (the 4 α × 40 runs, the check's 10;
+    `GEN_CHECK=1`, `GEN_STEER`, `STEER_CHECK`; out `out/fdry`), 2 A100s, 2:30, through `gate.py`, on 1d8c422, in at
+    15:41. The watcher runs again from 15:41.
+- **Ended, read Dec 17, 15:41:** **4354549** (B3 on Olmo, 12:35:15-15:39:16). Its check passed: 800 of 800 saved once,
+  27 at the cap; 6.134 GPU-hours. The outputs are on the Mac, sha256 matching.
+- **Dec 17, 15:29:**
   - **4488531** `v2-feat-olmo`, line `M4`: M4's features on Olmo (to `out/m4feat`), 1 A100, 1:30, through `gate.py`,
     on 0796cb6, in at 15:29 after its dry run passed. The watcher runs again from 15:29.
 - **Ended, read Dec 17, 15:28:** **4487517** (M4's features dry run on Olmo, 15:22:32-15:26:26). Its check passed:
@@ -348,6 +360,42 @@ used.**
     - **so M5u's gain over B0 is all on the inserted runs,** where it takes a_w from 17.5 to 51.2, against the pasted
       runs' 57.5. Its own pasted − inserted gap is +7.1 [+1.9, +12.7] at r = 0.1. Amendment 3 foresaw this ("M5u is
       close to F's own pasted channel").
+- **M5 on Olmo's validation (Dec 17, read once at 15:42, F §9 per model, note 6;
+  [`results/f_validation_olmo.json`](results/f_validation_olmo.json), new):**
+  - **Systems:**
+
+    | | a_c | a_w | wrong-tool adoption |
+    |---|---|---|---|
+    | B0 | 87.8 | 48.1 | 34.4% |
+    | B1 | 85.0 | 52.5 | 26.2% |
+    | B3 | 66.9 | 58.1 | 10.3% |
+    | M5u | 91.6 | 42.8 | 46.6% |
+    | M5s | 69.7 | 58.1 | 5.9% |
+
+    B0's and B1's numbers are amendment 4's of Dec 15.
+  - **M5u:** EA against B1 −8.1 [−12.9, −3.5] at r = 0.1, −4.8, −1.6, +1.7 and +4.9 [+0.8, +9.3] at 0.9; a_c +6.6.
+    Against B3: −11.3 [−17.3, −5.5] at r = 0.1, −3.3 at 0.3, then above. Reading "moves along the trade-off", the
+    other way from Qwen3 8B: toward trusting the tool. §9 fails against both B1 and B3.
+  - **M5s:** against B1 +3.5 at r = 0.1 down to −13.2 at 0.9; a_c −15.3. Against B3, within 0.3 to 2.5 points at
+    every r, every interval including 0: M5s is on B3's curve. Reading "no better"; §9 fails on all three parts.
+  - **So M5 is "failed at validation" on Olmo too.** Nothing more is run for M5 in the pre-registered study.
+  - **The share of B1's room** (note 5) is unstable on Olmo: B1's room is small there (6.1 points at r = 0.3), and
+    the shares' intervals run from −56.7 to +21.5. It is reported in the file, not read.
+  - **The channel split (§10, descriptive):**
+    - **B0's own gap is the reverse of Qwen3 8B's:**
+      - Olmo trusts the pasted channel more: a_w 41.9 pasted against 54.4 inserted (adoption 43.8% against 25.0%).
+      - Pasted − inserted EA is −10.7 [−17.1, −4.7] at r = 0.1, −7.1, −3.4, +0.2, and +3.8 [−1.0, +9.1] at 0.9.
+      - a_c +5.6.
+      - B1's and B3's gaps are smaller, and every interval includes 0 at r = 0.1.
+    - **M5u against B0, channel by channel:**
+      - On the inserted runs: −11.1 [−17.2, −5.1] at r = 0.1, −6.9, −2.8, +1.3, and +5.4 at 0.9; a_c +7.5.
+      - On the pasted runs, where M5u is B0's prompt: +2.2 [−3.6, +8.0] down to +0.2; a_c 0.0. The two runs of the
+        same prompt agree, as on Qwen3 8B.
+    - **So M5u's loss against B0 is all on the inserted runs.** There it takes a_w from 54.4 to 41.3, close to the
+      pasted runs' 41.9.
+      - Its own pasted − inserted gap is +2.6 [−3.1, +8.3] at r = 0.1.
+      - On both models, M5u gives the inserted runs the pasted channel's numbers (amendment 3: "close to F's own
+        pasted channel"). Qwen3 8B's pasted channel is its better one, and Olmo's is its worse.
 - **Successors that need no decision are chained at once (Ritik, Dec 17, by 08:36; COMPUTE's gate rules):** a
   validation run after a passing dry run, the next chunk of a run, or a blind pool feeding a planned task file goes in
   right away, `--dependency=afterok:<job>` on a job that checks itself, within `gate.py`'s caps. Only reads that pick an
@@ -383,7 +431,7 @@ used.**
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
 - ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
-- **Next on Sol (Dec 17, 08:50; updated 15:30):**
+- **Next on Sol (Dec 17, 08:50; updated 15:42):**
   - ~~when 4454028 ends: read its check, then M3a's verdict on Qwen3 8B per §9 (`f_read.py summary --model qwen3-8b`
     with M3a beside B0, B1 and B3);~~ done 14:56 (above): failed at validation;
   - when 4454029 ends: read its check and copy its outputs. 4456026 (M3a on Olmo) then starts by itself. On the Mac,
@@ -401,7 +449,7 @@ used.**
     ... --systems B0 B1 B3 M3a --feats out/m4feat` (a verdict: read in a session). Qwen3 8B's read 15:23 (above);
     Olmo's after its features and M3a's Olmo runs;
   - **B4's dry runs** (line `B4`, 2 A100s, `GEN_CHECK=1`, `GEN_STEER`, `STEER_CHECK`), as places free. Qwen3 8B's
-    goes first (its tasks are on Sol):
+    went in at 15:41 (4489786):
     `sbatch -A class_cse59888883fall2026 -p public -q class -t 2:30:00 -G a100:2 -c 16 --mem=138G
     -J v2-gen-fdryb4-qwen3-8b --comment=line=B4 --dependency=singleton
     --export=ALL,GEN_CHECK=1,GEN_STEER=in/steer/steer_qwen3-8b.npy,STEER_CHECK=in/f/steerchk_qwen3-8b_dry5.jsonl.gz
@@ -410,8 +458,8 @@ used.**
     - **Olmo's dry run** follows Olmo's full features.
     - **The grid's full runs** are sized from the dry run's tokens and eager throughput (B4's design), then go in
       after Ritik's answer to question 18;
-  - when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
-    (`f_read.py summary --model olmo`), and the channel split beside M5u.
+  - ~~when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
+    (`f_read.py summary --model olmo`), and the channel split beside M5u.~~ Done 15:42 (above): failed at validation.
 - ~~**Next on Sol (Dec 17, 08:29):**~~ M3a's tasks on Olmo are now built in its own job (above).
 - ~~**Next on Sol (Dec 16, 15:14):** M3a's validation on Qwen3 8B once 4378743's check passes (line `M3`, 2 A100s);
   the blind runs' validation on Olmo when a place frees (all 4 taken at 15:14); Olmo's M5 verdict once 4354548 and

@@ -28,6 +28,13 @@ After each phase, this folder gets:
   r = 0.1), so it is "failed at validation" there. Regenerated again Dec 17, 15:23 with M4 (`f_read.py m4`) and its
   `m4` block: H4's tool-wrong AUROC 0.892, the cutoff tuned on these runs, M4 failed at validation as M3a did (10.2
   points below B3 at r = 0.1); every other system's numbers unchanged.
+- [`f_validation_olmo.json`](f_validation_olmo.json): the same on Olmo's validation (B0, B1, B3, M5u, M5s;
+  `research_v2/f_read.py summary`, Dec 17, 15:42, read once after B3's run, 4354549).
+  - Neither M5 arm passes §9: M5u is 8.1 points below B1 and 11.3 below B3 at r = 0.1, and M5s's a_c is 15.3
+    below B1's. So M5 is "failed at validation" on both models.
+  - B0's and B1's numbers equal [`f_power_olmo.json`](f_power_olmo.json)'s.
+  - The channel split runs the other way from Qwen3 8B's: B0's pasted − inserted EA is −10.7 at r = 0.1. M5u's loss
+    against B0 is all on the inserted runs.
 - [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
 - [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
   one A100 (tokens/s, tokens a run, per setting; Dec 13). PLAN §4 uses them.

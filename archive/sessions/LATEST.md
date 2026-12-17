@@ -1,4 +1,4 @@
-# Session log: research v2, Sol back; M3a and M4 fail §9 on Qwen3 8B; B4's grid built (2026-12-17 14:54 MST)
+# Session log: research v2, Sol back; M3a and M4 fail §9 on Qwen3 8B, M5 on Olmo; B4's grid built (2026-12-17 14:54 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
@@ -119,14 +119,39 @@
   design sizes them from the dry run anyway.
 - **Usage:** 61.50 of 800 GPU-hours.
 
-## 7. Next
+## 7. B3 on Olmo ended; M5's verdict on Olmo; B4's dry run in (15:39-15:44)
+
+- **B3 on Olmo passed its check** (4354549, 12:35-15:39): 800 of 800 saved once, 27 at the cap, 6.134 GPU-hours.
+  Copied to the Mac, sha256 matching.
+- **B4's dry run on Qwen3 8B** (4489786, 2 A100s, 2:30) went in at 15:41 through the gate, in the place 4354549 left.
+- **M5's verdict on Olmo, read once at 15:42** (F §9, note 6; `results/f_validation_olmo.json`, new). B0's and B1's
+  numbers equal amendment 4's.
+
+  | | a_c | a_w | adoption | vs B1 at r = 0.1 | vs B3 at r = 0.1 |
+  |---|---|---|---|---|---|
+  | B1 | 85.0 | 52.5 | 26.2% | | |
+  | B3 | 66.9 | 58.1 | 10.3% | | |
+  | M5u | 91.6 | 42.8 | 46.6% | −8.1 [−12.9, −3.5] | −11.3 [−17.3, −5.5] |
+  | M5s | 69.7 | 58.1 | 5.9% | +3.5 | +0.3 |
+
+  - **M5u** fails §9 against both: on Olmo it trusts wrong tools more.
+  - **M5s** fails on all three parts (a_c −15.3) and sits on B3's curve.
+  - **So M5 fails at validation on both models,** and nothing more is run for it in the pre-registered study.
+- **The channel split** (§10, descriptive) explains M5u:
+  - Olmo trusts the pasted channel more (B0's adoption 43.8% pasted against 25.0% inserted; pasted − inserted EA
+    −10.7 at r = 0.1). Qwen3 8B is the reverse.
+  - M5u's loss against B0 is all on the inserted runs (−11.1 at r = 0.1; +2.2 on the pasted runs). It gives them
+    the pasted channel's a_w (41.3 against 41.9).
+- **Usage:** 67.63 of 800 GPU-hours.
+
+## 8. Next
 
 - **Olmo's features** (4488531): then M4's verdict on Olmo, once M3a's Olmo runs (4456026) are in.
-- **B4's dry run on Qwen3 8B** when a place frees; Olmo's after Olmo's features.
-- **When 4354549 (B3 on Olmo) ends:** Olmo's M5 verdict, read once.
+- **B4's dry run on Qwen3 8B** (4489786): its check, the serving check and the tokens a run, then the grid's full
+  runs sized from it, after Ritik's answer to question 18. Olmo's dry run follows Olmo's features.
 - **When 4454029 (the blind runs on Olmo) ends:** M3a on Olmo starts by itself.
 
-## 8. Records
+## 9. Records
 
 - STATE:
   - the summary lines;
@@ -136,5 +161,5 @@
 - COMPUTE: the budget and rows 4454028, 4483708 and 4485238.
 - The ledger.
 - The results README.
-- `results/f_validation_qwen3-8b.json`, with M3a, B5 and M4.
+- `results/f_validation_qwen3-8b.json`, with M3a, B5 and M4; `results/f_validation_olmo.json`, new.
 - B4's design section.
