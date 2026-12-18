@@ -68,3 +68,7 @@ wordings and reading rules are unchanged. This file fixes how Sol's settings are
   - the 16,000 cut beside the reading, from each run's completion tokens over every round.
 - **The reader:** `e1_report`'s functions on records built from gen.py's saved runs. That adapter is written with
   tests before the first Sol setting is read.
+  - **Written Dec 17, 17:07,** before any E1 run on Sol had started: `e1_report.sol_rows` and
+    `e1_report.py --sol DIR`.
+  - A run saved twice, or one not in the plan, is refused.
+  - 3 new tests; 7 mutations, all caught.

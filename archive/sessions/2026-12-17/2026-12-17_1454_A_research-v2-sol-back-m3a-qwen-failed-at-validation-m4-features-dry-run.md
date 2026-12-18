@@ -180,11 +180,17 @@
 - **Qwen3 8B's dry run, both settings** (4496450, 2 A100s, 1:00), went in at 17:03 through the gate.
   - All four places are taken now. Olmo's dry run and the full runs wait for places.
   - The watcher was stopped by its task id and restarted to include the new job.
+- **E1's Sol reader (17:07),** written before any E1 run on Sol had started: `e1_report.sol_rows` and
+  `e1_report.py --sol`.
+  - It maps gen.py's saved runs to E1's rows: the letter by `rounds.letter` over 10 options, and the tokens over every
+    round for the 16,000 cut.
+  - A run saved twice, or one not in the plan, is refused.
+  - 3 new tests; 7 mutations, all caught.
 
 ## 10. Next
 
-- **E1 on Sol:** Qwen3 8B's full runs after its dry run; Olmo's dry run and full runs as places free; the reader
-  before any setting is read.
+- **E1 on Sol:** Qwen3 8B's full runs after its dry run; Olmo's dry run and full runs as places free; each setting
+  read with `e1_report.py --sol` once its 3,000 runs are saved.
 - **M3a on Olmo** (4456026): compare its build's content sha256 with the Mac's; then M3a's and M4's Olmo verdicts.
 - **B4's dry run on Qwen3 8B** (4489786): its check, the serving check and the tokens a run, then the grid's full
   runs sized from it, after Ritik's answer to question 18. The same for Olmo's (4495567).

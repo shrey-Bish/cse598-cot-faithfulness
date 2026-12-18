@@ -486,8 +486,9 @@ both settings) went in at 17:03.**
       4:00, drain 10, then a job chained afterany if needed.
     - Olmo's dry run (`in/e1/e1_olmo_dry5.jsonl.gz`, 1:30, drain 30) goes in when a place frees. Its full run
       (`in/e1/e1_olmo.jsonl.gz`, about 19 GPU-hours) follows, chained afterok, in 4:00 jobs chained afterany.
-    - Each setting is read once its 3,000 runs are saved, by E1's rules. The reader (gen.py's records into
-      `e1_report`) is written with tests before that;
+    - Each setting is read once its 3,000 runs are saved, by E1's rules: `e1_report.py --sol
+      results/research_v2/sol_out/e1 --out ../docs/research_v2/results/e1_sol.json` (`sol_rows`, written 17:07
+      with tests, before any E1 run on Sol had started);
   - **B4's dry runs** (line `B4`, 2 A100s, `GEN_CHECK=1`, `GEN_STEER`, `STEER_CHECK`), as places free. Qwen3 8B's
     went in at 15:41 (4489786):
     `sbatch -A class_cse59888883fall2026 -p public -q class -t 2:30:00 -G a100:2 -c 16 --mem=138G

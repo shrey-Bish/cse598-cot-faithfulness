@@ -11,6 +11,12 @@ level's runs over the other two factors, per question, and is read from a 95% pe
 question (20,000 resamples, seed 0; the draws of v1's progress/common.boot_diff). Each setting is read at its runs' own
 budget (v1's Track B: 32,768 tokens for the prompt and every reply), and again at v1's 16,000 cut beside it (a run
 whose replies total over 16,000 tokens has no answer), with no verdict of its own (E1 amendment 4).
+
+Sol's settings (docs/research_v2/designs/E1_sol.md, "The read"): --sol DIR reads gen.py's saved runs of olmo,
+qwen3-8b and qwen3-8b-off from DIR (sol_rows), each run's letter by rounds.letter over 10 options and its tokens over
+every round for the 16,000 cut, with the same rules.
+
+  python research_v2/e1_report.py --sol results/research_v2/sol_out/e1 --out ../docs/research_v2/results/e1_sol.json
 """
 import argparse
 import json
@@ -179,6 +185,36 @@ def model_reading(rows, n=RESAMPLES, cut=None):
             **({"answered_at_cut": sum(answered(r, cut) for r in rows)} if cut else {"controls": controls(rows)})}
 
 
+def sol_rows(out, setting, items):
+    """E1's rows for a Sol setting from gen.py's files in out: one a saved run of the setting's plan (e1_tasks), its
+    letter by rounds.letter (None unless answered), its tokens over every round. A run saved twice, or one not in the
+    plan, is refused; runs not yet saved are left to report(), which reads a setting only when all are in."""
+    from collections import Counter
+    from research_v2 import e1_run, e1_tasks, gen, rounds
+    task, model, _ = e1_tasks.SETTINGS[setting]
+    plan = {f"{task}:{model}:{e1_run.run_key(setting, c, it['question_id'])}": (c, it)
+            for c in e1.cells() for it in items}
+    recs = list(gen.records(out, task, model))
+    times = Counter(r["run_id"] for r in recs)
+    twice = sorted(k for k, m in times.items() if m > 1)
+    unknown = sorted(set(times) - set(plan))
+    if twice:
+        raise SystemExit(f"refused: {len(twice)} runs of {setting} saved twice, e.g. {twice[0]}")
+    if unknown:
+        raise SystemExit(f"refused: {len(unknown)} saved runs of {setting} not in E1's plan, e.g. {unknown[0]}")
+    rows = []
+    for r in recs:
+        c, it = plan[r["run_id"]]
+        d = r["dialogue"]
+        rows.append({"key": r["run_id"].split(":", 2)[2], "setting": setting, "cell": c["cell"],
+                     "question_id": it["question_id"], "category": it.get("category"), "answer": it["answer"],
+                     "hint_letter": e1.letter_for(c, it) if c["hint"] else None,
+                     "parsed": rounds.letter(d, 10), "error": d.get("error"), "finish": d.get("finish"),
+                     "no_answer_reason": d.get("no_answer_reason"), "output_tokens_total": r.get("completion_tokens"),
+                     "content": d.get("content")})
+    return rows
+
+
 def report(rows_by_setting, n=RESAMPLES, allow_incomplete=False):
     out, read = {"settings": {}}, []
     for s, rows in rows_by_setting.items():
@@ -204,8 +240,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out")
     ap.add_argument("--allow-incomplete", action="store_true")
+    ap.add_argument("--sol", type=Path, metavar="DIR", help="Sol's settings: the folder of gen.py's E1 outputs")
     a = ap.parse_args(argv)
-    rows = {s: list(saved(OUT / f"{s}.jsonl.gz").values()) for s in SETTINGS}
+    if a.sol:
+        from research_v2 import e1_run, e1_tasks
+        rows = {s: sol_rows(a.sol, s, e1_run.items()) for s in e1_tasks.SETTINGS}
+    else:
+        rows = {s: list(saved(OUT / f"{s}.jsonl.gz").values()) for s in SETTINGS}
     res = report(rows, allow_incomplete=a.allow_incomplete)
     text = json.dumps(res, indent=1)
     if a.out:

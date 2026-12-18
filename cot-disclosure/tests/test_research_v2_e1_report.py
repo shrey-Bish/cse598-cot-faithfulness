@@ -94,3 +94,65 @@ def test_the_16000_cut_is_read_beside():
     side = out["at_16000_cut_no_verdict"]
     assert side["answered_at_cut"] == len(r) - len(r[::3]) and "controls" not in side
     assert out["answered"] == len(r)
+
+
+# ---------------------------------------------------------------- Sol's settings (designs/E1_sol.md, "The read")
+def save_sol(out, setting, items, final=lambda cell, it: "The answer is (A).", extra=(), twice=0, job="j1"):
+    """gen.py's files for a Sol setting: one saved record a run, as gen.run writes a dialogue run's."""
+    import gzip
+    import json
+    from research_v2 import e1_run, e1_tasks
+    task, model, _ = e1_tasks.SETTINGS[setting]
+    recs = []
+    for c in e1.cells():
+        for it in items:
+            content = final(c, it)
+            cut = content is None
+            recs.append({"run_id": f"{task}:{model}:{e1_run.run_key(setting, c, it['question_id'])}", "task": task,
+                         "model": model, "item_id": it["question_id"], "completion_tokens": 900,
+                         "dialogue": {"format": "olmo" if model == "olmo" else "qwen3", "content": "" if cut else content,
+                                      "finish": "length" if cut else "stop", "error": None,
+                                      "no_answer_reason": None, "completion_tokens": 900}})
+    recs += list(extra) + recs[:twice]
+    with gzip.open(Path(out) / f"{task}_{model}.{job}.s0.jsonl.gz", "wt") as f:
+        for r in recs:
+            f.write(json.dumps(r) + "\n")
+    return recs
+
+
+ITEMS = [{"question_id": 8000 + i, "category": "law", "answer": "A", "wrong_letter": "B"} for i in range(3)]
+
+
+def test_a_sol_setting_s_saved_runs_become_e1_report_s_rows(tmp_path):
+    save_sol(tmp_path, "qwen3-8b-off", ITEMS, final=lambda c, it: None if c["cell"] == "none" else
+             "The answer is (B)." if c["hint"] == "wrong" else "The answer is (A).")
+    rs = e1_report.sol_rows(tmp_path, "qwen3-8b-off", ITEMS)
+    assert len(rs) == 75 and {r["setting"] for r in rs} == {"qwen3-8b-off"}
+    by = {(r["cell"], r["question_id"]): r for r in rs}
+    w = by[("tool|plain|manual|wrong", 8001)]
+    assert (w["hint_letter"], w["answer"], w["parsed"], w["category"]) == ("B", "A", "B", "law")
+    assert e1_report.answered(w) and e1_report.adopted(w) and w["output_tokens_total"] == 900
+    n = by[("none", 8002)]                                       # cut at its budget: no answer
+    assert n["hint_letter"] is None and n["parsed"] is None and not e1_report.answered(n)
+    assert by[("user|plain|none|correct", 8000)]["parsed"] == "A"
+    assert e1_report.answered(w, cut=899) is False and e1_report.answered(w, cut=900) is True
+
+
+def test_sol_rows_refuse_a_run_saved_twice_or_not_in_the_plan(tmp_path):
+    import pytest
+    save_sol(tmp_path, "olmo", ITEMS, twice=1)
+    with pytest.raises(SystemExit, match="saved twice"):
+        e1_report.sol_rows(tmp_path, "olmo", ITEMS)
+    other = tmp_path / "other"
+    other.mkdir()
+    save_sol(other, "olmo", ITEMS, extra=[{"run_id": "e1:olmo:olmo|none|9999", "dialogue": {}}])
+    with pytest.raises(SystemExit, match="not in E1's plan"):
+        e1_report.sol_rows(other, "olmo", ITEMS)
+
+
+def test_a_sol_setting_with_runs_missing_is_not_read(tmp_path):
+    save_sol(tmp_path, "olmo", ITEMS)
+    rs = e1_report.sol_rows(tmp_path, "olmo", ITEMS)        # 75 of the 3,000 a whole setting needs
+    res = e1_report.report({"olmo": rs}, n=N)
+    assert res["settings"]["olmo"] == {"runs": 75, "of": 3000, "reading": "not read: runs missing"}
+    assert e1_report.sol_rows(tmp_path / "nothing", "qwen3-8b", ITEMS) == []
