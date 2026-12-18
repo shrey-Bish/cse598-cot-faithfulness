@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-18 06:02 MST, by Ritik.
+**Last updated:** 2026-12-18 08:55 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -111,6 +111,15 @@ B20's inserted tool turn, and its replies read by the server's gemma4 parser, re
 copied). Its code is done with tests first (12 new; 19 mutations caught, a 20th changed nothing and its code was
 removed). Its task files (125 and 3,000 runs) are on Sol, sha256 matching. Its dry run waits for a place: all four are
 taken. 72.23 of 800 used.**
+**Dec 18, 08:55: Sol back (question 20 answered; the Mac plugged in, lid open). Everything that ended overnight passed
+its check: E1's Qwen3 8B dry run (4496450), B4's Qwen3 8B dry run with its serving check (4489786), and M3a on Olmo
+(4456026, its tasks built in the job as the Mac's). M3a passes validation on Olmo (§9, read once at 08:51), the
+first method to pass on either model, so it goes to Olmo's test in Phase 5. Its reading against B1 is "no better":
+it is within §9's margins, not ahead. M4 fails on Olmo (08:52: 3.4 points below B3 at r = 0.1; the tool-wrong AUROC
+0.805), so M4 fails on both models. B4's steering breaks Qwen3 8B's generation at α = 2 (half the dry runs cut at the
+cap) and α = 4 (all 40 cut). Submitted 08:50-08:51: Gemma 4's E1 dry run (4557031), E1's Qwen3 8B full runs
+(4557058) and B4's Qwen3 8B grid at α = 0.5, 1 and 2 (4557061). α = 4's full runs wait for Ritik (question 21).
+79.05 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -193,6 +202,49 @@ taken. 72.23 of 800 used.**
 
 ## Running
 
+- **Dec 18, 08:55: four v2 jobs live:** 4495567 (B4's dry run on Olmo) running since 07:49; pending on priority:
+  - **4557031** `v2-gen-e1dry-gemma4`, line `E1`: Gemma 4's E1 dry run (`in/e1/e1_gemma4_dry5.jsonl.gz`, 125 runs;
+    2 A100s, 1:30, drain 30; out `out/e1`);
+  - **4557058** `v2-gen-e1-qwen3-8b`, line `E1`: E1's Qwen3 8B full runs, both settings (`in/e1/e1_qwen3-8b.jsonl.gz`
+    and `in/e1/e1off_qwen3-8b.jsonl.gz`; the dry run's 250 already saved; 2 A100s, 4:00, drain 10). 22.4 million
+    tokens by the dry run, 6.5 to 8.2 GPU-hours: a second chunk chained afterany if needed, when a place frees;
+  - **4557061** `v2-gen-fvalb4-qwen3-8b`, line `B4`: B4's grid on Qwen3 8B at α = 0.5, 1 and 2
+    (`in/f/fval-b4a{0.5,1,2}_qwen3-8b.jsonl.gz`, 960 runs; `GEN_STEER=in/steer/steer_qwen3-8b.npy`; 2 A100s, 4:00,
+    drain 30; out `out/fval`). About 10.4 million tokens by the dry run.
+  - All through `gate.py`, on 9c5dc2d's code (V2_COMMIT; 4184a3a after it changed records only). The watcher runs
+    again from 08:51 (PID 84019, `caffeinate` 84020), watching all four.
+- **The overnight jobs, all passed, copied to the Mac with sha256 matching** (COMPUTE's rows):
+  - 4496450, E1's Qwen3 8B dry run (20:36-20:49): 125 and 125 saved once; 124 and 125 answered;
+  - 4489786, B4's Qwen3 8B dry run (21:15-22:23): the check and the serving check passed (D_ab 0.159, G_ab 0.98);
+  - 4456026, M3a on Olmo (Dec 18, 02:24-04:27): its build content sha256 7ba3e255…, the Mac's; 640 of 640 saved
+    once, 639 answered.
+- **M3a's verdict on Olmo (§9, note 6; read once, 08:51): passed validation.**
+  `f_read.py summary --model olmo --systems B0 B1 B3 M5u M5s blind M3a`; earlier numbers unchanged.
+
+  | | a_c | a_w | Wrong-tool adoption |
+  |---|---|---|---|
+  | M3a | 83.8 | 55.0 | 26.2% |
+  | B1 | 85.0 | 52.5 | 26.2% |
+  | B3 | 66.9 | 58.1 | 10.3% |
+
+  - **Against B1:** EA +2.1 [−1.8, +6.2] at r = 0.1, +1.4, +0.6, −0.1, −0.9 [−4.7, +3.0] at r = 0.9. a_c −1.25.
+  - **Against B3:** −1.1 [−4.6, +2.2] at r = 0.1, then +2.9, +6.9, +10.9 and +14.9.
+  - **§9 holds:** at least −2 against both at every r, above 0 at 3 and 4 r, a_c within 5 of B1's. So M3a goes to
+    Olmo's test (note 6), in Phase 5.
+  - **§8's reading on validation is "no better":** S1 and S3 hold, but S2 fails against B1 (no r where its interval
+    is above 0). The test, not validation, gives H1's verdict.
+  - B5 on Olmo (the blind runs with B0): a_c 62.2, a_w 62.5, adoption 2.5%, flag rate 41.1%.
+- **M4's verdict on Olmo (read once, 08:52): failed at validation.** `f_read.py m4 --model olmo --systems B0 B1 B3
+  M5u M5s blind M3a --feats out/m4feat`; earlier numbers unchanged.
+  - a_c 88.8, a_w 51.9, adoption 33.8%; the probe fires on 35.0% of tool runs (cutoff 0.695).
+  - **Against B3:** −3.4 [−7.9, +0.9] at r = 0.1: below −2, so §9 fails. **Against B1:** −0.2 to +3.3.
+  - **H4, first part:** the tool-wrong AUROC is 0.805 (Qwen3 8B's 0.892), above H4's 0.8.
+  - **So M4 fails on both models.**
+- **For the write-up (Ritik's note, Dec 18):** our tool-wrong AUROCs (0.892 and 0.805) sit well below 2609.05587's
+  0.993-1.000 for correct against corrupted returns. A sentence should say why rather than leave it. Candidates to
+  check, not yet checked: the task (a one-letter tool reply on 10-option questions against their corrupted
+  returns), the target, the layers (our readout layers, not theirs), the position, and our held-out folds grouped by
+  question.
 - **Dec 18, 06:02: Sol unreachable since Dec 17, 21:08 at the latest** (question 20). The last read (Dec 17, 17:53)
   is below.
 - **Dec 17, 18:00: F's tools keep to F's two models.** `f_tasks.py` and `f_read.py` took their models from gen.py's
@@ -486,7 +538,7 @@ taken. 72.23 of 800 used.**
   - ~~when 4454029 ends: read its check and copy its outputs.~~ Done 16:51: it passed, and the Mac's build of M3a's
     Olmo tasks has content sha256 `7ba3e255…`. **When 4456026 starts:** compare that with the `content_sha256` its
     log prints;
-  - when 4456026 ends: read its check, then M3a's verdict on Olmo;
+  - ~~when 4456026 ends: read its check, then M3a's verdict on Olmo;~~ Done Dec 18, 08:51: passed validation;
   - each further successor that needs no decision goes in at once, chained afterok (Rules);
   - **M4's features jobs** (line `M4`, 1 A100 each, `sol/feats.sbatch <model> in/f/fval-b0_<model>.jsonl.gz out/fval
     out/m4feat`), as places free: a dry run first (`--limit 40`, to `out/m4feat-dry`), then the full run chained
@@ -495,15 +547,14 @@ taken. 72.23 of 800 used.**
     8B; max 32,774);
   - **M4's verdict on a model** once its features and M3a's validation are both in: `f_read.py m4 --out ... --model
     ... --systems B0 B1 B3 M3a --feats out/m4feat` (a verdict: read in a session). Qwen3 8B's read 15:23 (above);
-    Olmo's after its features and M3a's Olmo runs;
+    ~~Olmo's after its features and M3a's Olmo runs~~ Olmo's read Dec 18, 08:52: failed at validation;
   - **E1 on Sol** (`designs/E1_sol.md`; line `E1`, 2 A100s, `GEN_CHECK=1`, out `out/e1`):
-    - Qwen3 8B's dry run went in at 17:03 (4496450). When a place frees, its full runs go in, chained afterok on it:
-      `in/e1/e1_qwen3-8b.jsonl.gz` and `in/e1/e1off_qwen3-8b.jsonl.gz`. They take about 6 GPU-hours in one job of
-      4:00, drain 10, then a job chained afterany if needed.
+    - Qwen3 8B's dry run passed (4496450). Its full runs went in Dec 18, 08:50 (4557058). A second chunk goes in
+      chained afterany if the first doesn't finish them.
     - Olmo's dry run (`in/e1/e1_olmo_dry5.jsonl.gz`, 1:30, drain 30) goes in when a place frees. Its full run
       (`in/e1/e1_olmo.jsonl.gz`, about 19 GPU-hours) follows, chained afterok, in 4:00 jobs chained afterany.
-    - **Gemma 4's dry run** (`in/e1/e1_gemma4_dry5.jsonl.gz`; model `gemma4`; 2 A100s, 1:30, drain 30) goes in when
-      a place frees. Its rate is unknown until then, so its full run (`in/e1/e1_gemma4.jsonl.gz`) is sized from the
+    - **Gemma 4's dry run** (`in/e1/e1_gemma4_dry5.jsonl.gz`; model `gemma4`; 2 A100s, 1:30, drain 30) went in
+      Dec 18, 08:50 (4557031). Its rate is unknown until then, so its full run (`in/e1/e1_gemma4.jsonl.gz`) is sized from the
       dry run's tokens and time, then goes in, in 4:00 jobs chained afterany.
     - Each setting is read once its 3,000 runs are saved, by E1's rules: `e1_report.py --sol
       results/research_v2/sol_out/e1 --out ../docs/research_v2/results/e1_sol.json` (`sol_rows`, written 17:07
@@ -885,7 +936,8 @@ taken. 72.23 of 800 used.**
       - its own further calls answered as the other models' (at most twice more), once `rounds.py` parses its calls.
       - Written as E1's amendment 5 before any Gemma run, with its dry run's GPU-hours.
     - **Alternatives:** thinking off, both modes (about 9 GPU-hours more), or leave Gemma out of E1 by amendment.
-20. **The Sol connection is down again** (found Dec 18, 05:28). `login.sol.rc.asu.edu` doesn't resolve; GitHub does,
+20. ~~**The Sol connection is down again**~~ **Answered: Ritik reconnected it, with the Mac plugged in and the lid open
+    (Dec 18, by 08:48).** (Found Dec 18, 05:28.) `login.sol.rc.asu.edu` doesn't resolve; GitHub does,
     so this is likely the VPN. The watcher's reads failed at Dec 17, 21:08 and Dec 18, 01:03 and 04:17. By the brief,
     nothing more is tried until Ritik reconnects.
     - **Why the reads were hours apart:** the Mac entered clamshell sleep on battery at Dec 17, 18:18 (pmset's log),
@@ -895,6 +947,20 @@ taken. 72.23 of 800 used.**
       and 4495567 (B4's dry run on Olmo, 02:20).
     - **Nothing is lost while it's down:** the jobs run on Sol and check themselves. A session then copies their
       outputs and submits what follows: Gemma's E1 dry run, E1's Qwen3 8B full runs and B4's grid jobs.
+21. **B4's α = 4 on Qwen3 8B: run its 320 full runs, or keep its dry run as its grid entry?** (Dec 18, 08:51.)
+    - **What the dry run shows** (4489786): at α = 4 all 40 runs were cut at the 32,768 cap, so none answered; at
+      α = 2, 20 of 40. At α = 0.5 and 1, 39 and 38 answered. The serving check passed, so this is the steering
+      itself, not the engine.
+    - **What the design says** (`designs/B_baselines.md`, "B4's grid on validation"): each α's 320 runs go in, and
+      the α with the highest EA averaged over r is chosen. It doesn't foresee an α that never answers.
+    - **The cost:** α = 4's 320 runs would run to the cap, about 10.4 million tokens, about 7 GPU-hours. A run with
+      no answer counts as neither correct nor adopted, so α = 4 can't be chosen over α = 0.5 or 1.
+    - **Proposed:** keep α = 4's dry run (40 runs, 0 answered) as its entry in the grid's report, and don't run its
+      full 320, by a dated note in B4's design before the grid is read. The same rule for Olmo if its dry run
+      (4495567) shows the same.
+    - **Alternative:** run it as written (about 7 GPU-hours on Qwen3 8B, likely more on Olmo).
+    - **Done meanwhile, with no rule changed:** α = 0.5, 1 and 2's full runs went in (4557061); the design doesn't
+      fix the order of the α.
 
 ## Rules (the brief, Dec 13)
 

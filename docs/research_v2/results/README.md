@@ -35,6 +35,12 @@ After each phase, this folder gets:
   - B0's and B1's numbers equal [`f_power_olmo.json`](f_power_olmo.json)'s.
   - The channel split runs the other way from Qwen3 8B's: B0's pasted − inserted EA is −10.7 at r = 0.1. M5u's loss
     against B0 is all on the inserted runs.
+  - Regenerated Dec 18, 08:51 with M3a and the blind runs added (so B5 too), the earlier systems' numbers unchanged.
+    **M3a passes §9 on Olmo** (at least −2 against B1 and B3 at every r, above 0 at three and four r; a_c 1.25 below
+    B1's), so it goes to Olmo's test. §8's reading on validation is "no better" (S2 fails against B1).
+  - Regenerated again Dec 18, 08:52 with M4 (`f_read.py m4`) and its `m4` block: H4's tool-wrong AUROC 0.805, the
+    cutoff tuned on these runs, the trigger rate 35.0%. M4 fails §9 (3.4 points below B3 at r = 0.1), so it is
+    "failed at validation" on both models. Every other system's numbers are unchanged.
 - [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
 - [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
   one A100 (tokens/s, tokens a run, per setting; Dec 13). PLAN §4 uses them.
