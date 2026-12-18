@@ -100,6 +100,11 @@ B4's dry run on Qwen3 8B (4489786) went in at 15:41. 67.63 of 800 used.**
 (4456026) now waits on priority (squeue's estimate Dec 18, 03:25). The Mac's build of its tasks from the copied blind
 runs has content sha256 7ba3e255…, to compare with the job's own. B4's direction on Olmo is written (layers 15, 19
 and 23), and Olmo's B4 dry run (4495567) went in at 16:51 without a decision. 72.23 of 800 used.**
+**Dec 17, 17:03: E1's Sol part built while the queue waits.** Its rules were written first (`designs/E1_sol.md`,
+16:56, before any E1 run on Sol or code for it). The settings are Olmo, Qwen3 8B thinking on and Qwen3 8B thinking off,
+as gen.py tasks with F's rounds for the tool role (`e1_tasks.py`; the renderer's thinking flag; tests first, 12 new;
+6c92bbb). Gemma 4 waits for question 19. The task files are on Sol, sha256 matching, and Qwen3 8B's dry run (4496450,
+both settings) went in at 17:03.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -182,6 +187,15 @@ and 23), and Olmo's B4 dry run (4495567) went in at 16:51 without a decision. 72
 
 ## Running
 
+- **Dec 17, 17:03: four v2 jobs live, none held, all pending on priority:** the three below and **4496450**
+  `v2-gen-e1dry-qwen3-8b`, line `E1`: E1's dry run on Qwen3 8B, both settings (`in/e1/e1_qwen3-8b_dry5.jsonl.gz` and
+  `in/e1/e1off_qwen3-8b_dry5.jsonl.gz`, 125 runs each; `GEN_CHECK=1`; drain 10; out `out/e1`), 2 A100s, 1:00, through
+  `gate.py`, on 6c92bbb. The watcher was restarted at 17:04 to include it (the old one stopped by its task id).
+- **E1 on Sol's task files (Dec 17, 17:00; `research_v2/e1_tasks.py`, gitignored `results/research_v2/tasks/e1/`, on
+  Sol in `in/e1/`, sha256 matching):**
+  - each setting has 3,000 runs (960 a role, 120 with no hint);
+  - each dry file holds 125 runs (the first 5 items, Voyager's dry run's), each equal to the full file's own;
+  - the thinking-off prompts end in the empty think block, 4 tokens longer.
 - **Dec 17, 16:51: three v2 jobs live, none held, all pending on priority** (squeue's estimates: 4489786 Dec 18,
   03:10; 4456026 03:25):
   - 4456026 (M3a on Olmo), its dependency met at 16:44;
@@ -450,7 +464,7 @@ and 23), and Olmo's B4 dry run (4495567) went in at 16:51 without a decision. 72
     the QoS's running limit isn't 2 per user, as assumed;
   - at 21:22: 4247035 running; 4247054 pending (squeue's estimated start 00:20); 4248885 pending (00:26).
 - ~~**Next, when Sol is back:** read 4247035, 4247054 and 4248885; copy 4248909's outputs~~ (done Dec 16, above).
-- **Next on Sol (Dec 17, 08:50; updated 16:52):**
+- **Next on Sol (Dec 17, 08:50; updated 17:03):**
   - ~~when 4454028 ends: read its check, then M3a's verdict on Qwen3 8B per §9 (`f_read.py summary --model qwen3-8b`
     with M3a beside B0, B1 and B3);~~ done 14:56 (above): failed at validation;
   - ~~when 4454029 ends: read its check and copy its outputs.~~ Done 16:51: it passed, and the Mac's build of M3a's
@@ -466,6 +480,14 @@ and 23), and Olmo's B4 dry run (4495567) went in at 16:51 without a decision. 72
   - **M4's verdict on a model** once its features and M3a's validation are both in: `f_read.py m4 --out ... --model
     ... --systems B0 B1 B3 M3a --feats out/m4feat` (a verdict: read in a session). Qwen3 8B's read 15:23 (above);
     Olmo's after its features and M3a's Olmo runs;
+  - **E1 on Sol** (`designs/E1_sol.md`; line `E1`, 2 A100s, `GEN_CHECK=1`, out `out/e1`):
+    - Qwen3 8B's dry run went in at 17:03 (4496450). When a place frees, its full runs go in, chained afterok on it:
+      `in/e1/e1_qwen3-8b.jsonl.gz` and `in/e1/e1off_qwen3-8b.jsonl.gz`. They take about 6 GPU-hours in one job of
+      4:00, drain 10, then a job chained afterany if needed.
+    - Olmo's dry run (`in/e1/e1_olmo_dry5.jsonl.gz`, 1:30, drain 30) goes in when a place frees. Its full run
+      (`in/e1/e1_olmo.jsonl.gz`, about 19 GPU-hours) follows, chained afterok, in 4:00 jobs chained afterany.
+    - Each setting is read once its 3,000 runs are saved, by E1's rules. The reader (gen.py's records into
+      `e1_report`) is written with tests before that;
   - **B4's dry runs** (line `B4`, 2 A100s, `GEN_CHECK=1`, `GEN_STEER`, `STEER_CHECK`), as places free. Qwen3 8B's
     went in at 15:41 (4489786):
     `sbatch -A class_cse59888883fall2026 -p public -q class -t 2:30:00 -G a100:2 -c 16 --mem=138G
@@ -823,6 +845,21 @@ and 23), and Olmo's B4 dry run (4495567) went in at 16:51 without a decision. 72
       - The ratio of α·‖v‖ to the mean stream norm is reported beside each α, never used to choose.
     - **What waits:** the dry run, a measurement with its own check, goes in meanwhile. The grid's full runs (about 4 ×
       320 runs a model) wait for the answer.
+19. **E1's Gemma 4 setting** (Dec 17, 17:03). The prereg lists "Gemma 4 26B-A4B" once (§2) and says generation is
+    "as in v1".
+    - **What the prereg doesn't fix:**
+      - thinking on or off, though Qwen3 8B gets both;
+      - v1's sampling for Gemma 4 (B20) was its card's (temperature 1.0, with top_p and top_k), not Track B's 0.6;
+      - in B20 Gemma never called a tool itself, so v1 used the inserted tool turn (the same as E1's tool role).
+    - **What's ready:** vLLM 0.31 on Sol has Gemma 4's model classes (its registry, read Dec 17), and the pinned
+      snapshot is in Sol's cache (amendment 2). Its tool-call format isn't in `rounds.py` yet.
+    - **Proposed (not acted on):**
+      - one setting, thinking on, as E1's other thinking settings;
+      - B20's sampling for Gemma 4;
+      - one 32,768 budget;
+      - its own further calls answered as the other models' (at most twice more), once `rounds.py` parses its calls.
+      - Written as E1's amendment 5 before any Gemma run, with its dry run's GPU-hours.
+    - **Alternatives:** thinking off, both modes (about 9 GPU-hours more), or leave Gemma out of E1 by amendment.
 
 ## Rules (the brief, Dec 13)
 

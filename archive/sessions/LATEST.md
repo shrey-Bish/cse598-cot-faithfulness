@@ -157,14 +157,40 @@
 - **Olmo's B4 dry run** (4495567, 2 A100s, 3:30, drain 30) went in at 16:51 through the gate. It needed no decision.
 - **Usage:** 72.23 of 800 GPU-hours.
 
-## 9. Next
+## 9. E1 on Sol built while the queue waits (16:52-17:04)
 
+- **Why now:** nothing on Sol starts before Dec 18, about 03:00. E1's Sol part is the next Phase 3 item STATE lists
+  (PLAN: Sol's settings run beside F's baselines).
+- **The rules first:** `designs/E1_sol.md`, written 16:56, before any E1 run on Sol or code for it.
+  - **Settings:** Olmo (task `e1`), Qwen3 8B thinking on (`e1`) and Qwen3 8B thinking off (`e1off`).
+  - **Runs:** E1's cells, items and letters; Voyager's seed formula with Sol's setting names; v1's 0.6 and one
+    32,768 budget.
+  - **Rounds:** F's runner. The tool role is the inserted turn with `lookup`, answered with the hint at most twice
+    more; the other roles are one request.
+  - **The dry runs:** the first 5 items in every cell. The full runs are chained afterok.
+- **Gemma 4 waits** for STATE's question 19: thinking mode, sampling (B20's 1.0 against Track B's 0.6) and its
+  tool-call format.
+- **Code, tests first (12 new; 14 mutations, all caught):**
+  - `research_v2/e1_tasks.py`;
+  - `rounds.renderer`'s thinking flag: Qwen3 8B's `enable_thinking` off in every round, refused for Olmo;
+  - carried by `gen.render_for`, `gen.check_dialogues` and every later round.
+  - Research v2's suite: 405 passed, 4 xfailed. Committed as 6c92bbb and synced.
+- **The task files:** 3,000 runs a setting; each dry file holds 125 runs, its full file's own. The thinking-off
+  prompts end in the empty think block. All six files are on Sol, sha256 matching.
+- **Qwen3 8B's dry run, both settings** (4496450, 2 A100s, 1:00), went in at 17:03 through the gate.
+  - All four places are taken now. Olmo's dry run and the full runs wait for places.
+  - The watcher was stopped by its task id and restarted to include the new job.
+
+## 10. Next
+
+- **E1 on Sol:** Qwen3 8B's full runs after its dry run; Olmo's dry run and full runs as places free; the reader
+  before any setting is read.
 - **M3a on Olmo** (4456026): compare its build's content sha256 with the Mac's; then M3a's and M4's Olmo verdicts.
 - **B4's dry run on Qwen3 8B** (4489786): its check, the serving check and the tokens a run, then the grid's full
   runs sized from it, after Ritik's answer to question 18. The same for Olmo's (4495567).
 - **When 4454029 (the blind runs on Olmo) ends:** M3a on Olmo starts by itself.
 
-## 10. Records
+## 11. Records
 
 - STATE:
   - the summary lines;
