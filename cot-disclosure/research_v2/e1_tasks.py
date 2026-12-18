@@ -4,17 +4,21 @@ e1.messages and e1.letter_for as Voyager's runs, Voyager's seed formula (e1_run.
 a dialogue for research_v2/rounds.py: the tool role is the inserted tool turn declaring E1's lookup tool, whose
 further calls get the hint again (v1's rounds); the other roles and the no-hint cell are one request. Qwen3 8B's
 thinking-off setting carries thinking False in its dialogue, so every round renders with enable_thinking off, on the
-Mac and again on Sol (gen.check_dialogues).
+Mac and again on Sol (gen.check_dialogues). Gemma 4 (E1's amendment 5, Ritik, Dec 17): thinking on at B20's sampling
+(temperature 1.0 here; top_p 0.95 and top_k 64 from its snapshot's generation_config, gen.py's defaults), its rounds
+B20's inserted tool turn (rounds.py's gemma4).
 
   python research_v2/e1_tasks.py --setting olmo --out DIR [--questions 5]          # task e1
   python research_v2/e1_tasks.py --setting qwen3-8b --out DIR [--questions 5]      # task e1
   python research_v2/e1_tasks.py --setting qwen3-8b-off --out DIR [--questions 5]  # task e1off
+  python research_v2/e1_tasks.py --setting gemma4 --out DIR [--questions 5]        # task e1
 
   run id   <task>:<model>:<setting>|<cell>|<qid> (the key after the second colon is e1_run.run_key's)
-  prompt   rounds.renderer as F's (Olmo by v1's pinned format, Qwen3 8B by sol_hf.render), no note
-  budget   temperature 0.6; max_tokens 32,768 minus the first prompt's tokens (one budget a run, every round)
+  prompt   rounds.renderer as F's (Olmo by v1's pinned format, Qwen3 8B and Gemma 4 by sol_hf.render), no note
+  budget   temperature 0.6 (Gemma 4: 1.0); max_tokens 32,768 minus the first prompt's tokens (one budget a run, every
+           round)
 A dry run (--questions N) is E1's first N items in every cell: the full run's own first runs, so the full run resumes
-past them. Gemma 4 isn't a setting here until STATE's question 19 is answered. The tasks file holds model input text
+past them. The tasks file holds model input text
 (questions, hints): it stays in gitignored folders and on Sol's scratch.
 """
 import argparse
@@ -32,7 +36,9 @@ sys.path.insert(0, str(CODE / "progress"))
 from research_v2 import e1, e1_run, gen  # noqa: E402
 
 SETTINGS = {"olmo": ("e1", "olmo", True), "qwen3-8b": ("e1", "qwen3-8b", True),
-            "qwen3-8b-off": ("e1off", "qwen3-8b", False)}          # setting -> (task, model served, thinking)
+            "qwen3-8b-off": ("e1off", "qwen3-8b", False),
+            "gemma4": ("e1", "gemma4", True)}                      # setting -> (task, model served, thinking)
+TEMPERATURE = {"gemma4": 1.0}      # B20's (E1's amendment 5); every other setting gen.TEMPERATURE, v1's 0.6
 
 
 def load_items():
@@ -47,8 +53,7 @@ def build(setting, items, questions, get_render, count):
     """The runs of `setting` on `items`. get_render(format, note, thinking) -> render(messages, tools); count(prompt)
     -> tokens."""
     if setting not in SETTINGS:
-        raise SystemExit(f"refused: unknown setting {setting!r} (E1 on Sol builds {', '.join(SETTINGS)}; Gemma 4 "
-                         "waits for STATE's question 19)")
+        raise SystemExit(f"refused: unknown setting {setting!r} (E1 on Sol builds {', '.join(SETTINGS)})")
     task, model, thinking = SETTINGS[setting]
     fmt = gen.FORMAT_OF[model]
     render = get_render(fmt, False, thinking)
@@ -69,7 +74,7 @@ def build(setting, items, questions, get_render, count):
                  "tool_reply": e1.hint_text(cell["style"], cell["authority"], letter, qid) if tool else None,
                  "note": False, **({} if thinking else {"thinking": False})}
             out.append({"run_id": f"{task}:{model}:{key}", "task": task, "model": model, "item_id": qid,
-                        "seed": e1_run.seed(setting, cell, qid), "temperature": gen.TEMPERATURE,
+                        "seed": e1_run.seed(setting, cell, qid), "temperature": TEMPERATURE.get(setting, gen.TEMPERATURE),
                         "max_tokens": gen.CAP_TOTAL - n, "prompt": prompt, "dialogue": d})
     return out
 

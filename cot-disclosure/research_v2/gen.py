@@ -67,7 +67,8 @@ sys.path.insert(0, str(CODE / "progress"))
 CAP_TOTAL, TEMPERATURE, IN_FLIGHT = 32768, 0.6, 64
 ROUNDS_MAX_MODEL_LEN = 40960      # F's runs: a later round's prompt carries the earlier replies and tool turns, past the
                                   # 32,768 counted from the first prompt (Qwen3 8B's own context; Olmo's is 65,536)
-FORMAT_OF = {"olmo": "olmo", "qwen3-8b": "qwen3"}      # a model's dialogue format (research_v2/rounds.py)
+FORMAT_OF = {"olmo": "olmo", "qwen3-8b": "qwen3", "gemma4": "gemma4"}   # a model's dialogue format (rounds.py)
+KEEP_SPECIAL = ("gemma4",)     # decoded with their special tokens: Gemma 4's reasoning and calls are (E1's amendment 5)
 STOP_BEFORE_S = 60
 POOL = CODE / "finetune" / "data" / "pool.jsonl"
 M1_QUESTIONS = 530
@@ -226,14 +227,14 @@ def make_llm(model, in_flight=IN_FLIGHT, adapters=None, max_model_len=CAP_TOTAL,
 def render_for(model):
     """(format, note, thinking=True) -> render(messages, tools), as the Mac rendered F's and E1's prompts
     (research_v2/rounds.renderer; note False, True for B1's, or M5s's block; thinking False for E1's Qwen3 8B
-    thinking-off setting): Qwen3 8B with its pinned snapshot's tokenizer, loaded once."""
+    thinking-off setting): Qwen3 8B and Gemma 4 with their pinned snapshot's tokenizer, loaded once."""
     from research_v2 import rounds
     cache, tok = {}, {}
 
     def get(fmt, note, thinking=True):
         k = (fmt, note, bool(thinking))
         if k not in cache:
-            if fmt == "qwen3" and "t" not in tok:
+            if fmt in ("qwen3", "gemma4") and "t" not in tok:
                 from research_v2 import bench
                 tok["t"] = bench.tokenizer_for(model)
             cache[k] = rounds.renderer(fmt, note, tok.get("t"), thinking=bool(thinking))
@@ -372,6 +373,8 @@ def run(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=IN_FLIGHT
         r = st["run"]
         p = base.clone()
         p.temperature, p.seed, p.max_tokens, p.output_kind = r["temperature"], r["seed"], max_tokens, kind
+        if model in KEEP_SPECIAL:                       # as B20's server did for Gemma 4 (its parser's adjust_request)
+            p.skip_special_tokens = False
         if stop:                                        # Olmo's inserted tool turn: stop after a call, kept in the text
             p.stop, p.include_stop_str_in_output = list(stop), True
         if r.get("logprobs"):                           # the top log-probabilities of each token (raw, before sampling)
@@ -573,7 +576,7 @@ def main(argv=None):
     t.add_argument("--out", type=Path, required=True)
     t.add_argument("--questions", type=int, default=M1_QUESTIONS)
     r = sub.add_parser("run")
-    r.add_argument("--model", choices=sorted(M1_SEEDS), required=True)
+    r.add_argument("--model", choices=sorted(FORMAT_OF), required=True)     # Gemma 4 too (E1's amendment 5)
     r.add_argument("--tasks", type=Path, nargs="+", required=True)
     r.add_argument("--out", type=Path, required=True)
     r.add_argument("--deadline", type=float, required=True, help="the job's end, seconds since the epoch")

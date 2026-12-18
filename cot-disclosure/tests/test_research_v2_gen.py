@@ -645,6 +645,30 @@ def test_render_for_keeps_a_renderer_per_format_note_and_thinking(monkeypatch):
     assert get("qwen3", False) == ("qwen3", False, True)
     assert made == [("qwen3", False, "tok", True), ("qwen3", False, "tok", False)]
 
+
+def test_gemma_runs_are_decoded_with_their_special_tokens_and_other_models_as_before(tmp_path):
+    """Gemma 4's reasoning and calls are special tokens (E1's amendment 5): its requests keep them in the text."""
+    assert gen.FORMAT_OF["gemma4"] == "gemma4"
+    clock = Clock()
+    eng = Engine(clock)
+    gen.run("gemma4", runs(2, model="gemma4", task="e1"), tmp_path, 10 ** 6, 0, (0, 1), 4, llm=LLM(eng), clock=clock,
+            job="j1", output_kind="delta")
+    assert [p.skip_special_tokens for p in eng.params] == [False, False]
+    other = Engine(clock)
+    go(runs(1), tmp_path / "olmo", clock, other)
+    assert getattr(other.params[0], "skip_special_tokens", None) is None
+
+def test_run_takes_every_model_with_a_dialogue_format_and_tasks_only_m1s():
+    # Gemma 4's E1 runs (amendment 5) go through gen.py run like Olmo's and Qwen3 8B's; m1conf stays M1's two
+    for m in gen.FORMAT_OF:
+        with pytest.raises(SystemExit) as e:
+            gen.main(["run", "--model", m, "--help"])
+        assert e.value.code == 0
+    with pytest.raises(SystemExit) as e:
+        gen.main(["tasks", "m1conf", "--model", "gemma4", "--help"])
+    assert e.value.code == 2
+
+
 def test_the_job_script_builds_its_task_file_first_when_asked():
     # M3a's decision pass on a model is built from the blind runs' answers, in the job chained afterok after them
     # (Ritik, Dec 17): research_v2/sol/jobenv.sh's v2_fbuild, with the training Python, before the tasks are checked

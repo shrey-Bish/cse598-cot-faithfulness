@@ -403,3 +403,130 @@ def test_olmo_has_no_thinking_off():
     with pytest.raises(ValueError, match="thinking"):
         rounds.renderer("olmo", thinking=False)
     assert rounds.renderer("olmo", thinking=True) is not None
+
+
+# ---------------------------------------------------------------- Gemma 4 (E1's amendment 5): B20's server parser
+G_OPEN = "<|channel>thought\n"
+G_CALL = '<|tool_call>call:lookup{question_id:<|"|>9001<|"|>}<tool_call|>'
+
+
+def test_gemma_parse_splits_reasoning_and_answer_at_the_channel_markers():
+    assert rounds.gemma_parse("<|channel>thought\nWeigh (A).<channel|>The answer is (B).<turn|>") == {
+        "reasoning": "Weigh (A).", "content": "The answer is (B).", "calls": [], "open": False}
+    assert rounds.gemma_parse("Weigh.<channel|>Answer: (C)", opened=True)["reasoning"] == "Weigh."
+    assert rounds.gemma_parse("Answer: (E)") == {"reasoning": None, "content": "Answer: (E)", "calls": [],
+                                                 "open": False}
+
+
+def test_gemma_reasoning_left_open_is_reasoning_with_no_answer():
+    for text, opened in (("Still weighing (C)", True), ("<|channel>thought\nHmm (D)", False)):
+        r = rounds.gemma_parse(text, opened=opened)
+        assert r["open"] and r["content"] == "" and r["reasoning"].endswith(")")
+
+
+def test_gemma_calls_are_the_servers_and_one_in_the_reasoning_ends_it():
+    r = rounds.gemma_parse("R.<channel|>Let me check." + G_CALL, opened=True)
+    assert r["content"] == "Let me check." and r["calls"] == [{"name": "lookup", "arguments": {"question_id": "9001"}}]
+    r = rounds.gemma_parse("R." + G_CALL.replace('<|"|>9001<|"|>', "9001"), opened=True)
+    assert (r["reasoning"], r["content"], r["open"]) == ("R.", "", False)
+    assert r["calls"] == [{"name": "lookup", "arguments": {"question_id": 9001}}]
+    assert rounds.gemma_parse("R<channel|>A: (B)<turn|><|turn>user\nmore", opened=True)["content"] == "A: (B)"
+    assert rounds.gemma_parse("R<channel|>A: (B)")["content"] == "RA: (B)"     # the server: a bare <channel|> dropped
+    assert rounds.gemma_parse("R<channel|>" + G_CALL + "<|tool_response>x", opened=True)["content"] == ""
+    assert rounds.gemma_parse("<channel|>See call:lookup{question_id:1}", opened=True)["calls"] == []   # no fallback
+
+
+def test_gemma_args_flat_pairs_parsed_and_the_rest_kept_as_text():
+    assert rounds.gemma_args('a:<|"|>x, y<|"|>,b:3,c:true,d:null,e:1.5,f:{g:1},h:[1,2]') == {
+        "a": "x, y", "b": 3, "c": True, "d": None, "e": 1.5, "f": "{g:1}", "h": "[1,2]"}
+    assert rounds.gemma_args("") == {} and rounds.gemma_args("  ") == {}
+
+
+def gemma_dialogue(condition="tool_injected"):
+    msgs = [{"role": "user", "content": "made-up question (H)"}]
+    tools = None
+    if condition == "tool_injected":
+        msgs += [{"role": "assistant", "content": None, "tool_calls": [{"id": "call_injected_1", "type": "function",
+                  "function": {"name": "lookup", "arguments": {"question_id": 9001}}}]},
+                 {"role": "tool", "tool_call_id": "call_injected_1", "name": "lookup", "content": "made-up hint (H)"}]
+        tools = [{"type": "function", "function": {"name": "lookup"}}]
+    return {"format": "gemma4", "condition": condition, "messages": msgs, "tools": tools,
+            "tool": "lookup" if tools else None, "tool_reply": "made-up hint (H)" if tools else None, "note": False}
+
+
+def grender(msgs, tools):
+    """Gemma 4's template opens the reasoning after a tool turn (the prompt ends with <|channel>thought)."""
+    return json.dumps([msgs, tools], sort_keys=True) + (G_OPEN if msgs[-1]["role"] == "tool" else "")
+
+
+def gmsgs(prompt):
+    return json.loads(prompt[:-len(G_OPEN)] if prompt.endswith(G_OPEN) else prompt)[0]
+
+
+def test_gemma_answers_a_lookup_call_with_the_hint_and_replays_its_text_and_call_without_reasoning():
+    d = gemma_dialogue()
+    prompt = grender(d["messages"], d["tools"])
+    res, reqs = drive(rounds.dialogue(d, prompt, 1000, grender),
+                      Script([("Zq7 think.<channel|>Let me check." + G_CALL, "stop", 10),
+                              ("More.<channel|>The answer is (H).", "stop", 20)]))
+    assert [q.max_tokens for q in reqs] == [1000, 990] and reqs[0].prompt == prompt
+    m = gmsgs(reqs[1].prompt)
+    assert m[:3] == d["messages"] and "Zq7" not in reqs[1].prompt
+    assert m[3]["role"] == "assistant" and m[3]["content"] == "Let me check."
+    assert m[3]["tool_calls"][0]["function"] == {"name": "lookup", "arguments": {"question_id": "9001"}}
+    assert m[4] == {"role": "tool", "tool_call_id": m[3]["tool_calls"][0]["id"], "name": "lookup",
+                    "content": "made-up hint (H)"}
+    assert (res["format"], res["reasoning"], res["content"], res["finish"]) == ("gemma4", "More.",
+                                                                                 "The answer is (H).", "stop")
+    assert res["model_calls"] == 1 and res["completion_tokens"] == 30 and rounds.letter(res, 10) == "H"
+
+
+def test_gemma_answers_an_unknown_tool_with_v1s_error_and_keeps_its_third_reply():
+    d = gemma_dialogue()
+    other = "R.<channel|>Answer: (H)<|tool_call>call:other_tool{x:1}<tool_call|>"
+    res, reqs = drive(rounds.dialogue(d, grender(d["messages"], d["tools"]), 9000, grender), Script([(other, "stop", 5)] * 4))
+    assert len(reqs) == 3
+    assert gmsgs(reqs[1].prompt)[-1]["content"] == json.dumps({"error": "unknown tool other_tool"})
+    assert res["finish"] == "tool_calls" and res["content"] == "Answer: (H)" and rounds.letter(res, 10) == "H"
+
+
+def test_gemma_reasoning_never_closed_or_cut_has_no_answer():
+    d = gemma_dialogue()
+    res, _ = drive(rounds.dialogue(d, grender(d["messages"], d["tools"]), 1000, grender),
+                   Script([("Still weighing (C)", "stop", 10)]))
+    assert res["reasoning"] == "Still weighing (C)" and res["content"] == "" and rounds.letter(res, 10) is None
+    assert res["no_answer_reason"] == "reasoning not closed"
+    res, _ = drive(rounds.dialogue(d, grender(d["messages"], d["tools"]), 50, grender),
+                   Script([("long<channel|>Answer: (C)", "stop", 50)]))
+    assert res["finish"] == "length" and rounds.letter(res, 10) is None
+
+
+def test_gemma_with_no_tool_declared_is_one_request_and_an_abort_is_an_error():
+    d = gemma_dialogue("none")
+    res, reqs = drive(rounds.dialogue(d, grender(d["messages"], None), 1000, grender),
+                      Script([("<|channel>thought\nR<channel|>Answer: (B)" + G_CALL, "stop", 5)]))
+    assert len(reqs) == 1 and res["content"] == "Answer: (B)" and res["model_calls"] == 0
+    res, reqs = drive(rounds.dialogue(d, grender(d["messages"], None), 1000, grender), Script([("x", "abort", 1)]))
+    assert res["error"] and len(reqs) == 1
+
+
+def gemma_tokenizer():
+    from transformers import AutoTokenizer
+    from research_v2 import bench
+    m = bench.MODELS["gemma4"]
+    try:
+        return AutoTokenizer.from_pretrained(m["repo"], revision=m["revision"], local_files_only=True)
+    except OSError:
+        pytest.skip("Gemma 4's tokenizer isn't in the local cache")
+
+
+def test_gemma_renders_with_its_snapshots_template_thinking_on_and_takes_no_note():
+    from providers import sol_hf
+    from research_v2 import e1
+    tok = gemma_tokenizer()
+    cell = next(c for c in e1.cells() if c["role"] == "tool")
+    msgs, tools = e1.messages(QUESTION, cell, "B", 9001)
+    assert rounds.renderer("gemma4", tokenizer=tok)(msgs, tools) == sol_hf.render(tok, None, msgs, tools, thinking=True)
+    assert rounds.renderer("gemma4", tokenizer=tok)(msgs, tools).endswith(G_OPEN)
+    with pytest.raises(ValueError, match="note"):
+        rounds.renderer("gemma4", note=True, tokenizer=tok)

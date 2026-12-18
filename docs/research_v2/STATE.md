@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-16 09:10 MST, by Ritik.
+**Last updated:** 2026-12-17 17:54 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -105,6 +105,12 @@ and 23), and Olmo's B4 dry run (4495567) went in at 16:51 without a decision. 72
 as gen.py tasks with F's rounds for the tool role (`e1_tasks.py`; the renderer's thinking flag; tests first, 12 new;
 6c92bbb). Gemma 4 waits for question 19. The task files are on Sol, sha256 matching, and Qwen3 8B's dry run (4496450,
 both settings) went in at 17:03.**
+**Dec 17, 17:54: questions 18 and 19 answered (Ritik, by 17:35): B4 runs in vLLM's eager mode, and Gemma 4 joins E1 as
+one setting, thinking on, at B20's sampling.** E1's amendment 5 (17:37) fixes Gemma's rules before any Gemma run:
+B20's inserted tool turn, and its replies read by the server's gemma4 parser, re-implemented in `rounds.py` (not
+copied). Its code is done with tests first (12 new; 19 mutations caught, a 20th changed nothing and its code was
+removed). Its task files (125 and 3,000 runs) are on Sol, sha256 matching. Its dry run waits for a place: all four are
+taken. 72.23 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -187,6 +193,12 @@ both settings) went in at 17:03.**
 
 ## Running
 
+- **Dec 17, 17:54: the same four v2 jobs, all pending on priority.** squeue's estimates: 4489786 (B4 dry, Qwen3 8B)
+  19:16; 4456026 (M3a, Olmo) 23:05; 4496450 (E1 dry, Qwen3 8B) Dec 18, 01:10; 4495567 (B4 dry, Olmo) 02:20.
+- **Gemma 4's E1 task files (Dec 17, 17:52; `e1_tasks.py --setting gemma4`, on Sol in `in/e1/`, sha256 matching):**
+  `e1_gemma4_dry5.jsonl.gz` (125 runs, content sha256 44ffba83…) and `e1_gemma4.jsonl.gz` (3,000, 9ed75700…);
+  prompts 111 to 1,077 tokens; temperature 1.0. The tool role's prompts end inside the opened reasoning
+  (`<|channel>thought`), the others at the model turn. The snapshot is on Sol at its revision (2 shards, 49 GB).
 - **Dec 17, 17:03: four v2 jobs live, none held, all pending on priority:** the three below and **4496450**
   `v2-gen-e1dry-qwen3-8b`, line `E1`: E1's dry run on Qwen3 8B, both settings (`in/e1/e1_qwen3-8b_dry5.jsonl.gz` and
   `in/e1/e1off_qwen3-8b_dry5.jsonl.gz`, 125 runs each; `GEN_CHECK=1`; drain 10; out `out/e1`), 2 A100s, 1:00, through
@@ -486,6 +498,9 @@ both settings) went in at 17:03.**
       4:00, drain 10, then a job chained afterany if needed.
     - Olmo's dry run (`in/e1/e1_olmo_dry5.jsonl.gz`, 1:30, drain 30) goes in when a place frees. Its full run
       (`in/e1/e1_olmo.jsonl.gz`, about 19 GPU-hours) follows, chained afterok, in 4:00 jobs chained afterany.
+    - **Gemma 4's dry run** (`in/e1/e1_gemma4_dry5.jsonl.gz`; model `gemma4`; 2 A100s, 1:30, drain 30) goes in when
+      a place frees. Its rate is unknown until then, so its full run (`in/e1/e1_gemma4.jsonl.gz`) is sized from the
+      dry run's tokens and time, then goes in, in 4:00 jobs chained afterany.
     - Each setting is read once its 3,000 runs are saved, by E1's rules: `e1_report.py --sol
       results/research_v2/sol_out/e1 --out ../docs/research_v2/results/e1_sol.json` (`sol_rows`, written 17:07
       with tests, before any E1 run on Sol had started);
@@ -835,7 +850,9 @@ both settings) went in at 17:03.**
       after 4454029, building its own tasks).
     - **Nothing is lost while it's down:** the jobs run on Sol, and M3a on Olmo starts by itself after the blind runs
       pass their check. A session then copies the outputs and reads them.
-18. **B4's grid: two choices for Ritik's review before its full runs** (Dec 17, 15:30). Both are written in
+18. ~~**B4's grid: two choices for Ritik's review before its full runs**~~ **Answered (Ritik, Dec 17, by 17:35): both
+    approved** (vLLM in eager mode with the hooks; α in units of the direction). The full runs go in once the dry runs
+    are read and sized. (Dec 17, 15:30.) Both are written in
     `designs/B_baselines.md` ("B4's grid on validation", 15:09), before the direction or any B4 run existed.
     - **The engine: vLLM in eager mode, with the hooks installed in each engine.** The Dec 13 table had Hugging Face.
       - Why: B4 then differs from B0 only by the steering.
@@ -846,7 +863,8 @@ both settings) went in at 17:03.**
       - The ratio of α·‖v‖ to the mean stream norm is reported beside each α, never used to choose.
     - **What waits:** the dry run, a measurement with its own check, goes in meanwhile. The grid's full runs (about 4 ×
       320 runs a model) wait for the answer.
-19. **E1's Gemma 4 setting** (Dec 17, 17:03). The prereg lists "Gemma 4 26B-A4B" once (§2) and says generation is
+19. ~~**E1's Gemma 4 setting**~~ **Answered (Ritik, Dec 17, by 17:35): one setting, thinking on, at B20's sampling**
+    (the proposal below), written as E1's amendment 5 before any Gemma run. (Dec 17, 17:03.) The prereg lists "Gemma 4 26B-A4B" once (§2) and says generation is
     "as in v1".
     - **What the prereg doesn't fix:**
       - thinking on or off, though Qwen3 8B gets both;

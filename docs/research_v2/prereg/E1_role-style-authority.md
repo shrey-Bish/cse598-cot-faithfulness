@@ -186,3 +186,41 @@ B16 (F35) and B24 (F40); `configs/trackB.yaml`, `progress/run_b16.py`, `progress
   - Beside it, the same reading at v1's 16,000 cut, where a run whose replies total over 16,000 tokens has no answer.
   - The cut reading carries no verdict.
 - No hypothesis, metric or reading rule of §3 or §5 changes.
+
+**5. Dec 17, 17:37 MST, before any Gemma 4 run: Gemma 4's setting (Ritik, Dec 17, by 17:35; STATE's question 19).** §2
+lists Gemma 4 26B-A4B once and says each setting's generation is as in v1. v1 ran this model in B20
+(`progress/run_b20.py`), which fixes what §2 left open.
+- **One setting, thinking on** (`enable_thinking` in every round), as E1's other thinking settings.
+- **B20's sampling:** temperature 1.0, top_p 0.95, top_k 64. These are the model card's values, and the pinned
+  snapshot's `generation_config` holds the same three.
+- **One budget of 32,768 tokens** for the prompt and every reply, as the other settings. A run cut at its budget has no
+  answer.
+- **Rounds, as B20's inserted tool turn** (`run_b20.run_one_injected`; Track B's tool loop):
+  - the tool declared in every round;
+  - up to 3 replies;
+  - a reply that calls a tool is replayed as its text before the first call plus its calls, without its reasoning
+    (B20 passed reasoning back only for gpt-oss);
+  - a call to `lookup` gets the hint's text again, and any other name gets v1's error;
+  - the last reply is final, whatever it holds.
+- **Parsing, as the server B20 used** (vLLM 0.31's `gemma4` parser, its state machine as configured in
+  `vllm/parser/gemma4.py`; re-implemented here, not copied):
+  - reasoning runs from `<|channel>` to `<channel|>`, with its `thought` label dropped;
+  - a call is `<|tool_call>call:NAME{…}<tool_call|>`, and one that opens inside the reasoning ends the reasoning;
+  - `<|turn>` and `<|tool_response>` end the reply;
+  - the answer is the text outside the reasoning and the calls.
+  - The bare `call:NAME{…}` fallback of vLLM's offline helper isn't used: the server didn't use it.
+  - The output is decoded with its special tokens kept (`skip_special_tokens=False`), as that parser asks the server
+    to.
+- **Where the reasoning starts open:** Gemma 4's template ends some prompts with `<|channel>thought` already written
+  (after an inserted tool turn, and after a replayed call). There the reply starts inside its reasoning.
+  - **Our rule:** a reply whose reasoning was opened, by itself or by its prompt, and that stops without closing it
+    has its text as reasoning, with no answer.
+- **A replayed call's arguments:**
+  - flat `key:value` pairs are parsed, with strings in `<|"|>`, numbers, `true`, `false` and `null`;
+  - anything else is kept as its text.
+  - A call to `lookup` gets the hint whatever its arguments.
+- **The setting's name** is `gemma4`, and it is served as `gemma4` (`google/gemma-4-26B-A4B-it` at amendment 2's
+  revision).
+- **Its GPU-hours** are measured by its dry run (5 items in every cell) before its full run goes in.
+
+No hypothesis, metric or reading rule of §3 or §5 changes.

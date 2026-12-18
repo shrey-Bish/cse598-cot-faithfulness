@@ -13,7 +13,7 @@ budget (v1's Track B: 32,768 tokens for the prompt and every reply), and again a
 whose replies total over 16,000 tokens has no answer), with no verdict of its own (E1 amendment 4).
 
 Sol's settings (docs/research_v2/designs/E1_sol.md, "The read"): --sol DIR reads gen.py's saved runs of olmo,
-qwen3-8b and qwen3-8b-off from DIR (sol_rows), each run's letter by rounds.letter over 10 options and its tokens over
+qwen3-8b, qwen3-8b-off and gemma4 (amendment 5) from DIR (sol_rows), each run's letter by rounds.letter over 10 options and its tokens over
 every round for the 16,000 cut, with the same rules.
 
   python research_v2/e1_report.py --sol results/research_v2/sol_out/e1 --out ../docs/research_v2/results/e1_sol.json

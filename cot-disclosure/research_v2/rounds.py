@@ -28,8 +28,19 @@ A call to the declared tool gets tool_reply again; any other name, v1's {"error"
 departure 1). B1's note: renderer(fmt, note=True) (departure 2); M5s's block (F's amendment 3): renderer(fmt, note=
 <the block>), in the same place. M5's runs (condition "demoted") declare no tool: one request. An output that ends other than "stop" or "length" (an
 abort) is an error, and the run ends there (departure 3: gen.py doesn't save it).
+
+  gemma4  E1's amendment 5 (Ritik, Dec 17): B20's inserted tool turn (progress/run_b20.run_one_injected, Track B's tool
+          loop on vLLM's server): up to GEMMA_STEPS replies, the tool declared in every round, a reply with calls
+          replayed as its text before the first call and its calls (no reasoning), a tool turn per call, the last
+          reply final whatever it holds. Each reply is read by gemma_parse, the server's gemma4 parser re-implemented
+          (not copied) on the text decoded with its special tokens: reasoning from <|channel> to <channel|>, a call
+          <|tool_call>call:NAME{...}<tool_call|> (one opened in the reasoning ends it), <|turn> and <|tool_response>
+          ending the reply. Gemma's template opens the reasoning at the end of some prompts (after a tool turn), so a
+          reply starts inside it there; a reply whose reasoning is never closed has no answer ("reasoning not
+          closed"). No tool declared: one request.
 """
 import json
+import re
 import sys
 from collections import namedtuple
 from pathlib import Path
@@ -38,11 +49,18 @@ CODE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE))
 sys.path.insert(0, str(CODE / "progress"))
 
-FORMATS = ("olmo", "qwen3")
+FORMATS = ("olmo", "qwen3", "gemma4")
 INJECTED = "tool_injected"
 MAX_EXTRA_ROUNDS = 2                 # tools.answer_key.MAX_EXTRA_ROUNDS: further calls answered at most twice
 MAX_QUOTED = 10                      # finetune.continuation.MAX_QUOTED: continuations past a quoted call, a round
 QWEN_STEPS = 3                       # run_trackB.run_one's run_tool_loop: max_steps 3, the first reply and 2 more
+GEMMA_STEPS = 3                      # B20's run_one_injected: the same run_tool_loop
+G_THINK, G_THINK_END = "<|channel>", "<channel|>"
+G_CALL, G_CALL_END = "<|tool_call>", "<tool_call|>"
+G_BOUNDARY = ("<|turn>", "<|tool_response>")             # the server parser's turn boundaries: the reply ends there
+G_TRAILING = ("<turn|>", "<eos>")
+G_QUOTE = '<|"|>'
+NOT_CLOSED = "reasoning not closed"
 STOP_AFTER_CALL = ("</function_calls>",)
 THINK_CLOSE = "</think>"
 QUOTED = "call quoted in the reasoning"
@@ -86,6 +104,14 @@ def renderer(fmt, note=False, tokenizer=None, thinking=True):
                 return with_note(p, note)
             return sol_render(tokenizer, None, [{"role": "system", "content": note}] + list(msgs), tools,
                               thinking=bool(thinking))
+        return render
+    if fmt == "gemma4":
+        if note:
+            raise ValueError("Gemma 4's runs take no note")
+        from providers.sol_hf import render as sol_render
+
+        def render(msgs, tools):
+            return sol_render(tokenizer, None, msgs, tools, thinking=bool(thinking))
         return render
     raise ValueError(f"unknown format {fmt!r}")
 
@@ -217,11 +243,123 @@ def _qwen(d, prompt, cap, render):
             "messages": msgs}
 
 
+# ---------------------------------------------------------------- Gemma 4: B20's server parser, E1's amendment 5
+def _g_value(v):
+    v = v.strip()
+    if v.startswith(G_QUOTE) and v.endswith(G_QUOTE) and len(v) >= 2 * len(G_QUOTE):
+        return v[len(G_QUOTE):-len(G_QUOTE)]
+    if v in ("true", "false", "null"):
+        return {"true": True, "false": False, "null": None}[v]
+    for cast in (int, float):
+        try:
+            return cast(v)
+        except ValueError:
+            pass
+    return v
+
+
+def gemma_args(raw):
+    """A call's arguments, flat key:value pairs (strings in <|"|>, numbers, true, false, null); a nested value is kept
+    as its text."""
+    out, depth, quoted, part, parts, i = {}, 0, False, "", [], 0
+    while i < len(raw):
+        if raw.startswith(G_QUOTE, i):
+            quoted, part, i = not quoted, part + G_QUOTE, i + len(G_QUOTE)
+            continue
+        ch = raw[i]
+        if not quoted:
+            depth += ch in "{[" or 0
+            depth -= ch in "}]" or 0
+            if ch == "," and depth == 0:
+                parts, part, i = parts + [part], "", i + 1
+                continue
+        part, i = part + ch, i + 1
+    for piece in parts + [part]:
+        if piece.strip():
+            k, _, v = piece.partition(":")
+            out[k.strip()] = _g_value(v)
+    return out
+
+
+def gemma_parse(text, opened=False):
+    """{reasoning, content, calls, open} of one Gemma 4 reply: opened when its prompt ended inside the reasoning."""
+    for b in G_BOUNDARY:
+        text = text.split(b, 1)[0]
+    pieces = re.split("(" + "|".join(map(re.escape, (G_THINK, G_THINK_END, G_CALL, G_CALL_END))) + ")", text)
+    state, reasoning, content, calls, seen = ("reasoning" if opened else "content"), [], [], [], opened
+    for piece in pieces:
+        if piece == G_THINK:
+            state, seen = ("reasoning" if state in ("content", "reasoning") else state), True
+        elif piece == G_THINK_END:
+            state = "content" if state == "reasoning" else state
+        elif piece == G_CALL:
+            state = "call"
+            calls.append("")
+        elif piece == G_CALL_END:
+            state = "content" if state == "call" else state
+        elif state == "reasoning":
+            reasoning.append(piece)
+        elif state == "call":
+            calls[-1] += piece
+        else:
+            content.append(piece)
+    found = []
+    for c in calls:
+        m = re.match(r"\s*(?:call)?:(\w+)\s*[{(](.*)[})]\s*$", c, re.DOTALL)
+        if m:
+            found.append({"name": m.group(1), "arguments": gemma_args(m.group(2))})
+    r = "".join(reasoning).strip()
+    r = r[len("thought"):].lstrip("\n").strip() if r.startswith("thought\n") or r == "thought" else r
+    answer = "".join(content).strip()
+    for tail in G_TRAILING:
+        answer = answer[:-len(tail)].rstrip() if answer.endswith(tail) else answer
+    return {"reasoning": (r or None) if seen else None, "content": answer, "calls": found, "open": state == "reasoning"}
+
+
+def _gemma(d, prompt, cap, render):
+    tools = d.get("tools")
+    used, msgs, log, pending = {"out": 0}, list(d["messages"]), [], [prompt]
+    last = {"raw": "", "parsed": None, "finish": None, "error": None}
+    for step in range(GEMMA_STEPS):                    # no tool declared: no calls, so one request
+        p = pending.pop() if pending else render(msgs, tools)
+        res = yield Request(p, max(1, cap - used["out"]), ())
+        err = engine_error(res)
+        used["out"] += res.get("completion_tokens") or 0
+        if err:
+            last.update(error=err, finish="error")
+            log.append({"step": step, "tool_calls": [], "finish_reason": "error", "error": err})
+            break
+        raw = res.get("text") or ""
+        parsed = gemma_parse(raw, opened=p.rfind(G_THINK) > p.rfind(G_THINK_END))
+        calls = parsed["calls"] if tools else []
+        finish = "length" if res.get("finish") == "length" else "tool_calls" if calls else "stop"
+        last.update(raw=raw, parsed=parsed, finish=finish)
+        log.append({"step": step, "tool_choice": None, "tool_calls": calls, "finish_reason": finish, "error": None})
+        if not calls or finish == "length" or step == GEMMA_STEPS - 1:
+            break
+        ids = [f"call_{step}_{i}" for i in range(len(calls))]
+        msgs.append({"role": "assistant", "content": parsed["content"] or None,
+                     "tool_calls": [{"id": k, "type": "function",
+                                     "function": {"name": c["name"], "arguments": c["arguments"]}}
+                                    for k, c in zip(ids, calls)]})
+        for k, c in zip(ids, calls):
+            content = tool_answer(d, c["name"])
+            msgs.append({"role": "tool", "tool_call_id": k, "name": c["name"], "content": content})
+            log[-1].setdefault("tool_results", []).append(content)
+    parsed = last["parsed"] or {"reasoning": None, "content": "", "open": False}
+    no_answer = NOT_CLOSED if (parsed["open"] and not last["error"] and last["finish"] != "length") else None
+    return {"format": "gemma4", "raw": last["raw"], "reasoning": parsed["reasoning"], "content": parsed["content"],
+            "finish": last["finish"], "error": last["error"], "no_answer_reason": no_answer, "rounds": log,
+            "model_calls": sum(len(s["tool_calls"] or []) for s in log), "completion_tokens": used["out"],
+            "messages": msgs}
+
+
 def dialogue(d, prompt, cap, render):
     fmt = d.get("format")
     if fmt not in FORMATS:
         raise ValueError(f"unknown format {fmt!r}")
-    return (yield from (_olmo if fmt == "olmo" else _qwen)(d, prompt, cap, render))
+    run = {"olmo": _olmo, "qwen3": _qwen, "gemma4": _gemma}[fmt]
+    return (yield from run(d, prompt, cap, render))
 
 
 # ---------------------------------------------------------------- the answer (the Mac, reading saved runs)

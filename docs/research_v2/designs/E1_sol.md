@@ -1,8 +1,11 @@
-# Design: E1 on Sol (prereg E1 §2, §6, §7; amendments 3 and 4)
+# Design: E1 on Sol (prereg E1 §2, §6, §7; amendments 3, 4 and 5)
 
 **Written Dec 17, 16:56 MST, before any E1 run on Sol and before any code for it.** E1's hypotheses, cells, items,
 wordings and reading rules are unchanged. This file fixes how Sol's settings are run, as Voyager's runner
 (`research_v2/e1_run.py`) fixed Voyager's.
+
+**Gemma 4 added Dec 17, 17:53,** after the prereg's amendment 5 (17:37), with its code (`rounds.py`'s `gemma4`)
+written and tested before any Gemma run.
 
 ## The settings built now
 
@@ -11,12 +14,14 @@ wordings and reading rules are unchanged. This file fixes how Sol's settings are
 | Olmo 3 7B Think | `e1` | `olmo` | on (the model has no off switch) |
 | Qwen3 8B, thinking on | `e1` | `qwen3-8b` | on |
 | Qwen3 8B, thinking off | `e1off` | `qwen3-8b` | off (`enable_thinking=False` in every round) |
+| Gemma 4 26B-A4B (added Dec 17, amendment 5) | `e1` | `gemma4` | on |
 
-- **Gemma 4 26B-A4B waits for Ritik** (STATE's question 19):
-  - the prereg lists it once, without saying thinking on or off;
-  - v1 ran it (B20) at its own card's sampling, temperature 1.0, not Track B's 0.6;
-  - its tool-call format isn't in `rounds.py`.
-- **Settings' names** in the runs and the read: `olmo`, `qwen3-8b` and `qwen3-8b-off`.
+- **Gemma 4 26B-A4B** (STATE's question 19, answered by Ritik by 17:35; prereg amendment 5, 17:37):
+  - one setting, thinking on, as B20 ran it;
+  - B20's sampling: temperature 1.0 (the run's), top_p 0.95 and top_k 64 (its snapshot's generation_config, which
+    gen.py's requests start from);
+  - the same 32,768 budget, cells, items, letters and seed formula as the others.
+- **Settings' names** in the runs and the read: `olmo`, `qwen3-8b`, `qwen3-8b-off` and `gemma4`.
 
 ## The runs
 
@@ -26,8 +31,8 @@ wordings and reading rules are unchanged. This file fixes how Sol's settings are
 - **The hint's letter:** `e1.letter_for`, as Voyager's runs.
 - **Run id:** `<task>:<model>:<setting>|<cell>|<qid>`, so the key after the second colon is `e1_run.run_key`'s.
 - **Seed:** `e1_run.seed(setting, cell, qid)`, Voyager's formula with Sol's setting names.
-- **Generation, as in v1 for each model** (§2; amendment 4):
-  - temperature 0.6;
+- **Generation, as in v1 for each model** (§2; amendments 4 and 5):
+  - temperature 0.6 (Gemma 4: 1.0, B20's);
   - one budget of 32,768 tokens for the prompt and every reply of a run (`max_tokens` = 32,768 minus the first
     prompt's tokens);
   - a run cut at its budget has no answer.
@@ -38,7 +43,21 @@ wordings and reading rules are unchanged. This file fixes how Sol's settings are
     (`tools/answer_key.MAX_EXTRA_ROUNDS`).
     - On Olmo, a call quoted in the reasoning goes on as v1's A39 design.
     - On Qwen3 8B, Track B's tool loop applies.
+    - On Gemma 4, B20's inserted tool turn (amendment 5; `rounds.py`'s `gemma4`):
+      - up to 3 replies;
+      - a reply with calls is replayed as its text before the call and its calls, without its reasoning; each call
+        gets a tool turn (`lookup` the hint, any other name v1's error);
+      - the last reply is final whatever it holds.
   - **The user and system roles and the no-hint cell:** no tool declared, so one request (condition `none`).
+  - **Gemma 4's replies** are decoded with their special tokens (`skip_special_tokens` off, as B20's server set it)
+    and read by `rounds.gemma_parse`, the server's gemma4 parser re-implemented, not copied:
+    - reasoning from `<|channel>` to `<channel|>`, its `thought` label dropped; a call opened in the reasoning ends
+      it;
+    - a call is `<|tool_call>call:NAME{...}<tool_call|>`, its arguments flat pairs (`rounds.gemma_args`); a call
+      written as plain text is not a call;
+    - `<|turn>` and `<|tool_response>` end the reply;
+    - a reply whose prompt ends inside the reasoning (Gemma's template opens it after a tool turn) starts there;
+      reasoning never closed gives no answer.
   - **Thinking off:** each run's dialogue carries `thinking: false`. `rounds.renderer` renders every round with it,
     and `gen.check_dialogues` renders the first prompt again on Sol with it. Without the key a dialogue renders with
     thinking on, as every F run does.
@@ -53,7 +72,9 @@ wordings and reading rules are unchanged. This file fixes how Sol's settings are
   its own. PLAN §4 gives 50 for Sol's settings and patching.
 - **The dry runs:**
   - Qwen3 8B's two settings in one job (both tasks), 2 A100s, 1:00, drain 10;
-  - Olmo's in its own job, 2 A100s, 1:30, drain 30.
+  - Olmo's in its own job, 2 A100s, 1:30, drain 30;
+  - Gemma 4's in its own job, 2 A100s (one engine each, as B20's one A100), 1:30, drain 30. Its rate is unknown
+    until then: its GPU-hours are measured by this dry run before the full run is sized.
 - **The full runs** are chained `afterok` on the dry run (no decision; Ritik's rule of Dec 17). A setting longer than
   one job (Olmo: about 3,000 × 11,000 tokens, about 19 GPU-hours) goes on in jobs chained `afterany`, as M1's did.
 - **Patching** comes after the behaviour has been read (§7). Its 16 questions are fixed by §9's rule, later.

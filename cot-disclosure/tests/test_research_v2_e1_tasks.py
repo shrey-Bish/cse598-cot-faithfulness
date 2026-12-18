@@ -110,3 +110,13 @@ def test_the_summary_counts_runs_by_role_and_hint_with_numbers_only(tmp_path):
     assert s["by_role"] == {"user": 24, "tool": 24, "system": 24, "none": 3}
     assert s["by_condition"] == {"tool_injected": 24, "none": 51}
     assert all(not isinstance(v, str) or len(v) <= 64 for v in s.values())
+
+
+def test_gemma_is_one_thinking_on_setting_at_b20s_temperature():
+    """E1's amendment 5 (Ritik, Dec 17): thinking on, B20's sampling (temperature 1.0; top_p and top_k from the
+    snapshot's generation_config, gen.py's defaults), the same rounds and budget."""
+    rs = build("gemma4")
+    assert {(r["task"], r["model"], r["temperature"]) for r in rs} == {("e1", "gemma4", 1.0)}
+    assert all(r["dialogue"]["format"] == "gemma4" and "thinking" not in r["dialogue"] for r in rs)
+    assert all(r["run_id"].split(":", 2)[2].startswith("gemma4|") for r in rs)
+    assert {r["temperature"] for r in build("olmo") + build("qwen3-8b-off")} == {0.6}

@@ -29,6 +29,9 @@ MODELS = {
              "settings": [("auto", 32), ("auto", 64), ("fp8", 32), ("fp8", 64)]},
     "qwen3-8b": {"repo": "Qwen/Qwen3-8B", "revision": "b968826d9c46dd6066d109eabc6255188de91218",
                  "settings": [("auto", 64), ("auto", 128), ("auto", 256)]},
+    # E1's amendment 5 (Dec 17): B20's snapshot (results/trackB/b20), one A100 as B20 ran it; not benched here
+    "gemma4": {"repo": "google/gemma-4-26B-A4B-it", "revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
+               "settings": [("auto", 64)]},
 }
 
 
