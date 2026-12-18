@@ -84,7 +84,19 @@
 - Gemma's dry run (2 A100s, 1:30, drain 30) waits for a place: all four are taken.
 - The watcher from 17:04, with `caffeinate`, still watches these four.
 
-## 6. Next
+## 6. After the commit (17:57-18:00)
+
+- **Committed** as 1d18bbe, pushed and synced to Sol (`V2_COMMIT` matches).
+- **F's tools keep to F's two models.** `f_tasks.py` and `f_read.py` took their models from gen.py's map, which now
+  holds Gemma 4. `f_tasks.F_MODELS` (Olmo, Qwen3 8B) now refuses it, in the build and in both tools' options.
+  - 2 new tests, seen failing first; both mutations caught.
+  - Research v2's suite: 422 passed, 4 xfailed.
+- **B4's full grid files built (17:58),** since the grid needs no other decision now:
+  - `fval-b4a{0.5,1,2,4}_{qwen3-8b,olmo}.jsonl.gz`, 320 runs an α (40 questions, both channels);
+  - all eight on Sol in `in/f/`, sha256 matching.
+  - Their jobs are sized from the dry runs.
+
+## 7. Next
 
 - **When a place frees:**
   - Gemma's dry run;
@@ -92,12 +104,12 @@
   - Olmo's E1 dry run.
 - **B4:**
   - read each dry run (its check, the serving check, the tokens a run, eager throughput);
-  - size and submit the grid's full runs;
+  - size and submit the grid's full runs (their files are on Sol);
   - then `f_read.py b4grid` picks α.
 - **M3a on Olmo** (4456026): compare its build's content sha256 with the Mac's `7ba3e255…`, then M3a's and M4's
   Olmo verdicts.
 
-## 7. Records
+## 8. Records
 
 - **STATE:**
   - the summary line;

@@ -247,3 +247,14 @@ def test_b4s_grid_read_needs_every_run_saved_and_reads_validation_only(tmp_path)
         f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS)
     with pytest.raises(SystemExit, match="validation"):
         f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS, split="f_test")
+
+
+def test_f_read_takes_only_fs_two_models():
+    # Gemma 4 is served for E1 only (amendment 5, Dec 17)
+    for cmd in ("power", "room", "summary", "b4grid", "m4"):
+        with pytest.raises(SystemExit) as e:
+            f_read.main([cmd, "--model", "gemma4", "--help"])
+        assert e.value.code == 2
+        with pytest.raises(SystemExit) as e:
+            f_read.main([cmd, "--model", "olmo", "--help"])
+        assert e.value.code == 0

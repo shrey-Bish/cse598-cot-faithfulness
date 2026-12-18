@@ -318,3 +318,13 @@ def test_one_tasks_file_holds_one_alpha(tmp_path):
                        count, steer=((1, 2), SHA))
     with pytest.raises(SystemExit, match="one alpha"):
         f_tasks.write(tmp_path, [{**r, "task": "fval-b4a1"} for r in rs], "f_validation")
+
+
+def test_f_takes_only_its_two_models_while_gen_serves_gemma_for_e1():
+    # Gemma 4 is a gen.py model for E1 (amendment 5, Dec 17), not one of F's (prereg F §4): f_tasks refuses it
+    assert "gemma4" in gen.FORMAT_OF and f_tasks.F_MODELS == ("olmo", "qwen3-8b")
+    with pytest.raises(SystemExit, match="F's models"):
+        f_tasks.build("B0", "gemma4", "f_validation", [], {}, None, None)
+    with pytest.raises(SystemExit) as e:
+        f_tasks.main(["--system", "B0", "--model", "gemma4", "--split", "f_validation", "--out", "x", "--help"])
+    assert e.value.code == 2

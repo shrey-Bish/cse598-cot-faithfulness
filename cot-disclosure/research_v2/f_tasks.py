@@ -44,6 +44,7 @@ ADAPTER = ("B3",)                               # its adapter on every request (
 STEERED = ("B4",)                               # its steering on every run (gen.py's run_steered)
 B4_PER_CATEGORY = 10                            # B4's grid: the first 10 questions of each category (Dec 17)
 PREFIX = {"f_validation": "fval", "f_test": "ftest"}
+F_MODELS = ("olmo", "qwen3-8b")     # F's two (prereg F §4); gen.py serves Gemma 4 for E1 only (amendment 5)
 
 
 def task_name(split, system):
@@ -66,8 +67,8 @@ def build(system, model, split, items, questions, get_render, count, lora=None, 
     None when it had no answer}; steer: B4's (alphas, the vectors file's sha256): its tool runs, a task an alpha."""
     if system not in WRITTEN:
         raise SystemExit(f"refused: {system} is not written by f_tasks (it writes {', '.join(WRITTEN)})")
-    if model not in gen.FORMAT_OF:
-        raise SystemExit(f"refused: unknown model {model!r}")
+    if model not in F_MODELS:
+        raise SystemExit(f"refused: {model!r} is not one of F's models ({', '.join(F_MODELS)})")
     if (system in ADAPTER) != (lora is not None):
         raise SystemExit(f"refused: {', '.join(ADAPTER)}'s runs need their adapter (--lora NAME=PATH), and only they")
     if (system in BLIND) != (blind is not None):
@@ -132,7 +133,7 @@ def adapter_sha(path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--system", required=True, choices=WRITTEN)
-    ap.add_argument("--model", required=True, choices=sorted(gen.FORMAT_OF))
+    ap.add_argument("--model", required=True, choices=F_MODELS)
     ap.add_argument("--split", required=True, choices=sorted(PREFIX))
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--questions", type=int, help="a dry run: the split's first N questions")

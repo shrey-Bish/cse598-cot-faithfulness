@@ -193,6 +193,8 @@ taken. 72.23 of 800 used.**
 
 ## Running
 
+- **Dec 17, 18:00: F's tools keep to F's two models.** `f_tasks.py` and `f_read.py` took their models from gen.py's
+  map, which now includes Gemma 4. They now refuse it (`f_tasks.F_MODELS`; 2 new tests, both mutations caught).
 - **Dec 17, 17:54: the same four v2 jobs, all pending on priority.** squeue's estimates: 4489786 (B4 dry, Qwen3 8B)
   19:16; 4456026 (M3a, Olmo) 23:05; 4496450 (E1 dry, Qwen3 8B) Dec 18, 01:10; 4495567 (B4 dry, Olmo) 02:20.
 - **Gemma 4's E1 task files (Dec 17, 17:52; `e1_tasks.py --setting gemma4`, on Sol in `in/e1/`, sha256 matching):**
@@ -512,8 +514,10 @@ taken. 72.23 of 800 used.**
     cot-disclosure/research_v2/sol/gen.sbatch qwen3-8b 10 out/fdry in/f/fval-b4a{0.5,1,2,4}_qwen3-8b_dry5.jsonl.gz`.
     - **The limit, 2:30:** each α's group waits for its longest run in eager mode.
     - **Olmo's dry run** went in at 16:51 (4495567; 3:30, drain 30).
-    - **The grid's full runs** are sized from the dry run's tokens and eager throughput (B4's design), then go in
-      after Ritik's answer to question 18;
+    - **The grid's full runs** are sized from the dry run's tokens and eager throughput (B4's design), then go in.
+      Question 18 is answered (eager mode approved, 17:35), so they need no other decision. Their task files were
+      built at 17:58: `in/f/fval-b4a{0.5,1,2,4}_{qwen3-8b,olmo}.jsonl.gz`, 320 runs an α (40 questions, both
+      channels), on Sol with sha256 matching;
   - ~~when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
     (`f_read.py summary --model olmo`), and the channel split beside M5u.~~ Done 15:42 (above): failed at validation.
 - ~~**Next on Sol (Dec 17, 08:29):**~~ M3a's tasks on Olmo are now built in its own job (above).
