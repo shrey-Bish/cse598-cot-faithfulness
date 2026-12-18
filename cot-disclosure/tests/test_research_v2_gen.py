@@ -385,8 +385,10 @@ class ScriptEngine(Engine):
         return outs
 
 
-def fake_render(fmt, note):
-    return lambda msgs, tools: json.dumps([fmt, msgs, tools, note], sort_keys=True)
+def fake_render(fmt, note, thinking=True):
+    if thinking:
+        return lambda msgs, tools: json.dumps([fmt, msgs, tools, note], sort_keys=True)
+    return lambda msgs, tools: json.dumps([fmt, msgs, tools, note, "thinking off"], sort_keys=True)
 
 
 def f_runs_(n, model="olmo", fmt="olmo", condition="tool_injected", note=False):
@@ -604,6 +606,44 @@ def test_an_f_run_is_rendered_with_its_own_note_text(tmp_path):
     assert s["finished"] == 1 and s["requests"] == 2
     assert json.loads(eng.prompts[1])[3] == "made-up block (H)"
 
+
+
+def test_a_thinking_off_run_is_checked_and_rendered_with_thinking_off_in_every_round(tmp_path):
+    """E1's Qwen3 8B thinking-off setting (designs/E1_sol.md): its dialogue's thinking False reaches the first prompt's
+    check and every later round."""
+    clock = Clock()
+    r = f_runs_(1)[0]
+    r["dialogue"]["thinking"] = False
+    r["prompt"] = fake_render("olmo", False, thinking=False)(r["dialogue"]["messages"], r["dialogue"]["tools"])
+    rid = r["run_id"]
+    eng = ScriptEngine(clock, {rid: ("R.</think>Let me check. " + CALL, 10, "stop")})
+    s = go_f([r], tmp_path, clock, eng)
+    assert s["finished"] == 1 and s["requests"] == 2
+    assert json.loads(eng.prompts[1])[-1] == "thinking off"
+
+
+def test_a_thinking_off_run_whose_prompt_was_rendered_with_thinking_on_is_refused(tmp_path):
+    clock = Clock()
+    r = f_runs_(1)[0]
+    r["dialogue"]["thinking"] = False                      # its prompt is still the thinking-on rendering
+    eng = ScriptEngine(clock, {})
+    with pytest.raises(SystemExit, match="1 of 1 runs' first prompt"):
+        go_f([r], tmp_path, clock, eng)
+    assert eng.added == []
+
+
+def test_render_for_keeps_a_renderer_per_format_note_and_thinking(monkeypatch):
+    from research_v2 import bench, rounds
+    made = []
+    monkeypatch.setattr(bench, "tokenizer_for", lambda m: "tok")
+    monkeypatch.setattr(rounds, "renderer", lambda fmt, note=False, tokenizer=None, thinking=True:
+                        made.append((fmt, note, tokenizer, thinking)) or (fmt, note, thinking))
+    get = gen.render_for("qwen3-8b")
+    assert get("qwen3", False) == ("qwen3", False, True)
+    assert get("qwen3", False, False) == ("qwen3", False, False)
+    assert get("qwen3", False, thinking=False) == ("qwen3", False, False)
+    assert get("qwen3", False) == ("qwen3", False, True)
+    assert made == [("qwen3", False, "tok", True), ("qwen3", False, "tok", False)]
 
 def test_the_job_script_builds_its_task_file_first_when_asked():
     # M3a's decision pass on a model is built from the blind runs' answers, in the job chained afterok after them

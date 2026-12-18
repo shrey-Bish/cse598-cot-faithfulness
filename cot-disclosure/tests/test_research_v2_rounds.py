@@ -382,3 +382,24 @@ def test_m5s_block_is_qwens_system_turn():
     p = rounds.renderer("qwen3", note=block, tokenizer=tok)(msgs, tools)
     assert p == sol_hf.render(tok, None, [{"role": "system", "content": block}] + msgs, None, thinking=True)
     assert p.startswith("<|im_start|>system\n" + block + "<|im_end|>\n<|im_start|>user\n")
+
+
+def test_qwen_renders_every_round_with_thinking_off_when_asked():
+    """E1's Qwen3 8B thinking-off setting (designs/E1_sol.md): every round rendered with enable_thinking False."""
+    from providers import sol_hf
+    tok = qwen_tokenizer()
+    d = dialogue_of(spec(), "qwen3")
+    off = rounds.renderer("qwen3", tokenizer=tok, thinking=False)
+    on = rounds.renderer("qwen3", tokenizer=tok)
+    assert off(d["messages"], d["tools"]) == sol_hf.render(tok, None, d["messages"], d["tools"], thinking=False)
+    assert off(d["messages"], d["tools"]) != on(d["messages"], d["tools"])
+    noted = rounds.renderer("qwen3", note=True, tokenizer=tok, thinking=False)
+    d = dialogue_of(spec(None, "none"), "qwen3")
+    assert noted(d["messages"], None) == sol_hf.render(tok, None, [{"role": "system", "content": rounds.NOTE}]
+                                                       + d["messages"], None, thinking=False)
+
+
+def test_olmo_has_no_thinking_off():
+    with pytest.raises(ValueError, match="thinking"):
+        rounds.renderer("olmo", thinking=False)
+    assert rounds.renderer("olmo", thinking=True) is not None

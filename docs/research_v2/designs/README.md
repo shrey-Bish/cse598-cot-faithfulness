@@ -8,4 +8,5 @@
 **The run layouts and wordings,** fixed by amendment before any run:
 - [`F_runs.md`](F_runs.md): F's runs per system, the blind pool and the wordings;
 - [`E1_wordings.md`](E1_wordings.md): E1's hint texts and where each role puts them.
+- [`E1_sol.md`](E1_sol.md): E1's Sol settings (Dec 17): tasks, rounds, thinking off, jobs and the read.
 - [`E2_items.md`](E2_items.md): v2's E2 scoring, answer shapes, corrupted returns and the draw.

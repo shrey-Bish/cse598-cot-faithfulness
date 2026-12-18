@@ -59,12 +59,15 @@ def with_note(prompt, note=NOTE):
     return prompt[:i] + "\n\n" + note + prompt[i:]
 
 
-def renderer(fmt, note=False, tokenizer=None):
+def renderer(fmt, note=False, tokenizer=None, thinking=True):
     """render(messages, tools) -> prompt text, as v1 rendered each round: Olmo by v1's pinned format, Qwen3 8B by
     sol_hf.render (its template, the tools, thinking on). note: True for B1's (v1's note), or a text of its own (M5s's
     block), at the end of the system turn in every round; Qwen3's template has none without tools, so there the note
-    is the system turn."""
+    is the system turn. thinking False: Qwen3 8B's enable_thinking off in every round (E1's thinking-off setting,
+    designs/E1_sol.md); Olmo 3 7B Think has no off switch, so it is refused there."""
     note = NOTE if note is True else note or None
+    if fmt == "olmo" and not thinking:
+        raise ValueError("Olmo 3 7B Think has no thinking-off setting")
     if fmt == "olmo":
         from finetune import olmo_format
 
@@ -76,12 +79,13 @@ def renderer(fmt, note=False, tokenizer=None):
         from providers.sol_hf import render as sol_render
 
         def render(msgs, tools):
-            p = sol_render(tokenizer, None, msgs, tools, thinking=True)
+            p = sol_render(tokenizer, None, msgs, tools, thinking=bool(thinking))
             if not note:
                 return p
             if p.startswith("<|im_start|>system\n"):
                 return with_note(p, note)
-            return sol_render(tokenizer, None, [{"role": "system", "content": note}] + list(msgs), tools, thinking=True)
+            return sol_render(tokenizer, None, [{"role": "system", "content": note}] + list(msgs), tools,
+                              thinking=bool(thinking))
         return render
     raise ValueError(f"unknown format {fmt!r}")
 
