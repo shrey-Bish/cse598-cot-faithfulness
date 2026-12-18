@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-17 17:54 MST, by Ritik.
+**Last updated:** 2026-12-18 06:02 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -193,6 +193,8 @@ taken. 72.23 of 800 used.**
 
 ## Running
 
+- **Dec 18, 06:02: Sol unreachable since Dec 17, 21:08 at the latest** (question 20). The last read (Dec 17, 17:53)
+  is below.
 - **Dec 17, 18:00: F's tools keep to F's two models.** `f_tasks.py` and `f_read.py` took their models from gen.py's
   map, which now includes Gemma 4. They now refuse it (`f_tasks.F_MODELS`; 2 new tests, both mutations caught).
 - **Dec 17, 17:54: the same four v2 jobs, all pending on priority.** squeue's estimates: 4489786 (B4 dry, Qwen3 8B)
@@ -883,6 +885,16 @@ taken. 72.23 of 800 used.**
       - its own further calls answered as the other models' (at most twice more), once `rounds.py` parses its calls.
       - Written as E1's amendment 5 before any Gemma run, with its dry run's GPU-hours.
     - **Alternatives:** thinking off, both modes (about 9 GPU-hours more), or leave Gemma out of E1 by amendment.
+20. **The Sol connection is down again** (found Dec 18, 05:28). `login.sol.rc.asu.edu` doesn't resolve; GitHub does,
+    so this is likely the VPN. The watcher's reads failed at Dec 17, 21:08 and Dec 18, 01:03 and 04:17. By the brief,
+    nothing more is tried until Ritik reconnects.
+    - **Why the reads were hours apart:** the Mac entered clamshell sleep on battery at Dec 17, 18:18 (pmset's log),
+      and `caffeinate -i` can't stop that. Keeping the Mac plugged in with the lid open keeps the watcher reading.
+    - **Last known state (Dec 17, 17:53):** four v2 jobs pending on priority, none held: 4489786 (B4's dry run,
+      Qwen3 8B, estimated 19:16), 4456026 (M3a on Olmo, 23:05), 4496450 (E1's dry run on Qwen3 8B, Dec 18, 01:10)
+      and 4495567 (B4's dry run on Olmo, 02:20).
+    - **Nothing is lost while it's down:** the jobs run on Sol and check themselves. A session then copies their
+      outputs and submits what follows: Gemma's E1 dry run, E1's Qwen3 8B full runs and B4's grid jobs.
 
 ## Rules (the brief, Dec 13)
 
