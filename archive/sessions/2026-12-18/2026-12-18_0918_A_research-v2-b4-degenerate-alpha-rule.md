@@ -61,17 +61,36 @@ Dry runs cut at the 32,768 cap, of 40:
   0.18-0.22 on Olmo.
 - **STATE's write-up notes** now hold this result, the M3a contrast across models, and the AUROC note.
 
-## 4. Next
+## 4. Gemma 4's E1 dry run read; its full run in (09:58-09:59; the watcher's exit)
+
+- **4557031 completed 09:42-09:57** on sg044, on 521251f. That is 0.496 GPU-hours, with the engines ready in 258 s.
+  Copied: 6 files, sha256 matching.
+- **The check passed:** 125 of 125 runs answered, with 0 errors. Every run used B20's sampling (1.0, 0.95, 64).
+- **The parsing (amendment 5) works on real output:**
+  - every run's reasoning closed;
+  - the 85 one-request runs open it themselves, and the 40 tool-role runs start inside the reasoning their prompt
+    opened;
+  - the `thought` label is stripped, and no marker is left in any answer.
+- **Gemma never called the tool itself,** as in B20.
+- **Tokens:** 10,070 a run (the longest 25,011); 946 and 1,118 tokens/s a GPU.
+- **4561072** `v2-gen-e1-gemma4`: the full run (2,875 runs left, 29 million tokens, 7.2 to 8.5 GPU-hours; 4:00,
+  drain 30), in at 09:59 through `gate.py`.
+- **A chunk that leaves runs to do fails its `GEN_CHECK`** and shows as FAILED, with its runs kept. The next chunk,
+  chained afterany, still starts. Noted in STATE.
+- **The watcher** runs again from 09:59 (PID 1929, `caffeinate` 1930).
+- **Usage:** 82.26 of 800.
+
+## 5. Next
 
 - **Olmo's α = 4** (`in/f/fval-b4a4_olmo.jsonl.gz`) goes in when a place frees, chained afterany after Olmo's grid
   jobs.
 - **The grid read per model,** once its α are saved: `f_read.py b4grid ... --dry results/research_v2/sol_out/fdry`.
 - **Unchanged from the 0848 log:**
-  - Gemma's dry run (4557031) read, then its full run;
+  - a second chunk of Gemma's full run (4561072) if needed;
   - E1's Qwen3 8B second chunk if needed;
   - Olmo's E1 dry run.
 
-## 5. Records
+## 6. Records
 
 - **B4's design:** the note of Dec 18, 09:20.
 - **STATE:**

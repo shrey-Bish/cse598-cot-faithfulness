@@ -56,3 +56,4 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-17	4489786	class_cse59888883fall2026	B4	2	4062	2.257	COMPLETED (B4's dry run on Qwen3 8B: 4 alphas x 40 and the serving check's 10 saved once, the check and the serving check passed; alpha 2 cut 20 of 40 at the cap, alpha 4 all 40)	
 2026-12-18	4456026	class_cse59888883fall2026	M3	2	7417	4.121	COMPLETED (F's validation, M3a on Olmo: its tasks built in the job, content sha256 7ba3e255 as the Mac's; 640 of 640 saved once, 639 answered, the check passed)	
 2026-12-18	4495567	class_cse59888883fall2026	B4	2	4878	2.71	COMPLETED (B4's dry run on Olmo: 4 alphas x 40 and the serving check's 10 saved once, the check and the serving check passed; alpha 2 answered 38 of 40, alpha 4 12 of 40)	
+2026-12-18	4557031	class_cse59888883fall2026	E1	2	892	0.496	COMPLETED (E1's dry run on Gemma 4: 125 of 125 saved once and answered, B20's sampling, the check passed)	

@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-18 09:21 MST, by Ritik.
+**Last updated:** 2026-12-18 09:59 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -129,6 +129,8 @@ degenerate, from its dry run alone. It is not run in full, is reported with its 
 Applied to both models: Qwen3 8B's α = 4 (0 of 40) is degenerate; nothing on Olmo is (α = 4 answers 12 of 40). The
 read takes the dry runs' folder (`f_read.py b4grid --dry`; tests first: 2 new, 2 changed, 9 mutations caught). Recorded as a descriptive result:
 stronger steering breaks generation (cut at the cap: Qwen3 8B 20 and 40 of 40 at α = 2 and 4; Olmo 2 and 28).**
+**Dec 18, 09:59: Gemma 4's E1 dry run (4557031, 09:42-09:57) passed its check: 125 of 125 answered, B20's sampling,
+every run's reasoning closed and parsed. Its full run went in at 09:59 (4561072). 82.26 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -211,6 +213,22 @@ stronger steering breaks generation (cut at the cap: Qwen3 8B 20 and 40 of 40 at
 
 ## Running
 
+- **Dec 18, 09:59: Gemma 4's E1 dry run read; its full run in.**
+  - **4557031** (09:42-09:57 on 2 A100s, 0.496 GPU-hours; the engines ready in 258 s): the check passed. 125 of 125
+    saved once and answered, prompt sha256 and tokens equal to the Mac's, 0 errors. Copied, 6 files, sha256 matching.
+    - **Sampling:** every run at temperature 1.0, top_p 0.95, top_k 64 (B20's; the snapshot's defaults).
+    - **Parsing (amendment 5):** every run's reasoning closed. The 85 one-request runs open it themselves; the 40
+      tool-role runs start inside the reasoning their prompt opened. The `thought` label is stripped in all. No
+      marker is left in any answer, and every answer has "Answer: (X)".
+    - **Calls:** Gemma never called the lookup tool itself (0 calls), as in B20.
+    - **Tokens:** 10,070 a run (the longest 25,011); 946 and 1,118 tokens/s a GPU.
+  - **4561072** `v2-gen-e1-gemma4`, line `E1`: the full run (`in/e1/e1_gemma4.jsonl.gz`, 2,875 runs left, 29
+    million tokens by the dry run, 7.2 to 8.5 GPU-hours; 2 A100s, 4:00, drain 30), in at 09:59 through `gate.py`. A
+    second chunk chained afterany if needed.
+  - **A chunk that leaves runs to do fails its `GEN_CHECK`** ("missing" > 0) and shows as FAILED, with its saved runs
+    kept. The next chunk is chained afterany, so it starts anyway, and the last chunk's check covers every run. The
+    same holds for 4557058, 4557061 and 4558194.
+  - The watcher runs again from 09:59 (PID 1929, `caffeinate` 1930), on 4557058, 4557061, 4558194 and 4561072.
 - **Dec 18, 09:13: B4's Olmo dry run read; its grid in.**
   - **4495567** (07:49-09:10, 2.71 GPU-hours): the check passed (each run's steering its task's), and the serving
     check passed (D_ab 0.050, G_ab 1.0, D_ac 2.64, G_cc 0.99). Copied to the Mac, 23 files, sha256 matching.
