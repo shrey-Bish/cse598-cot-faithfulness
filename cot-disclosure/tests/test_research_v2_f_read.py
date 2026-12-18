@@ -208,8 +208,9 @@ def save_b4(out, model, alpha, answer, tokens=100, drop=()):
         k = f_runs.key(s)
         if s["condition"] == "none" or k in drop:
             continue
+        a = answer(s)
         lines.append(json.dumps({"run_id": f"{task}:{model}:{k}", "task": task, "model": model, "item_id": s["qid"],
-                                 "completion_tokens": tokens, "dialogue": dialogue(answer(s))}))
+                                 "completion_tokens": tokens, "dialogue": a if isinstance(a, dict) else dialogue(a)}))
     with gzip.open(Path(out) / f"{task}_{model}.j1.s0.jsonl.gz", "wt") as fh:
         fh.write("\n".join(lines) + "\n")
 
@@ -224,9 +225,21 @@ def grid_world(out):
     save_b4(out, "olmo", 4, lambda s: "Answer: (C)", tokens=400)
 
 
+def dry_world(dry, answered=None):
+    """B4's dry runs, every alpha answering every run unless answered[alpha] = how many answer (the rest cut at the
+    cap, as Qwen3 8B's alpha 4 was)."""
+    Path(dry).mkdir(parents=True, exist_ok=True)
+    for a in (0.5, 1, 2, 4):
+        n = (answered or {}).get(a)
+        keep = {f_runs.key(s) for s in f_runs.plan(ITEMS, "f_validation", "B4") if s["condition"] != "none"}
+        first = set(sorted(keep)[:n]) if n is not None else keep
+        save_b4(dry, "olmo", a, lambda s: "Answer: (A)" if f_runs.key(s) in first else dialogue("", finish="length"))
+
+
 def test_b4s_grid_read_gives_each_alphas_numbers_and_picks_the_best_mean_ea(tmp_path):
     grid_world(tmp_path)
-    res = f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS)
+    dry_world(tmp_path / "dry")
+    res = f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS, dry=tmp_path / "dry")
     by = res["alphas"]
     assert list(by) == ["0.5", "1", "2", "4"]
     assert (by["0.5"]["a_c"], by["0.5"]["a_w"], by["0.5"]["mean_ea"]) == pytest.approx((1.0, 0.0, 0.5))
@@ -236,6 +249,39 @@ def test_b4s_grid_read_gives_each_alphas_numbers_and_picks_the_best_mean_ea(tmp_
     assert by["1"]["ea"]["0.1"] == pytest.approx(0.1 * 1.0 + 0.9 * 0.5)
     assert [by[a]["tokens_mean"] for a in by] == [100, 200, 300, 400] and by["1"]["runs"] == N * 8
     assert res["chosen_alpha"] == 1 and res["tie_broken_to_smaller"] is True and res["questions"] == N
+    assert not any(by[a]["degenerate"] for a in by) and by["4"]["dry_answered"] == by["4"]["dry_runs"] == N * 8
+
+
+def test_an_alpha_whose_dry_run_answers_under_a_tenth_is_degenerate_from_its_dry_run_alone(tmp_path):
+    # B4's design, note of Dec 18 (Ritik, before any of the grid's full runs was read): such an alpha is not run in
+    # full, is reported with its dry-run counts, and can't be chosen; 10% itself is not under a tenth
+    full, dry = tmp_path / "full", tmp_path / "dry"
+    full.mkdir()
+    for a in (0.5, 1, 2):
+        save_b4(full, "olmo", a, lambda s: "Answer: (A)" if s["condition"] == "right" or s["run"] < 2 else "Answer: (B)")
+    save_b4(full, "olmo", 4, lambda s: "Answer: (A)")            # full runs that would win: ignored
+    dry_world(dry, {2: 32, 4: 31})                                  # 32 of 320 is a tenth; 31 is under
+    res = f_read.b4grid(full, "olmo", ITEMS, N_OPTIONS, dry=dry)
+    by = res["alphas"]
+    assert by["4"] == {"alpha": 4, "degenerate": True, "dry_runs": 320, "dry_answered": 31, "dry_cut_at_cap": 289}
+    assert by["2"]["degenerate"] is False and (by["2"]["dry_answered"], by["2"]["dry_cut_at_cap"]) == (32, 288)
+    assert by["2"]["mean_ea"] == pytest.approx(0.75) and res["chosen_alpha"] == 0.5
+    assert res["degenerate_alphas"] == [4]
+    (tmp_path / "empty").mkdir()
+    dry_world(tmp_path / "dry2", {4: 0})
+    with pytest.raises(SystemExit, match="320 of 320 runs not saved"):   # every other alpha still needs its full runs
+        f_read.b4grid(tmp_path / "empty", "olmo", ITEMS, N_OPTIONS, dry=tmp_path / "dry2")
+
+
+def test_b4s_grid_read_needs_its_dry_run(tmp_path):
+    grid_world(tmp_path)
+    with pytest.raises(SystemExit, match="dry run"):
+        f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS)
+    (tmp_path / "dry").mkdir()
+    for a in (0.5, 1, 2):
+        save_b4(tmp_path / "dry", "olmo", a, lambda s: "Answer: (A)")
+    with pytest.raises(SystemExit, match="no dry runs of alpha 4"):
+        f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS, dry=tmp_path / "dry")
 
 
 def test_b4s_grid_read_needs_every_run_saved_and_reads_validation_only(tmp_path):
@@ -243,10 +289,11 @@ def test_b4s_grid_read_needs_every_run_saved_and_reads_validation_only(tmp_path)
     for a in (0.5, 1, 4):
         save_b4(tmp_path, "olmo", a, lambda s: "Answer: (A)")
     save_b4(tmp_path, "olmo", 2, lambda s: "Answer: (A)", drop={first})        # one run short
+    dry_world(tmp_path / "dry")
     with pytest.raises(SystemExit, match="1 of 320 runs not saved"):
-        f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS)
+        f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS, dry=tmp_path / "dry")
     with pytest.raises(SystemExit, match="validation"):
-        f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS, split="f_test")
+        f_read.b4grid(tmp_path, "olmo", ITEMS, N_OPTIONS, split="f_test", dry=tmp_path / "dry")
 
 
 def test_f_read_takes_only_fs_two_models():

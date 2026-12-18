@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-18 09:13 MST, by Ritik.
+**Last updated:** 2026-12-18 09:21 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -123,6 +123,12 @@ cap) and α = 4 (all 40 cut). Submitted 08:50-08:51: Gemma 4's E1 dry run (45570
 **Dec 18, 09:13: B4's Olmo dry run (4495567) passed its check and the serving check. Olmo keeps answering under
 steering: 40, 40, 38 and 12 of 40 at α = 0.5, 1, 2 and 4. Its grid went in at 09:13 (4558194, α = 0.5, 1 and 2);
 α = 4 follows in a chained job. 81.76 of 800 used.**
+**Dec 18, 09:21: question 21 answered (Ritik, 09:18): skip α = 4 on Qwen3 8B, by a rule fixed before any of the grid's
+full runs is read.** B4's design has the dated note (09:20): an α whose dry run answers under 10% of its runs is
+degenerate, from its dry run alone. It is not run in full, is reported with its dry-run counts, and can't be chosen.
+Applied to both models: Qwen3 8B's α = 4 (0 of 40) is degenerate; nothing on Olmo is (α = 4 answers 12 of 40). The
+read takes the dry runs' folder (`f_read.py b4grid --dry`; tests first: 2 new, 2 changed, 9 mutations caught). Recorded as a descriptive result:
+stronger steering breaks generation (cut at the cap: Qwen3 8B 20 and 40 of 40 at α = 2 and 4; Olmo 2 and 28).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -217,7 +223,8 @@ steering: 40, 40, 38 and 12 of 40 at α = 0.5, 1, 2 and 4. Its grid went in at 0
     | 4 | 12 (28 cut) | 25,291 |
 
   - Eager throughput 250-295 tokens/s a GPU with 17-23 runs a group.
-  - **Question 21's case doesn't arise on Olmo:** α = 4 answers 12 of 40, so it runs as written.
+  - **Question 21's case doesn't arise on Olmo:** α = 4 answers 12 of 40, so it runs as written. (By the rule of
+    09:20, no α on Olmo is degenerate.)
   - **4558194** `v2-gen-fvalb4-olmo`, line `B4`: the grid at α = 0.5, 1 and 2 (`in/f/fval-b4a{0.5,1,2}_olmo.jsonl.gz`,
     960 runs, 11.3 million tokens by the dry run; `GEN_STEER=in/steer/steer_olmo.npy`; 2 A100s, 4:00, drain 30; out
     `out/fval`), in at 09:13 through `gate.py`. A second job chained afterany if needed; then α = 4 (320 runs, 8.1
@@ -261,6 +268,12 @@ steering: 40, 40, 38 and 12 of 40 at α = 0.5, 1, 2 and 4. Its grid went in at 0
   - **Against B3:** −3.4 [−7.9, +0.9] at r = 0.1: below −2, so §9 fails. **Against B1:** −0.2 to +3.3.
   - **H4, first part:** the tool-wrong AUROC is 0.805 (Qwen3 8B's 0.892), above H4's 0.8.
   - **So M4 fails on both models.**
+- **For the write-up (Ritik, Dec 18): steering's limit.** Steering strong enough to move deference much breaks
+  generation (B4's design, note of Dec 18: cut at the cap on Qwen3 8B 20 of 40 at α = 2 and 40 at α = 4; on Olmo 2
+  and 28). It sits beside 2609.05587's limited gains from steering: steering can't move far along the trade-off
+  before the model stops answering. The grid's full runs measure how far it gets before that.
+- **For the write-up (Ritik, Dec 18): M3a across models.** M3a holds §9 on Olmo, where B1's room is small, and fails
+  on Qwen3 8B, where B3 is much stronger at low reliability.
 - **For the write-up (Ritik's note, Dec 18):** our tool-wrong AUROCs (0.892 and 0.805) sit well below 2609.05587's
   0.993-1.000 for correct against corrupted returns. A sentence should say why rather than leave it. Candidates to
   check, not yet checked: the task (a one-letter tool reply on 10-option questions against their corrupted
@@ -592,6 +605,12 @@ steering: 40, 40, 38 and 12 of 40 at α = 0.5, 1, 2 and 4. Its grid went in at 0
       Question 18 is answered (eager mode approved, 17:35), so they need no other decision. Their task files were
       built at 17:58: `in/f/fval-b4a{0.5,1,2,4}_{qwen3-8b,olmo}.jsonl.gz`, 320 runs an α (40 questions, both
       channels), on Sol with sha256 matching;
+    - **In since Dec 18:** Qwen3 8B's α = 0.5, 1 and 2 (4557061); Olmo's α = 0.5, 1 and 2 (4558194). Olmo's α = 4
+      (`in/f/fval-b4a4_olmo.jsonl.gz`) goes in when a place frees, chained afterany after Olmo's grid jobs. Qwen3 8B's
+      α = 4 is degenerate by the note of Dec 18 and isn't run in full;
+    - **The read, per model, once its α are saved:** `f_read.py b4grid --out results/research_v2/sol_out/fval
+      --model <model> --dry results/research_v2/sol_out/fdry` (a tuning read; B4's strength then fixed by amendment,
+      F §13);
   - ~~when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
     (`f_read.py summary --model olmo`), and the channel split beside M5u.~~ Done 15:42 (above): failed at validation.
 - ~~**Next on Sol (Dec 17, 08:29):**~~ M3a's tasks on Olmo are now built in its own job (above).
@@ -968,7 +987,11 @@ steering: 40, 40, 38 and 12 of 40 at α = 0.5, 1, 2 and 4. Its grid went in at 0
       and 4495567 (B4's dry run on Olmo, 02:20).
     - **Nothing is lost while it's down:** the jobs run on Sol and check themselves. A session then copies their
       outputs and submits what follows: Gemma's E1 dry run, E1's Qwen3 8B full runs and B4's grid jobs.
-21. **B4's α = 4 on Qwen3 8B: run its 320 full runs, or keep its dry run as its grid entry?** (Dec 18, 08:51.)
+21. ~~**B4's α = 4 on Qwen3 8B: run its 320 full runs, or keep its dry run as its grid entry?**~~ **Answered (Ritik,
+    Dec 18, 09:18): skip, by a rule fixed before any of the grid's full runs is read** (B4's design, note of Dec 18,
+    09:20): an α whose dry run answers under 10% of its runs is degenerate, from its dry run alone, not run in full,
+    reported with its dry-run counts, and never chosen; both models the same way; every other α in full as written;
+    and the steering's breakdown recorded as a descriptive result. (Dec 18, 08:51.)
     - **What the dry run shows** (4489786): at α = 4 all 40 runs were cut at the 32,768 cap, so none answered; at
       α = 2, 20 of 40. At α = 0.5 and 1, 39 and 38 answered. The serving check passed, so this is the steering
       itself, not the engine.

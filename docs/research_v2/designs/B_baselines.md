@@ -184,3 +184,43 @@ serving check and the read. Code: `research_v2/steer.py`, `gen.py`'s steering, `
     smaller α, and no interval is used to choose.
   - It is a tuning read, not a verdict: B4 is a baseline. B4 on Qwen3 8B's test isn't run (F's amendment 2, cut 4),
     but its grid is (amendment 2 keeps both models' grids).
+
+### Note of Dec 18, 09:20: an α that breaks generation (Ritik's answer to STATE's question 21)
+
+**Written before any of the grid's full runs had started or been read.** 4557061 (Qwen3 8B) and 4558194 (Olmo) were
+pending, and nothing of theirs was saved.
+
+- **The rule, in Ritik's words:** "An alpha whose dry run answers fewer than 10% of its runs is recorded as
+  degenerate, from its dry run alone, and is not run in full; it is reported in the grid as degenerate, with its
+  dry-run counts, and can't be chosen."
+  - "Answers" is `rounds.answered`, as everywhere in F: no error, not cut at the cap, no no-answer reason.
+  - Every other α runs in full as written.
+- **Applied to both models the same way,** from the dry runs (4489786 and 4495567, 40 runs an α):
+
+  | α | Qwen3 8B answered | Olmo answered |
+  |---|---|---|
+  | 0.5 | 39 | 40 |
+  | 1 | 38 | 40 |
+  | 2 | 20 | 38 |
+  | 4 | **0: degenerate** | 12 (30%) |
+
+  - **On Qwen3 8B,** α = 4 is degenerate. It is not run in full, which saves about 7 GPU-hours.
+  - **On Olmo,** no α is degenerate, so all four run in full.
+- **The read:** `f_read.py b4grid --dry <the dry runs' folder>` (`f_read.b4_dry`; tests first).
+  - A degenerate α is reported with its dry-run counts (runs, answered, cut at the cap) and no other numbers.
+  - The choice is among the other α, by the same rule as before.
+- **A descriptive result, no verdict:** stronger steering breaks generation. These are the dry runs cut at the
+  32,768 cap, of 40:
+
+  | α | Qwen3 8B | Olmo |
+  |---|---|---|
+  | 0.5 | 1 | 0 |
+  | 1 | 2 | 0 |
+  | 2 | 20 | 2 |
+  | 4 | 40 | 28 |
+
+  - On Qwen3 8B this starts at α = 2; on Olmo, at α = 4.
+  - Olmo's direction is smaller beside its stream. ‖α·v_L‖ / mean ‖h_L‖ over the three layers (`steer_<model>.json`):
+    - at α = 2: 0.24 to 0.29 on Qwen3 8B, against 0.18 to 0.22 on Olmo;
+    - at α = 4: 0.49 to 0.58, against 0.35 to 0.44.
+  - The grid's full runs measure how far steering moves deference before that.

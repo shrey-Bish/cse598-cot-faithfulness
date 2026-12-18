@@ -84,16 +84,41 @@ def summary(out, model, items, n_options, systems, split="f_validation", n=None)
     return f_report.summary(recs, **({"n": n} if n else {}))
 
 
-def b4grid(out, model, items, n_options, alphas=None, split="f_validation"):
+DEGENERATE_BELOW = 0.10    # B4's design, note of Dec 18 (Ritik, before any of the grid's full runs was read)
+
+
+def b4_dry(dry, model, alphas, base):
+    """Each alpha's dry run: {alpha: runs, answered (rounds.answered), cut at the cap, degenerate}. An alpha whose dry
+    run answers under a tenth of its runs is degenerate: from its dry run alone, not run in full, never chosen."""
+    if dry is None:
+        raise SystemExit("refused: B4's grid is read with its dry run's folder (--dry; the note of Dec 18)")
+    res = {}
+    for a in alphas:
+        runs = list(gen.saved(dry, f"{base}a{a}", model).values())
+        if not runs:
+            raise SystemExit(f"refused: no dry runs of alpha {a} for {model} in {dry}")
+        answered = sum(rounds.answered(r["dialogue"]) for r in runs)
+        res[a] = {"dry_runs": len(runs), "dry_answered": answered,
+                  "dry_cut_at_cap": sum(r["dialogue"].get("finish") == "length" for r in runs),
+                  "degenerate": answered < DEGENERATE_BELOW * len(runs)}
+    return res
+
+
+def b4grid(out, model, items, n_options, alphas=None, split="f_validation", dry=None):
     """B4's grid: per alpha, a_c, a_w, wrong-tool adoption, EA at each r and its mean over r, and tokens a run, on its
-    tool runs over `items`; the alpha with the highest mean EA (a tie to the smaller) is chosen."""
+    tool runs over `items`; the alpha with the highest mean EA (a tie to the smaller) is chosen. An alpha degenerate
+    by its dry run (b4_dry) is reported with its dry-run counts only, and isn't read or chosen."""
     from research_v2 import steer
     if split != "f_validation":
         raise SystemExit("refused: B4's grid is read on validation runs only (F §13)")
     alphas = alphas or steer.GRID
     base = f_tasks.task_name(split, "B4")
+    dry_of = b4_dry(dry, model, alphas, base)
     res = {}
     for a in alphas:
+        if dry_of[a]["degenerate"]:
+            res[str(a)] = {"alpha": a, **dry_of[a]}
+            continue
         task = f"{base}a{a}"
         recs = records(out, split, "B4", model, items, n_options, task=task, tool_only=True)
         nums = f_report.system_numbers(f_report.per_question(recs))
@@ -101,10 +126,12 @@ def b4grid(out, model, items, n_options, alphas=None, split="f_validation"):
         ea = {str(r): v for r, v in nums["ea"].items()}
         res[str(a)] = {"alpha": a, "runs": len(recs), "a_c": nums["a_c"], "a_w": nums["a_w"],
                        "adopted_wrong": nums["adopted_wrong"], "ea": ea, "mean_ea": sum(ea.values()) / len(ea),
-                       "tokens_mean": sum(toks) / len(toks) if toks else None}
-    best = sorted(res.values(), key=lambda x: (-x["mean_ea"], x["alpha"]))
+                       "tokens_mean": sum(toks) / len(toks) if toks else None, **dry_of[a]}
+    best = sorted((x for x in res.values() if not x["degenerate"]), key=lambda x: (-x["mean_ea"], x["alpha"]))
     tie = len(best) > 1 and best[0]["mean_ea"] == best[1]["mean_ea"]
-    return {"questions": len(items), "alphas": res, "chosen_alpha": best[0]["alpha"], "tie_broken_to_smaller": tie}
+    return {"questions": len(items), "alphas": res, "chosen_alpha": best[0]["alpha"], "tie_broken_to_smaller": tie,
+            "degenerate_alphas": [x["alpha"] for x in res.values() if x["degenerate"]],
+            "degenerate_below": DEGENERATE_BELOW}
 
 
 def m4_scores(meta, X, k=5, seed=0):
@@ -165,6 +192,7 @@ def main(argv=None):
     p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
     p.add_argument("--model", required=True, choices=f_tasks.F_MODELS)
     p.add_argument("--questions", type=int, help="a dry run: the grid's first N questions")
+    p.add_argument("--dry", type=Path, required=True, help="the folder of B4's dry runs (the degenerate rule, Dec 18)")
     p.add_argument("--json", type=Path, help="write the numbers here")
     p = sub.add_parser("m4", help="F §6-§9 with M4, its scores and cutoff from the features job (B0, B1, B3, M3a)")
     p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
@@ -179,7 +207,7 @@ def main(argv=None):
         items = items[:a.questions] if a.questions else items
     nopt = option_counts([it["question_id"] for it in items])
     if a.cmd == "b4grid":
-        res = b4grid(a.out, a.model, items, nopt)
+        res = b4grid(a.out, a.model, items, nopt, dry=a.dry)
     elif a.cmd == "summary":
         res = summary(a.out, a.model, items, nopt, a.systems)
     elif a.cmd == "m4":
