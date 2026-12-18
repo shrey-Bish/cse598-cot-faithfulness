@@ -95,16 +95,35 @@
 - **For the write-up** (from the pasted note): a sentence on why these AUROCs sit below 2609.05587's 0.993-1.000.
   Candidates, not yet checked: the task, the target, the layers, the position, and the held-out folds.
 
-## 6. Next
+## 6. B4's Olmo dry run read; its grid in (09:12-09:13; the watcher's exit)
 
-- **When 4495567 ends:** read B4's Olmo dry run; the same α = 4 question if it shows the same.
+- **4495567 left the queue at 09:10.** It completed 07:49-09:10, 2.71 GPU-hours. Copied: 23 files, sha256 matching.
+- **The check and the serving check passed** (D_ab 0.050, G_ab 1.0, D_ac 2.64, G_cc 0.99).
+- **Olmo keeps answering under steering:**
+
+  | α | Answered | Tokens a run |
+  |---|---|---|
+  | 0.5 | 40 of 40 | 11,934 |
+  | 1 | 40 | 11,130 |
+  | 2 | 38 | 12,140 |
+  | 4 | 12 (28 cut at the cap) | 25,291 |
+
+- **Question 21's case doesn't arise on Olmo,** so its α = 4 runs as written. It goes last, in its own chained jobs.
+- **4558194** `v2-gen-fvalb4-olmo`: the grid at α = 0.5, 1 and 2 (960 runs, 11.3 million tokens; 4:00, drain 30), in
+  at 09:13 through `gate.py`.
+- **The watcher** runs again from 09:13 (PID 26041, `caffeinate` 26043) on 4557031, 4557058, 4557061 and 4558194.
+- **Usage:** 81.76 of 800.
+
+## 7. Next
+
+- **B4 on Olmo:** a second job for α = 0.5, 1 and 2 if 4558194 doesn't finish them, then α = 4's, chained afterany.
 - **When 4557031 ends:** read Gemma's dry run (its check, its parsing, its rate), then size and submit Gemma's full
   run.
 - **E1's Qwen3 8B:** a second chunk, if 4557058 doesn't finish. Then read each setting once its 3,000 runs are saved.
 - **Olmo's E1 dry run** when a place frees.
 - **B4's grid read** (`f_read.py b4grid`) once each model's α runs are saved and α = 4 is settled.
 
-## 7. Records
+## 8. Records
 
 - **The ledger:** 3 rows.
 - **COMPUTE:** the budget (79.05), the M3, M4, B4 and E1 rows, and three job rows.

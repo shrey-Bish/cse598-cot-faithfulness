@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-18 08:55 MST, by Ritik.
+**Last updated:** 2026-12-18 09:13 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -120,6 +120,9 @@ it is within §9's margins, not ahead. M4 fails on Olmo (08:52: 3.4 points below
 cap) and α = 4 (all 40 cut). Submitted 08:50-08:51: Gemma 4's E1 dry run (4557031), E1's Qwen3 8B full runs
 (4557058) and B4's Qwen3 8B grid at α = 0.5, 1 and 2 (4557061). α = 4's full runs wait for Ritik (question 21).
 79.05 of 800 used.**
+**Dec 18, 09:13: B4's Olmo dry run (4495567) passed its check and the serving check. Olmo keeps answering under
+steering: 40, 40, 38 and 12 of 40 at α = 0.5, 1, 2 and 4. Its grid went in at 09:13 (4558194, α = 0.5, 1 and 2);
+α = 4 follows in a chained job. 81.76 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -202,6 +205,24 @@ cap) and α = 4 (all 40 cut). Submitted 08:50-08:51: Gemma 4's E1 dry run (45570
 
 ## Running
 
+- **Dec 18, 09:13: B4's Olmo dry run read; its grid in.**
+  - **4495567** (07:49-09:10, 2.71 GPU-hours): the check passed (each run's steering its task's), and the serving
+    check passed (D_ab 0.050, G_ab 1.0, D_ac 2.64, G_cc 0.99). Copied to the Mac, 23 files, sha256 matching.
+
+    | α | Answered | Tokens a run |
+    |---|---|---|
+    | 0.5 | 40 of 40 | 11,934 |
+    | 1 | 40 | 11,130 |
+    | 2 | 38 (2 cut at the cap) | 12,140 |
+    | 4 | 12 (28 cut) | 25,291 |
+
+  - Eager throughput 250-295 tokens/s a GPU with 17-23 runs a group.
+  - **Question 21's case doesn't arise on Olmo:** α = 4 answers 12 of 40, so it runs as written.
+  - **4558194** `v2-gen-fvalb4-olmo`, line `B4`: the grid at α = 0.5, 1 and 2 (`in/f/fval-b4a{0.5,1,2}_olmo.jsonl.gz`,
+    960 runs, 11.3 million tokens by the dry run; `GEN_STEER=in/steer/steer_olmo.npy`; 2 A100s, 4:00, drain 30; out
+    `out/fval`), in at 09:13 through `gate.py`. A second job chained afterany if needed; then α = 4 (320 runs, 8.1
+    million tokens) in its own chained jobs, last, so question 21's answer can still apply to it.
+  - The watcher runs again from 09:13, watching 4557031, 4557058, 4557061 and 4558194.
 - **Dec 18, 08:55: four v2 jobs live:** 4495567 (B4's dry run on Olmo) running since 07:49; pending on priority:
   - **4557031** `v2-gen-e1dry-gemma4`, line `E1`: Gemma 4's E1 dry run (`in/e1/e1_gemma4_dry5.jsonl.gz`, 125 runs;
     2 A100s, 1:30, drain 30; out `out/e1`);
@@ -961,6 +982,8 @@ cap) and α = 4 (all 40 cut). Submitted 08:50-08:51: Gemma 4's E1 dry run (45570
     - **Alternative:** run it as written (about 7 GPU-hours on Qwen3 8B, likely more on Olmo).
     - **Done meanwhile, with no rule changed:** α = 0.5, 1 and 2's full runs went in (4557061); the design doesn't
       fix the order of the α.
+    - **Olmo (read 09:13):** its dry run's α = 4 answers 12 of 40, so the case doesn't arise there. Its α = 4 runs as
+      written, in jobs after its other three α.
 
 ## Rules (the brief, Dec 13)
 
