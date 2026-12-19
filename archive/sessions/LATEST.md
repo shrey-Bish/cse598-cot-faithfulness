@@ -100,3 +100,15 @@ Dry runs cut at the 32,768 cap, of 40:
   - the write-up notes.
 - **COMPUTE:** B4's row.
 - **The day's other records:** DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the Gantt.
+
+## 7. Sol unreachable again (found 18:22; the watcher's exit, no prompt)
+
+- **The watcher (PID 1929) exited at 18:21** after three failed reads (16:18, 18:07, 18:21). `login.sol.rc.asu.edu`
+  doesn't resolve (NXDOMAIN), so this is likely the VPN. Its `caffeinate` (1930) ended with it.
+- **Why the reads stopped:** pmset's log shows the Mac on AC from 08:40, on battery from 15:28:58 and in clamshell
+  sleep from 15:29:01. `caffeinate -i` can't stop a clamshell sleep.
+- **Last known state:** the watcher exits when a job leaves the queue, and it hadn't by 15:29. So 4557058, 4557061,
+  4558194 and 4561072 were all still in the queue then.
+- **By the brief, nothing more is tried** until Ritik reconnects. STATE's question 22 asks for it.
+- **Records:** STATE (the summary line, Running, question 22), DAILY section 4, INDEX, LATEST, TODO D23, STATUS and
+  the Gantt.

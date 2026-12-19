@@ -131,6 +131,9 @@ read takes the dry runs' folder (`f_read.py b4grid --dry`; tests first: 2 new, 2
 stronger steering breaks generation (cut at the cap: Qwen3 8B 20 and 40 of 40 at α = 2 and 4; Olmo 2 and 28).**
 **Dec 18, 09:59: Gemma 4's E1 dry run (4557031, 09:42-09:57) passed its check: 125 of 125 answered, B20's sampling,
 every run's reasoning closed and parsed. Its full run went in at 09:59 (4561072). 82.26 of 800 used.**
+**Dec 18, 18:22: Sol unreachable again (question 22).** The login name doesn't resolve, likely the VPN. The Mac went
+onto battery at 15:28 and into clamshell sleep at 15:29, so the watcher's reads failed at 16:18, 18:07 and 18:21. At
+the last read before 15:29, the four v2 jobs were still in the queue. Nothing more is tried until Ritik reconnects.
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -213,6 +216,15 @@ every run's reasoning closed and parsed. Its full run went in at 09:59 (4561072)
 
 ## Running
 
+- **Dec 18, 18:22: Sol unreachable** (question 22). The watcher (PID 1929) exited at 18:21 after three failed reads
+  (16:18, 18:07, 18:21). Its `caffeinate` (1930) ended with it.
+  - **Why the reads stopped:** pmset's log shows the Mac on AC from 08:40, on battery from 15:28:58, and in clamshell
+    sleep from 15:29:01. `caffeinate -i` can't stop a clamshell sleep.
+  - **Last known state:** the watcher reads every 3 minutes and exits when a job leaves the queue. It hadn't exited
+    by 15:29, so 4557058, 4557061, 4558194 and 4561072 were all still in the queue then (squeue's estimated starts
+    were 17:44 to 19:14).
+  - **Nothing is lost while it's down:** each job checks itself. A session then copies what ended, reads its check
+    and submits what follows (the next chunks, Olmo's α = 4, Olmo's E1 dry run).
 - **Dec 18, 09:59: Gemma 4's E1 dry run read; its full run in.**
   - **4557031** (09:42-09:57 on 2 A100s, 0.496 GPU-hours; the engines ready in 258 s): the check passed. 125 of 125
     saved once and answered, prompt sha256 and tokens equal to the Mac's, 0 errors. Copied, 6 files, sha256 matching.
@@ -1025,6 +1037,15 @@ every run's reasoning closed and parsed. Its full run went in at 09:59 (4561072)
       fix the order of the α.
     - **Olmo (read 09:13):** its dry run's α = 4 answers 12 of 40, so the case doesn't arise there. Its α = 4 runs as
       written, in jobs after its other three α.
+22. **The Sol connection is down again (found Dec 18, 18:22).** `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN),
+    so this is likely the VPN. The watcher's reads failed at 16:18, 18:07 and 18:21. By the brief, nothing more is
+    tried until Ritik reconnects.
+    - **Why:** the Mac was unplugged at 15:28 and went into clamshell sleep at 15:29 (pmset's log). `caffeinate -i`
+      can't stop that. Plugged in with the lid open, the watcher keeps reading.
+    - **Last known state (before 15:29):** four v2 jobs in the queue: 4557058 (E1's Qwen3 8B full runs), 4557061
+      (B4's Qwen3 8B grid), 4558194 (B4's Olmo grid) and 4561072 (Gemma 4's E1 full run).
+    - **On reconnecting:** a session copies whatever ended, reads its check, and submits what follows through
+      `gate.py`.
 
 ## Rules (the brief, Dec 13)
 
