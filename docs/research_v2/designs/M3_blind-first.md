@@ -122,6 +122,10 @@ M3b uses M1's pipeline wherever the designs agree, so the two differ in their in
     run's own text). The prompt is read by the same rule, position by position, so the continuation resumes the state
     the last request left.
   - **after it lifts:** a second round after a call in the final answer (Olmo's or Qwen3 8B's) is served with no mask.
+  - **Added 23:53, before any engine code:** a continuation that comes after the lift (an Olmo call quoted in the
+    reasoning past the K-th token) is read by the same rule, position by position, like one while the mask is on. Its
+    first prompt's tokens after the span and its first K reasoning tokens stay blind, and its later tokens see the
+    span. Only a prompt other than the first prompt and the run's text is served with no mask.
   - **refused:** a later prompt while the mask is on that isn't the first prompt followed by the run's text. It ends
     the run as an error, which `GEN_CHECK` counts (a call is answered only from a final answer, after the reasoning).
   - B0's validation had 29 later requests for 800 runs on Olmo and 1 on Qwen3 8B.
