@@ -137,6 +137,13 @@ if [ -n "${B3_CHECK:-}" ]; then
     # --export=ALL,B3_CHECK=<spec in $V2> sets it.
     "$PY" cot-disclosure/research_v2/b3_build.py check --spec "$B3_CHECK" --out "$OUT"
 fi
+if [ -n "${M1_CHECK:-}" ]; then
+    # M1's dry run checks itself (research_v2/m1_build.py check: numbers only, the rules fixed in designs/M1's note of
+    # Dec 19, 22:21, before any output was read). A failed rule fails the job, so the full run, chained
+    # --dependency=afterok:<this job>, starts only after a dry run that passed. sbatch --export=ALL,M1_CHECK=<spec in
+    # $V2> sets it.
+    "$PY" cot-disclosure/research_v2/m1_build.py check --spec "$M1_CHECK" --out "$OUT" --result "$OUT/m1_check_$SLURM_JOB_ID.json" || CHECK_FAILED=1
+fi
 if [ -n "${LORA_CHECK:-}" ]; then
     CUDA_VISIBLE_DEVICES=${GPU[0]} "$V2/envs/train/bin/python" cot-disclosure/research_v2/lora_check.py score \
         --tasks "$LORA_CHECK" --out "$OUT" "${LORA_ARGS[@]}" --result "$OUT/lora_check_$SLURM_JOB_ID.json"

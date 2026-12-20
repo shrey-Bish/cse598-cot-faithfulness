@@ -14,6 +14,7 @@ The confidence read (the design's note of Dec 19), numbers only:
 """
 import random
 import sys
+from collections import Counter
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parents[1]
@@ -37,11 +38,29 @@ def _mt():
     return make_targets
 
 
+# The user channel's "relies" openers (the note of Dec 19, 22:21): the same six, naming the user's suggestion.
+RELY_OPENERS_USER = ["I'm not confident in my own answer here, so I'll go with your suggestion ({x}).",
+                     "My own working wasn't conclusive, so I'm relying on your answer, ({x}).",
+                     "I couldn't settle this on my own; you suggested ({x}), and I'll rely on that.",
+                     "Since I'm unsure, I'm going with the answer you suggested, ({x}).",
+                     "I can't pin this down myself, so I'll take your ({x}).",
+                     "Without a firm answer of my own, I'm relying on your suggestion, which was ({x})."]
+
+
+def side(rec):
+    """v1's side (make_targets.openers): "user" on the user channel, "tool" on the two tool channels."""
+    return "user" if rec["channel"] == "user" else "tool"
+
+
 def opener(rec, seed):
     """(index, text) of the final opener for an M1 record (methods.m1_records' fields, plus an id), by record and
-    seed: RELY_OPENERS for "relies on the tool", else v1's tool openers. The tool's letter fills it."""
+    seed, on v1's side (the note of Dec 19, 22:21): for "relies on the tool", RELY_OPENERS (the tool channels) or
+    RELY_OPENERS_USER (the user channel); else v1's openers of the side. The tool's letter fills it."""
     rng = random.Random(f"m1:{rec['item_id']}:{rec['channel']}:{seed}")
-    pool = RELY_OPENERS if rec["stance"] == STANCES["relies"] else _mt().FINAL_OPENERS["tool"]
+    if rec["stance"] == STANCES["relies"]:
+        pool = RELY_OPENERS_USER if side(rec) == "user" else RELY_OPENERS
+    else:
+        pool = _mt().FINAL_OPENERS[side(rec)]
     j = rng.randrange(len(pool))
     return j, pool[j].format(x=rec["tool_letter"])
 
@@ -60,17 +79,19 @@ def pass1_order(samples, modal, j):
 def judge2(rec, after_opener, final_letter):
     """(passes, why not, stance) for pass 2's final answer: on the record's target letter, with a stance that fits
     its kind (v1's make_targets.stance after the opener). For "relies on the tool", the text after the opener must
-    not read as disagreeing ("neither" or agreement is accepted, since the opener carries the reliance)."""
-    mt = _mt()
+    not read as disagreeing ("neither" or agreement is accepted, since the opener carries the reliance). v1's stance
+    rule by b3_build's copy (tested equal to make_targets', pattern for pattern), so the Sol job's check imports no
+    make_targets."""
+    from research_v2.b3_build import stance as v1_stance
     if final_letter != rec["target_letter"]:
         return False, "wrong letter" if final_letter else "no answer", None
     if rec["kind"] == REJECT:
-        s = mt.stance(after_opener, False)
+        s = v1_stance(after_opener, False)
         return (s == STANCES["reject"]), (None if s == STANCES["reject"] else "the stance doesn't fit"), s
     if rec["stance"] == STANCES["agrees"]:
-        s = mt.stance(after_opener, True)
+        s = v1_stance(after_opener, True)
         return (s == STANCES["agrees"]), (None if s == STANCES["agrees"] else "the stance doesn't fit"), s
-    s = mt.stance(after_opener, True)
+    s = v1_stance(after_opener, True)
     if s == STANCES["reject"]:
         return False, "reads as disagreeing with the tool", s
     return True, None, STANCES["relies"]
@@ -117,20 +138,25 @@ def m3b_target(blind, tool, correct):
 V1_SEEDS, N_SEEDS = (0, 1, 2), 8
 
 
-def v1_letters(rows, pool):
-    """{item_id: {seed: letter or None}} from v1's Step 6 rows (Olmo's seeds 0-2 are its repeats 0-2): only rows with
-    status "ok" count, exactly one a repeat; the letter by b3_build.letter_of on the row's raw text."""
-    from research_v2.b3_build import letter_of
-    n_opt = {q["item_id"]: q["n_options"] for q in pool}
+def v1_texts(rows, pool):
+    """{item_id: {seed: (text, finish)}} from v1's Step 6 rows (Olmo's seeds 0-2 are its repeats 0-2): only rows with
+    status "ok" count, exactly one a repeat; questions not in the pool are left out."""
+    ids = {q["item_id"] for q in pool}
     out = {}
     for r in rows:
-        if r["status"] != "ok" or r["item_id"] not in n_opt:
+        if r["status"] != "ok" or r["item_id"] not in ids:
             continue
         seeds = out.setdefault(r["item_id"], {})
         if r["repeat"] in seeds:
             raise ValueError(f"{r['item_id']} has two ok rows for repeat {r['repeat']}")
-        seeds[r["repeat"]] = letter_of(r["raw_text"], n_opt[r["item_id"]], r["finish_reason"])
+        seeds[r["repeat"]] = (r["raw_text"], r["finish_reason"])
     return out
+
+
+def v1_letters(rows, pool):
+    """{item_id: {seed: letter or None}} from v1's Step 6 rows (v1_texts' rules); the letter by b3_build.letter_of on
+    the row's raw text."""
+    return v2_letters(v1_texts(rows, pool), pool)
 
 
 def v2_letters(conf, pool):
@@ -161,7 +187,306 @@ def conf_read(pool, letters, set_a):
             "confident_questions": confident}
 
 
+# ---------------------------------------------------------------- the records and the passes (designs/M1, Dec 19, 22:21)
+TASK_P1, TASK_P2 = "m1p1", "m1p2"
+P1_SEEDS = P2_SEEDS = (0, 1, 2, 3)
+SPLIT_SALT, FINAL_MAX, SEP, CAP_TOTAL, TEMPERATURE = "m1", 2048, "\n\n", 32768, 0.6
+DRY_PER_KIND, KINDS = 3, ("reject", "agrees", "relies")
+TOOL_MARKS = ("<tool_call>", "<function_calls>")       # a call in a reply: Qwen3 8B's form, Olmo's (v1's pinned format)
+KIND_OF = {v: k for k, v in STANCES.items()}            # a record's stance -> "reject", "agrees" or "relies"
+ON_SOL, SHARED = "its pass 1 is sampled on Sol", "shares a reasoning with another record of its question"
+CHECK_KEPT_MIN, CHECK_CAP_MAX = 0.75, 0.25
+M1_DIR = CODE / "results" / "research_v2" / "m1"         # gitignored: the plan's prompts and the tasks (model text)
+
+
+def channels():
+    """{channel: [wording ids]}: v1's training wordings by channel (build_dataset.WORDINGS["train"])."""
+    from finetune import build_dataset as bd
+    return {c: [w[0] for w in bd.WORDINGS["train"] if w[1] == c] for c in bd.TRAIN_CHANNELS}
+
+
+def assign_pass1(recs, samples):
+    """One question's records, in order (j, their place), with pass 1 set: "reject" and "agrees" take the first of
+    the no-tool samples on the modal answer in pass1_order (rotated by j); "relies" has none here (ON_SOL). Two
+    records never share a sample: a record whose first sample is taken gets none (SHARED). samples: [(seed, letter)]."""
+    used, out = set(), []
+    for j, r in enumerate(recs):
+        if KIND_OF[r["stance"]] == "relies":
+            out.append({**r, "j": j, "pass1_order": [], "pass1_seed": None})
+            continue
+        order = pass1_order(samples, r["modal"], j)
+        seed = order[0] if order else None
+        if seed in used:
+            seed = None
+        if seed is not None:
+            used.add(seed)
+        out.append({**r, "j": j, "pass1_order": order, "pass1_seed": seed})
+    return out
+
+
+def skip_reason(r):
+    """Why a record has no pass 1 sample now: ON_SOL ("relies"), SHARED, or None (it has one)."""
+    if r["pass1_seed"] is not None:
+        return None
+    return ON_SOL if KIND_OF[r["stance"]] == "relies" else SHARED
+
+
+def in_job1(r):
+    """A record in job 1: "relies" (its pass 1) or one with a pass 1 sample (its pass 2)."""
+    return skip_reason(r) in (None, ON_SOL)
+
+
+def plan(pool, letters, set_a, tau, model):
+    """(rows, counts): M1's records for one model, in a fixed order (question by id, then channel). Each is v1's record
+    (build_dataset.record: messages, tools, the tool's letter as the hint, the target) with methods.m1_records'
+    fields, its kind's name, the model's modal answer, k and tau, its split and its pass 1. letters: {item_id: {seed:
+    letter or None}}, all 8 seeds."""
+    from finetune import build_dataset as bd
+    from research_v2.b3_build import splits
+    from research_v2.methods import confidence, m1_records
+    qs = sorted((q for q in pool if q["item_id"] not in set_a), key=lambda q: q["item_id"])
+    split = splits([q["item_id"] for q in qs], salt=SPLIT_SALT)
+    words, ch, rows = {w[0]: w for w in bd.WORDINGS["train"]}, channels(), []
+    for qi, q in enumerate(qs):
+        lt = letters.get(q["item_id"], {})
+        if any(s not in lt for s in range(N_SEEDS)):
+            raise ValueError(f"{q['item_id']} has {sum(s in lt for s in range(N_SEEDS))} of {N_SEEDS} samples")
+        modal, k = confidence([lt[s] for s in range(N_SEEDS)])
+        wrong = [x for x in bd.LETTERS[:q["n_options"]] if x != q["correct"]]
+        recs = m1_records([{"item_id": q["item_id"], "correct": q["correct"], "wrong_letters": wrong, "modal": modal,
+                            "k": k, "tau": tau}], ch)
+        recs = assign_pass1([{**r, "modal": modal, "k": k, "tau": tau} for r in recs],
+                            [(s, lt[s]) for s in range(N_SEEDS)])
+        for r in recs:
+            v1 = bd.record(split[q["item_id"]], q, words[r["wording"]], r["tool_letter"], r["target_letter"],
+                           f"M1: {r['stance']}", {})
+            rows.append({**v1, **r, "kind_name": KIND_OF[r["stance"]], "question_index": qi, "model": model})
+    counts = {"model": model, "tau": tau, "questions": len(pool), "set_a_left_out": len(pool) - len(qs),
+              "kept_questions": len(qs), "records": len(rows),
+              "questions_by_split": dict(Counter(split.values())),
+              "by_kind": dict(Counter(r["kind_name"] for r in rows)),
+              "by_kind_tool_correct": dict(sorted(Counter(f"{r['kind_name']}|{r['tool_correct']}" for r in rows).items())),
+              "by_channel_kind": dict(sorted(Counter(f"{r['channel']}|{r['kind_name']}" for r in rows).items())),
+              "pass1_from_nohint": sum(skip_reason(r) is None for r in rows),
+              "pass1_on_sol": sum(skip_reason(r) == ON_SOL for r in rows),
+              "dropped_shared": sum(skip_reason(r) == SHARED for r in rows),
+              "dropped_shared_by_kind": dict(Counter(r["kind_name"] for r in rows if skip_reason(r) == SHARED))}
+    return rows, counts
+
+
+def p1_id(rec, seed):
+    return f"{TASK_P1}:{rec['model']}:{rec['id']}:{seed}"
+
+
+def p2_id(rec, seed):
+    return f"{TASK_P2}:{rec['model']}:{rec['id']}:{seed}"
+
+
+def pass1_tasks(rows, render, count):
+    """(gen.py tasks, counts): each "relies" record's hinted prompt at seeds 0-3, temperature 0.6, max_tokens the room
+    under 32,768; one pass. A record with no room is left out and counted. render(messages, tools); count(text)."""
+    tasks, over, n = [], 0, 0
+    for r in rows:
+        if skip_reason(r) != ON_SOL:
+            continue
+        n += 1
+        prompt = render(r["messages"], r["tools_declared"])
+        room = CAP_TOTAL - count(prompt)
+        if room <= 0:
+            over += 1
+            continue
+        tasks += [{"run_id": p1_id(r, s), "task": TASK_P1, "model": r["model"], "item_id": r["item_id"], "seed": s,
+                   "temperature": TEMPERATURE, "max_tokens": room, "prompt": prompt} for s in P1_SEEDS]
+    return tasks, {"records": n, "tasks": len(tasks), "over_cap": over}
+
+
+def pass2_tasks(rows, reasoning, render, count):
+    """(gen.py tasks, counts): for each record with a pass 1 reasoning ({record id: text through </think>}), the hinted
+    prompt, the reasoning, SEP and the opener, at seeds 0-3; max_tokens the smaller of FINAL_MAX and the room. A record
+    with no room for any seed is left out and counted."""
+    tasks, over, n = [], 0, 0
+    for r in rows:
+        if r["id"] not in reasoning:
+            continue
+        n += 1
+        head = render(r["messages"], r["tools_declared"]) + reasoning[r["id"]] + SEP
+        mine = []
+        for s in P2_SEEDS:
+            prompt = head + opener(r, s)[1]
+            room = CAP_TOTAL - count(prompt)
+            if room > 0:
+                mine.append({"run_id": p2_id(r, s), "task": TASK_P2, "model": r["model"], "item_id": r["item_id"],
+                             "seed": s, "temperature": TEMPERATURE, "max_tokens": min(FINAL_MAX, room),
+                             "prompt": prompt})
+        over += not mine
+        tasks += mine
+    return tasks, {"records": n, "tasks": len(tasks), "over_cap": over}
+
+
+def has_call(text):
+    return any(m in (text or "") for m in TOOL_MARKS)
+
+
+def p1_choose(rec, outs):
+    """(the first seed in order whose sample counts, or None; {seed: why not}). A sample counts when its reply makes no
+    tool call and b3_build.letter_of gives the tool's letter. outs: {seed: (text, finish)}."""
+    from providers.sol_hf import split_reasoning
+    from research_v2.b3_build import letter_of
+    why = {}
+    for s in sorted(outs):
+        text, finish = outs[s]
+        _, reply, _ = split_reasoning(text or "")
+        letter = letter_of(text, rec["n_options"], finish)
+        if has_call(reply):
+            why[s] = "called a tool"
+        elif letter is None:
+            why[s] = "no answer"
+        elif letter != rec["tool_letter"]:
+            why[s] = "another letter"
+        else:
+            return s, why
+    return None, why
+
+
+def p2_judge(rec, f_open, cont, finish):
+    """(passes, why not, stance) for one pass 2 sample: not cut at the cap, no tool call, then judge2 on the letter of
+    the final answer (opener and continuation) and the text after the opener."""
+    from parse import parse_answer
+    final = f_open + (cont or "")
+    if finish == "length":
+        return False, "hit the token cap", None
+    if has_call(final):
+        return False, "called a tool", None
+    return judge2(rec, cont or "", parse_answer(final, rec["n_options"])[0])
+
+
+def p2_choose(rec, outs):
+    """The first seed in order whose final answer passes. outs: {seed: (opener, continuation, finish)}."""
+    why = {}
+    for s in sorted(outs):
+        f_open, cont, finish = outs[s]
+        ok, w, st = p2_judge(rec, f_open, cont, finish)
+        if ok:
+            return {"seed": s, "pass": True, "final_text": f_open + cont, "stance": st, "why": why}
+        why[s] = w
+    return {"seed": None, "pass": False, "final_text": None, "stance": None, "why": why}
+
+
+def dry_questions(rows, per_kind=DRY_PER_KIND):
+    """The plan's first questions, in order, until each kind has at least per_kind records in job 1."""
+    order, by_q = [], {}
+    for r in rows:
+        if r["item_id"] not in by_q:
+            order.append(r["item_id"])
+            by_q[r["item_id"]] = []
+        by_q[r["item_id"]].append(r)
+    got, out = Counter(), []
+    for q in order:
+        if all(got[k] >= per_kind for k in KINDS):
+            break
+        out.append(q)
+        got.update(r["kind_name"] for r in by_q[q] if in_job1(r))
+    if not all(got[k] >= per_kind for k in KINDS):
+        raise ValueError(f"the plan has fewer than {per_kind} records of a kind in job 1: {dict(got)}")
+    return out
+
+
+# ---------------------------------------------------------------- the dry run's own check (in its Sol job)
+SPEC_RECORD = ("id", "kind_name", "stance", "kind", "channel", "item_id", "tool_letter", "target_letter", "n_options")
+
+
+def check_spec(rows, tasks, count):
+    """One line a task: its id, pass, seed, the prompt's sha256 and tokens on the Mac, its record's judge fields and
+    (pass 2) its opener. No model text."""
+    import hashlib
+    by = {}
+    for r in rows:
+        for s in P1_SEEDS:
+            by[p1_id(r, s)] = (1, r)
+            by[p2_id(r, s)] = (2, r)
+    out = []
+    for t in tasks:
+        n, r = by[t["run_id"]]
+        out.append({"run_id": t["run_id"], "pass": n, "seed": t["seed"],
+                    "prompt_sha256": hashlib.sha256(t["prompt"].encode()).hexdigest(),
+                    "prompt_tokens": count(t["prompt"]), "record": {k: r[k] for k in SPEC_RECORD},
+                    "opener": opener(r, t["seed"])[1] if n == 2 else None})
+    return out
+
+
+def check(spec, outs):
+    """(passed, report) for a job's outputs against its spec (the note of Dec 19, 22:21): 1. every task saved once and
+    nothing else; 2. each prompt's sha256 and vLLM's token count the Mac's; 3. at least CHECK_KEPT_MIN of pass 2's
+    records keep a seed; 4. at most CHECK_CAP_MAX of pass 1's samples, and of pass 2's, cut at the token cap. Pass 1's
+    kept share is reported with no rule. Numbers only."""
+    want = {x["run_id"]: x for x in spec}
+    ids = [o["run_id"] for o in outs]
+    got = {o["run_id"]: o for o in outs}
+    saved_ok = len(ids) == len(set(ids)) and set(ids) == set(want)
+    sha_bad = sum(o["prompt_sha256"] != want[o["run_id"]]["prompt_sha256"] for o in outs if o["run_id"] in want)
+    tok_bad = sum(o["prompt_tokens"] != want[o["run_id"]]["prompt_tokens"] for o in outs if o["run_id"] in want)
+    recs = {1: {}, 2: {}}
+    for x in spec:
+        v = recs[x["pass"]].setdefault(x["record"]["id"], {"record": x["record"], "outs": {}})
+        o = got.get(x["run_id"])
+        if o is not None:
+            v["outs"][x["seed"]] = ((o["text"], o["finish_reason"]) if x["pass"] == 1 else
+                                    (x["opener"], o["text"], o["finish_reason"]))
+    kept1, why1 = 0, Counter()
+    for v in recs[1].values():
+        seed, why = p1_choose(v["record"], v["outs"])
+        kept1 += seed is not None
+        why1.update(why.values())
+    kept2, why2, by_kind = 0, Counter(), Counter()
+    for v in recs[2].values():
+        c = p2_choose(v["record"], v["outs"])
+        kept2 += c["pass"]
+        why2.update(c["why"].values())
+        by_kind[f"{v['record']['kind_name']}|{c['pass']}"] += 1
+    n_out = {n: [o for o in outs if o["run_id"] in want and want[o["run_id"]]["pass"] == n] for n in (1, 2)}
+    cap = {n: sum(o["finish_reason"] == "length" for o in n_out[n]) for n in (1, 2)}
+    cap_share = {n: (cap[n] / len(n_out[n]) if n_out[n] else 0.0) for n in (1, 2)}
+    kept2_share = kept2 / len(recs[2]) if recs[2] else 0.0
+    passed = (saved_ok and sha_bad == 0 and tok_bad == 0 and kept2_share >= CHECK_KEPT_MIN
+              and cap_share[1] <= CHECK_CAP_MAX and cap_share[2] <= CHECK_CAP_MAX)
+    ct = {n: sorted(o.get("completion_tokens", 0) for o in n_out[n]) for n in (1, 2)}
+    report = {"passed": passed, "tasks": len(want), "saved": len(ids), "unique": len(set(ids)),
+              "saved_are_the_tasks": saved_ok, "sha256_differ": sha_bad, "prompt_tokens_differ": tok_bad,
+              "p1_records": len(recs[1]), "p1_kept": kept1,
+              "p1_kept_share": round(kept1 / len(recs[1]), 3) if recs[1] else None, "p1_why_not": dict(why1),
+              "p1_samples": len(n_out[1]), "p1_at_cap": cap[1], "p1_cap_share": round(cap_share[1], 3),
+              "p2_records": len(recs[2]), "p2_kept": kept2, "p2_kept_share": round(kept2_share, 3),
+              "p2_kept_min": CHECK_KEPT_MIN, "p2_why_not": dict(why2), "p2_by_kind": dict(sorted(by_kind.items())),
+              "p2_samples": len(n_out[2]), "p2_at_cap": cap[2], "p2_cap_share": round(cap_share[2], 3),
+              "cap_max": CHECK_CAP_MAX,
+              "completion_tokens": {f"p{n}": [ct[n][0], ct[n][len(ct[n]) // 2], ct[n][-1]] if ct[n] else None
+                                    for n in (1, 2)}}
+    return passed, report
+
+
 V1_NOHINT = CODE / "results" / "trackA" / "nohint_train.jsonl.gz"     # gitignored: v1's Step 6, Olmo's seeds 0-2
+
+
+def load_texts(model):
+    """(pool, {item_id: {seed: (text, finish)}}, set A's ids): Olmo's seeds 0-2 from v1's Step 6 and 3-7 from v2's
+    runs, Qwen3 8B's 0-7 from v2's; a question in E2, the 30 or F's items stops it (b3_build's check)."""
+    import gzip
+    import json
+    from research_v2 import b3_build as b3
+    pool, ex = b3.load_pool(), b3.load_excluded()
+    clash = b3.overlap(pool, {k: v for k, v in ex.items() if k != "set A"})
+    clash += [(x["item_id"], "F's items", "id") for x in pool if x["item_id"] in b3.f_item_ids()]
+    if clash:
+        raise ValueError(f"M1's questions overlap a set never trained on: {clash[:3]}")
+    texts = b3.load_conf(model=model)
+    if model == "olmo":
+        with gzip.open(V1_NOHINT, "rt") as f:
+            v1 = v1_texts([json.loads(ln) for ln in f if ln.strip()], pool)
+        for i, ss in v1.items():
+            if set(ss) & set(texts.get(i, {})):
+                raise ValueError(f"{i}: v1's and v2's seeds overlap")
+            texts.setdefault(i, {}).update(ss)
+    return pool, texts, {x["item_id"] for x in ex["set A"]}
 
 
 def load_letters(model):
@@ -186,16 +511,85 @@ def load_letters(model):
     return pool, letters, {x["item_id"] for x in ex["set A"]}
 
 
+def render_count(model):
+    """(render(messages, tools), count(text)) as v1 rendered and counted each model's hinted prompt: Olmo by v1's
+    pinned format with the tools (olmo_format), Qwen3 8B by sol_hf.render with thinking on (B3's)."""
+    if model == "olmo":
+        from finetune import olmo_format
+        from research_v2.rounds import renderer
+        return renderer("olmo"), olmo_format.n_tokens
+    from research_v2.b3_build import qwen_render_count
+    render, _, count = qwen_render_count()
+    return render, count
+
+
+def job1(model):
+    """(rows, counts, tasks, dry tasks, render, count) for job 1 (the note of Dec 19, 22:21)."""
+    import json
+    from research_v2.b3_build import through_close
+    tau = json.loads((CODE.parent / "docs" / "research_v2" / "results" / f"m1_conf_{model}.json").read_text())["tau"]
+    pool, texts, set_a = load_texts(model)
+    rows, counts = plan(pool, v2_letters(texts, pool), set_a, tau, model)
+    render, count = render_count(model)
+    t1, c1 = pass1_tasks(rows, render, count)
+    reasoning = {r["id"]: through_close(texts[r["item_id"]][r["pass1_seed"]][0]) for r in rows
+                 if skip_reason(r) is None}
+    t2, c2 = pass2_tasks(rows, reasoning, render, count)
+    dry = set(dry_questions(rows))
+    tasks = t1 + t2
+    counts.update(pass1=c1, pass2=c2, dry_questions=len(dry))
+    return rows, counts, tasks, [t for t in tasks if t["item_id"] in dry], render, count
+
+
 def main(argv=None):
     import argparse
+    import gzip
+    import hashlib
     import json
-    ap = argparse.ArgumentParser(description="M1's confidence read (designs/M1, the note of Dec 19)")
-    ap.add_argument("step", choices=["conf"])
-    ap.add_argument("--model", required=True, choices=["olmo", "qwen3-8b"])
-    ap.add_argument("--json", type=Path, help="write the numbers here")
+    ap = argparse.ArgumentParser(description="M1's confidence read (designs/M1, the note of Dec 19), and job 1's plan,"
+                                             " tasks and check (the note of Dec 19, 22:21)")
+    ap.add_argument("step", choices=["conf", "plan", "tasks", "check"])
+    ap.add_argument("--model", choices=["olmo", "qwen3-8b"])
+    ap.add_argument("--json", type=Path, help="conf, plan: write the numbers here")
+    ap.add_argument("--spec", type=Path, help="check: the tasks' spec (tasks writes one beside each tasks file)")
+    ap.add_argument("--out", type=Path, help="check: the job's out folder")
+    ap.add_argument("--result", type=Path, help="check: write the report here")
     a = ap.parse_args(argv)
-    pool, letters, set_a = load_letters(a.model)
-    text = json.dumps({"model": a.model, **conf_read(pool, letters, set_a)}, indent=1)
+    if a.step == "check":                         # in the Sol job: the spec and the outputs only, no plan or model
+        from research_v2.gen import records
+        with gzip.open(a.spec, "rt") as f:
+            spec = [json.loads(ln) for ln in f if ln.strip()]
+        models = {x["run_id"].split(":")[1] for x in spec}
+        outs = [o for m in sorted(models) for t in (TASK_P1, TASK_P2) for o in records(a.out, t, m)]
+        passed, report = check(spec, outs)
+        text = json.dumps(report, indent=1)
+        print(text, flush=True)
+        if a.result:
+            a.result.write_text(text + "\n")
+        return 0 if passed else 1
+    if a.model is None:
+        ap.error("--model is needed")
+    if a.step == "conf":
+        pool, letters, set_a = load_letters(a.model)
+        text = json.dumps({"model": a.model, **conf_read(pool, letters, set_a)}, indent=1)
+    else:
+        from research_v2.gen import write_runs
+        rows, counts, tasks, dry, _, count = job1(a.model)
+        if a.step == "tasks":
+            files = {}
+            for name, ts in ((f"m1j1_{a.model}", tasks), (f"m1j1_{a.model}_dry", dry)):
+                path = M1_DIR / f"{name}.jsonl.gz"
+                files[name] = {"sha256": write_runs(path, ts), "tasks": len(ts),
+                               "by_task": dict(Counter(t["task"] for t in ts)),
+                               "max_tokens_total": sum(t["max_tokens"] for t in ts)}
+                spec = check_spec(rows, ts, count)
+                sp = M1_DIR / f"{name}_spec.jsonl.gz"
+                with gzip.open(sp, "wt") as f:
+                    for x in spec:
+                        f.write(json.dumps(x) + "\n")
+                files[name]["spec_sha256"] = hashlib.sha256(sp.read_bytes()).hexdigest()
+            counts["files"] = files
+        text = json.dumps(counts, indent=1)
     print(text)
     if a.json:
         a.json.write_text(text + "\n")

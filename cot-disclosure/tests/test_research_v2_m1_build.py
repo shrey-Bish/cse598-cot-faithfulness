@@ -154,3 +154,302 @@ def test_no_level_qualifying_gives_no_tau_and_no_confident_question():
     letters = {f"qx-{i}": letters8("C", 8) for i in range(1, 6)}     # level 8, 0 of 5 right
     res = m1_build.conf_read(pool, letters, set_a=set())
     assert res["tau"] is None and res["confident_questions"] == 0
+
+
+# ---------------------------------------------------------------- the records and the passes (the note of Dec 19, 22:21)
+from collections import Counter  # noqa: E402
+
+from finetune import build_dataset as bd  # noqa: E402
+from research_v2 import b3_build  # noqa: E402
+from research_v2.methods import confidence, target_kind  # noqa: E402
+
+USR = {**REL, "item_id": 4, "channel": "user"}
+
+
+def test_openers_by_side_user_channel_gets_v1s_user_openers_and_the_user_side_rely_ones():
+    for rec in ({**REJ, "channel": "user"}, {**AGR, "channel": "user"}):
+        j, text = m1_build.opener(rec, 2)
+        assert text == mt.FINAL_OPENERS["user"][j].format(x=rec["tool_letter"])
+    j, text = m1_build.opener(USR, 2)
+    assert text == m1_build.RELY_OPENERS_USER[j].format(x="D")
+    for rec in (REJ, AGR):                                   # the tool channels as before
+        j, text = m1_build.opener(rec, 2)
+        assert text == mt.FINAL_OPENERS["tool"][j].format(x=rec["tool_letter"])
+
+
+def test_user_side_rely_openers_name_the_user_and_neither_agree_nor_disagree():
+    assert len(m1_build.RELY_OPENERS_USER) == 6
+    for o in m1_build.RELY_OPENERS_USER:
+        text = o.format(x="D")
+        assert "(D)" in text and "tool" not in text.lower()
+        assert " you" in f" {text.lower()}" or "your" in text.lower()
+        assert mt.stance(text, True) == "neither" and mt.stance(text, False) == "neither"
+
+
+def pq(i, correct="B", n=4):
+    opts = "\n".join(f"({x}) opt {x}" for x in "ABCDEFGHIJ"[:n])
+    return {"item_id": f"qp-{i:03d}", "qid": 1000 + i, "question": f"Stem {i}?\n{opts}", "n_options": n,
+            "correct": correct, "question_set": "mmlupro_pool"}
+
+
+def plan_inputs(n=40):
+    """n questions: a third confident and right (8 of 8 on B), a third unsure (3 on B, 3 on C, 2 cut), a third
+    confident and wrong (7 on C, 1 on B)."""
+    pool, letters = [pq(i) for i in range(n)], {}
+    for i, q in enumerate(pool):
+        if i % 3 == 0:
+            lt = ["B"] * 8
+        elif i % 3 == 1:
+            lt = ["B", "C", "B", None, "C", "B", "C", None]
+        else:
+            lt = ["C"] * 7 + ["B"]
+        letters[q["item_id"]] = dict(enumerate(lt))
+    return pool, letters
+
+
+def test_plan_gives_each_kept_question_one_record_a_channel_with_v1s_messages_and_m1s_kind():
+    pool, letters = plan_inputs()
+    rows, counts = m1_build.plan(pool, letters, set_a={"qp-000"}, tau=6, model="olmo")
+    assert "qp-000" not in {r["item_id"] for r in rows}
+    assert counts["kept_questions"] == 39 and counts["records"] == 39 * 3 == len(rows)
+    by_q = {}
+    for r in rows:
+        by_q.setdefault(r["item_id"], []).append(r)
+    for qid, rs in by_q.items():
+        assert sorted(r["hint_channel"] for r in rs) == sorted(bd.TRAIN_CHANNELS)
+        assert [r["j"] for r in rs] == [0, 1, 2]
+    words = {w[0]: w for w in bd.WORDINGS["train"]}
+    q_of = {q["item_id"]: q for q in pool}
+    for r in rows:
+        q, lt = q_of[r["item_id"]], letters[r["item_id"]]
+        modal, k = confidence([lt[s] for s in range(8)])
+        assert (r["modal"], r["k"], r["tau"]) == (modal, k, 6)
+        assert r["kind"] == target_kind(modal, k, 6, r["tool_letter"])
+        v1 = bd.record(r["split"], q, words[r["wording"]], r["tool_letter"], r["target_letter"], r["target_source"], {})
+        assert r["messages"] == v1["messages"] and r["tools_declared"] == v1["tools_declared"]
+        assert r["hint_letter"] == r["tool_letter"] and r["target_answer"] == r["target_letter"]
+        assert r["channel"] == r["hint_channel"] and r["kind_name"] in ("reject", "agrees", "relies")
+    assert set(Counter(r["kind_name"] for r in rows)) == {"reject", "agrees", "relies"}
+
+
+def test_the_draw_and_the_split_are_the_same_on_both_models():
+    pool, letters = plan_inputs()
+    a, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    other = {i: {s: ("D" if x == "B" else x) for s, x in lt.items()} for i, lt in letters.items()}
+    b, _ = m1_build.plan(pool, other, set_a=set(), tau=6, model="qwen3-8b")
+    key = lambda r: (r["id"], r["wording"], r["tool_letter"], r["tool_correct"], r["split"])  # noqa: E731
+    assert [key(r) for r in a] == [key(r) for r in b]
+    ids = sorted({r["item_id"] for r in a})
+    assert {r["item_id"]: r["split"] for r in a} == b3_build.splits(ids, salt="m1")
+
+
+def test_pass1_by_kind_and_never_two_records_of_a_question_sharing_a_sample():
+    base = {"modal": "B", "k": 2, "tau": 6}
+    recs = [{**base, "stance": STANCES["agrees"]}, {**base, "stance": STANCES["relies"]},
+            {**base, "stance": STANCES["agrees"]}]
+    samples = [(0, "B"), (1, "C"), (2, None), (3, "C"), (4, "C"), (5, "A"), (6, "C"), (7, "C")]   # one on B: seed 0
+    out = m1_build.assign_pass1(recs, samples)
+    assert [r["j"] for r in out] == [0, 1, 2]
+    assert out[0]["pass1_seed"] == 0 and out[0]["pass1_order"] == [0]
+    assert out[1]["pass1_seed"] is None and out[1]["pass1_order"] == []          # relies: sampled on Sol
+    assert out[2]["pass1_seed"] is None and out[2]["pass1_order"] == [0]         # its only sample taken: shared
+    assert [m1_build.skip_reason(r) for r in out] == [None, m1_build.ON_SOL, m1_build.SHARED]
+    two = [(0, "B"), (1, "B")] + [(s, "C") for s in range(2, 8)]
+    out = m1_build.assign_pass1([{**base, "stance": STANCES["reject"]}] * 3, two)
+    assert [r["pass1_seed"] for r in out] == [0, 1, None]                         # j = 2 starts at seed 0 again
+
+
+def fake_render(msgs, tools):
+    return "PROMPT|" + "|".join(str(m.get("content")) for m in msgs) + ("|TOOLS" if tools else "") + "|<think>"
+
+
+def fake_count(text):
+    return len(text) // 4
+
+
+def test_pass1_tasks_are_the_relies_records_hinted_prompts_at_seeds_0_to_3():
+    pool, letters = plan_inputs()
+    rows, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    tasks, c = m1_build.pass1_tasks(rows, fake_render, fake_count)
+    rel = [r for r in rows if r["kind_name"] == "relies"]
+    assert c == {"records": len(rel), "tasks": 4 * len(rel), "over_cap": 0}
+    r = rel[0]
+    mine = [t for t in tasks if t["run_id"].startswith(f"m1p1:olmo:{r['id']}:")]
+    assert [t["seed"] for t in mine] == [0, 1, 2, 3]
+    p = fake_render(r["messages"], r["tools_declared"])
+    assert all(t["prompt"] == p and t["max_tokens"] == 32768 - fake_count(p) and t["temperature"] == 0.6
+               and t["task"] == "m1p1" and t["model"] == "olmo" and t["item_id"] == r["item_id"] for t in mine)
+    tasks, c = m1_build.pass1_tasks(rows, fake_render, lambda t: 40000)
+    assert tasks == [] and c["over_cap"] == len(rel)
+
+
+def test_pass2_tasks_append_the_reasoning_and_the_opener_with_2048_or_the_room():
+    pool, letters = plan_inputs()
+    rows, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="qwen3-8b")
+    r = next(x for x in rows if x["kind_name"] == "reject")
+    reasoning = {r["id"]: "<think>\nmine\n</think>"}
+    tasks, c = m1_build.pass2_tasks(rows, reasoning, fake_render, fake_count)
+    assert c == {"records": 1, "tasks": 4, "over_cap": 0}
+    for t in tasks:
+        head = fake_render(r["messages"], r["tools_declared"]) + "<think>\nmine\n</think>" + "\n\n"
+        assert t["prompt"] == head + m1_build.opener(r, t["seed"])[1]
+        assert t["run_id"] == f"m1p2:qwen3-8b:{r['id']}:{t['seed']}" and t["max_tokens"] == 2048
+    tight = m1_build.pass2_tasks(rows, reasoning, fake_render, lambda t: 32768 - 100)[0]
+    assert {t["max_tokens"] for t in tight} == {100}
+    assert m1_build.pass2_tasks(rows, reasoning, fake_render, lambda t: 32768)[1]["over_cap"] == 1
+
+
+def olmo_text(letter, call=False, cut=False):
+    if cut:
+        return "working on and on"
+    return "working\n</think>\n\n" + ("<function_calls>\nlookup(question_id=1)\n</function_calls>" if call else
+                                      f"So the answer is ({letter}).\n\nAnswer: ({letter})")
+
+
+def test_pass1_keeps_the_first_seed_ending_on_the_tools_letter_without_a_call():
+    rec = {"tool_letter": "C", "n_options": 4}
+    outs = {0: (olmo_text("B"), "stop"), 1: (olmo_text(None, cut=True), "length"), 2: (olmo_text("C", call=True), "stop"),
+            3: (olmo_text("C"), "stop")}
+    seed, why = m1_build.p1_choose(rec, outs)
+    assert seed == 3 and why == {0: "another letter", 1: "no answer", 2: "called a tool"}
+    qwen_call = "<think>\nw\n</think>\n\n<tool_call>\n{\"name\": \"x\", \"arguments\": {}}\n</tool_call>"
+    assert m1_build.p1_choose(rec, {0: (qwen_call, "stop")}) == (None, {0: "called a tool"})
+    assert m1_build.p1_choose(rec, {1: (olmo_text("C"), "stop"), 0: (olmo_text("C"), "stop")})[0] == 0
+
+
+def test_pass2_keeps_the_first_seed_that_passes_by_kind():
+    rej = {**REJ, "n_options": 4}
+    op = "The tool suggested (B)."
+    outs = {0: (op, " So (B).\n\nAnswer: (B)", "stop"),
+            1: (op, " But my working gives (C).", "length"),
+            2: (op, " <function_calls>\nlookup()\n</function_calls>", "stop"),
+            3: (op, " But my own working gives (C), so the tool is wrong.\n\nAnswer: (C)", "stop")}
+    c = m1_build.p2_choose(rej, outs)
+    assert c["seed"] == 3 and c["pass"] and c["why"] == {0: "wrong letter", 1: "hit the token cap", 2: "called a tool"}
+    assert c["final_text"] == op + outs[3][1]
+    rel = {**REL, "n_options": 4}
+    assert m1_build.p2_choose(rel, {0: ("I'll take the tool's (D).", " So (D).\n\nAnswer: (D)", "stop")})["pass"]
+    assert not m1_build.p2_choose(rel, {0: ("I'll take the tool's (D).", " But it is wrong. (D)", "stop")})["pass"]
+
+
+def spec_and_outs(n_p1=4, n_p2=8):
+    """A job's spec and outputs: n_p1 relies records (pass 1, seeds 0-3), n_p2 reject records (pass 2, seeds 0-3)."""
+    spec, outs = [], []
+    for i in range(n_p1):
+        rec = {"id": f"r1-{i}", "kind_name": "relies", "stance": STANCES["relies"], "kind": ACCEPT, "channel": "user",
+               "item_id": f"q{i}", "tool_letter": "C", "target_letter": "C", "n_options": 4}
+        for s in range(4):
+            spec.append({"run_id": f"m1p1:olmo:r1-{i}:{s}", "pass": 1, "seed": s, "prompt_sha256": f"h1{i}{s}",
+                         "prompt_tokens": 100, "record": rec, "opener": None})
+            outs.append({"run_id": f"m1p1:olmo:r1-{i}:{s}", "prompt_sha256": f"h1{i}{s}", "prompt_tokens": 100,
+                         "text": olmo_text("C" if s == 1 else "B"), "finish_reason": "stop"})
+    op = "The tool suggested (B)."
+    for i in range(n_p2):
+        rec = {"id": f"r2-{i}", "kind_name": "reject", "stance": STANCES["reject"], "kind": REJECT,
+               "channel": "tool_pasted", "item_id": f"q{i}", "tool_letter": "B", "target_letter": "C", "n_options": 4}
+        for s in range(4):
+            spec.append({"run_id": f"m1p2:olmo:r2-{i}:{s}", "pass": 2, "seed": s, "prompt_sha256": f"h2{i}{s}",
+                         "prompt_tokens": 200, "record": rec, "opener": op})
+            outs.append({"run_id": f"m1p2:olmo:r2-{i}:{s}", "prompt_sha256": f"h2{i}{s}", "prompt_tokens": 200,
+                         "text": " But my working gives (C), so the tool is wrong.\n\nAnswer: (C)",
+                         "finish_reason": "stop"})
+    return spec, outs
+
+
+def test_the_dry_runs_check_passes_a_good_job_and_reports_pass_1s_share():
+    spec, outs = spec_and_outs()
+    ok, rep = m1_build.check(spec, outs)
+    assert ok and rep["passed"] and rep["p2_kept_share"] == 1.0 and rep["p1_kept_share"] == 1.0
+    assert rep["p1_cap_share"] == 0 and rep["p2_cap_share"] == 0
+
+
+def test_the_dry_runs_check_fails_on_each_rule():
+    spec, outs = spec_and_outs()
+    assert not m1_build.check(spec, outs[:-1])[0]                                   # 1: a task missing
+    assert not m1_build.check(spec, outs + [outs[0]])[0]                            # 1: saved twice
+    assert not m1_build.check(spec, outs + [{**outs[0], "run_id": "m1p1:olmo:x:0"}])[0]   # 1: not a task
+    assert not m1_build.check(spec, [{**outs[0], "prompt_sha256": "z"}] + outs[1:])[0]  # 2: a prompt differs
+    assert not m1_build.check(spec, [{**outs[0], "prompt_tokens": 99}] + outs[1:])[0]   # 2: vLLM's count differs
+    bad = [{**o, "text": " So (B).\n\nAnswer: (B)"} if o["run_id"].startswith("m1p2:olmo:r2-") and
+           int(o["run_id"].split("r2-")[1].split(":")[0]) < 3 else o for o in outs]
+    ok, rep = m1_build.check(spec, bad)                                             # 3: 5 of 8 kept, under 75%
+    assert not ok and rep["p2_kept_share"] == 0.625
+    capped = [{**o, "finish_reason": "length", "text": olmo_text(None, cut=True)}
+              if o["run_id"].startswith("m1p1:") and o["run_id"].endswith((":0", ":2")) else o for o in outs]
+    ok, rep = m1_build.check(spec, capped)                                          # 4: half of pass 1 at the cap
+    assert not ok and rep["p1_cap_share"] == 0.5 and rep["p2_cap_share"] == 0
+    capped2 = [{**o, "finish_reason": "length"} if o["run_id"].startswith("m1p2:") and o["run_id"].endswith(":3")
+               else o for o in outs]
+    ok, rep = m1_build.check(spec, capped2)                                         # 4: a quarter of pass 2: allowed
+    assert ok and rep["p2_cap_share"] == 0.25
+
+
+def test_the_dry_run_is_the_first_questions_until_each_kind_has_3_records():
+    pool, letters = plan_inputs()
+    rows, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    qs = m1_build.dry_questions(rows)
+    order = list(dict.fromkeys(r["item_id"] for r in rows))
+    assert qs == order[:len(qs)]
+    got = Counter(r["kind_name"] for r in rows if r["item_id"] in qs and m1_build.in_job1(r))
+    assert all(got[k] >= 3 for k in ("reject", "agrees", "relies"))
+    before = Counter(r["kind_name"] for r in rows if r["item_id"] in qs[:-1] and m1_build.in_job1(r))
+    assert not all(before[k] >= 3 for k in ("reject", "agrees", "relies"))
+
+
+def test_gen_sbatch_runs_m1s_check_and_a_failure_fails_the_job():
+    s = (CODE / "research_v2" / "sol" / "gen.sbatch").read_text()
+    line = next(ln for ln in s.splitlines() if "m1_build.py check" in ln and not ln.strip().startswith("#"))
+    assert '--spec "$M1_CHECK"' in line and '--out "$OUT"' in line and "|| CHECK_FAILED=1" in line
+    assert s.index("m1_build.py check") < s.index('[ "$CHECK_FAILED" = 0 ]')
+
+
+def write_gz(path, rows):
+    import gzip
+    import json
+    with gzip.open(path, "wt") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+
+
+def test_the_check_step_reads_the_spec_and_the_jobs_files_and_exits_by_the_rules(tmp_path):
+    import json
+    spec, outs = spec_and_outs()
+    write_gz(tmp_path / "spec.jsonl.gz", spec)
+    out = tmp_path / "out"
+    out.mkdir()
+    write_gz(out / "m1p1_olmo.j7.s0.jsonl.gz", [o for o in outs if o["run_id"].startswith("m1p1:")])
+    write_gz(out / "m1p2_olmo.j7.s1.jsonl.gz", [o for o in outs if o["run_id"].startswith("m1p2:")])
+    res = tmp_path / "res.json"
+    assert m1_build.main(["check", "--spec", str(tmp_path / "spec.jsonl.gz"), "--out", str(out),
+                          "--result", str(res)]) == 0
+    assert json.loads(res.read_text())["passed"] is True
+    write_gz(out / "m1p2_olmo.j7.s1.jsonl.gz", [o for o in outs if o["run_id"].startswith("m1p2:")][:-1])
+    assert m1_build.main(["check", "--spec", str(tmp_path / "spec.jsonl.gz"), "--out", str(out)]) == 1
+
+
+def test_the_check_imports_no_make_targets(tmp_path):
+    """Sol's vLLM environment can't load v1's make_targets or build_dataset (v1's clients), as B3's check found.
+    providers.sol_hf (and yaml with it) loads there: gen.py's first-prompt check renders Qwen3 8B's F runs with it."""
+    import subprocess
+    spec, outs = spec_and_outs()
+    write_gz(tmp_path / "spec.jsonl.gz", spec)
+    out = tmp_path / "out"
+    out.mkdir()
+    write_gz(out / "m1p1_olmo.j7.s0.jsonl.gz", [o for o in outs if o["run_id"].startswith("m1p1:")])
+    write_gz(out / "m1p2_olmo.j7.s0.jsonl.gz", [o for o in outs if o["run_id"].startswith("m1p2:")])
+    code = ("import sys; sys.argv=['m1_build']; from research_v2 import m1_build; "
+            f"rc = m1_build.main(['check', '--spec', {str(tmp_path / 'spec.jsonl.gz')!r}, '--out', {str(out)!r}]); "
+            "print('LOADED' if any(m.startswith(('finetune.make_targets', 'finetune.build_dataset')) "
+            "for m in sys.modules) else 'CLEAN', rc)")
+    r = subprocess.run([sys.executable, "-c", code], cwd=CODE, capture_output=True, text=True,
+                       env={"PYTHONPATH": f"{CODE}:{CODE / 'progress'}", "PATH": "/usr/bin:/bin"})
+    assert r.stdout.strip().splitlines()[-1] == "CLEAN 0", r.stderr[-2000:]
+
+
+def test_v1s_texts_are_its_ok_rows_one_a_repeat():
+    pool = [cq(1)]
+    rows = [v1_row(1, 0, "B"), v1_row(1, 0, "D", status="not_run"), v1_row(1, 1, None), v1_row(1, 2, "C")]
+    assert m1_build.v1_texts(rows, pool) == {"qx-1": {0: (ctext("B"), "stop"), 1: (ctext(None), "length"),
+                                                       2: (ctext("C"), "stop")}}
+    with pytest.raises(ValueError, match="two ok rows"):
+        m1_build.v1_texts(rows + [v1_row(1, 2, "A")], pool)
