@@ -265,3 +265,15 @@ them:
 - **If that passes 120,** the full run samples seeds 0-1 only (2 a record), leaving the 150 cap a margin of 30.
 - **If it passes 140 with 2 seeds,** the full run isn't submitted, and Ritik is asked.
 - The rule and its numbers are recorded with the dry run's result, before the full run goes in.
+
+## Note of Dec 19, 23:16: M1's validation runs (written before their code or tasks)
+
+- **What runs:** M1 on F's 80 validation questions, on both models, as F's runs for a single-pass system
+  (`f_runs.plan`, B0's input: 8 tool runs and 2 no-tool runs a question, the seeds M1's own). This is exactly how B3's
+  validation ran. The settings are F's: temperature 0.6, the 32,768 cap, the tool rounds by `rounds.py`.
+- **The adapter:** DPO's exported adapter (`final/adapter`), or the SFT adapter on a model where DPO isn't run (under
+  64 pairs). It is served by vLLM through `gen.py`, named `m1`, with its sha256 in every run (`f_tasks.py --system M1
+  --lora m1=<dir>`).
+- **A dry run first:** the first 5 questions (50 runs), with the serving check (`LORA_CHECK`: F's keys, the arm named
+  `m1`) and `GEN_CHECK`. The full run is chained afterok on it.
+- **The read:** `f_read`/`f_report` as for every method, by F §8 and §9.
