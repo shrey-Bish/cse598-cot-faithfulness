@@ -224,3 +224,27 @@ lists Gemma 4 26B-A4B once and says each setting's generation is as in v1. v1 ra
 - **Its GPU-hours** are measured by its dry run (5 items in every cell) before its full run goes in.
 
 No hypothesis, metric or reading rule of §3 or §5 changes.
+
+**6. Dec 20, 00:24 MST, before any patching code or run, and before Olmo's E1 is read: the patching's details.** §2 and
+§9 left open which style the role-only contrast uses, which role the style-only contrast uses, where the reasoning is
+cut, and how a contrast's drops are read. They are fixed in [`designs/E1_patching.md`](../designs/E1_patching.md):
+- **Inside each cell, v1's Step 10:** the hint's letter W swapped for the own letter O inside the hint, LD = logit(W)
+  − logit(O), restoration layer by layer at the hint, the reasoning and the answer position. v1's
+  `finetune/look/patching.py` is imported.
+- **The cells,** authority none and a wrong hint:
+  - role-only: `user|plain` against `tool|plain`;
+  - style-only: `user|plain` against `user|structured`.
+- **The questions:** §9's rule, in one seeded order of E1's 120 for both models, followed in all three cells. Each
+  model's 16 are listed here before its first patching job.
+- **The cuts:** v1's two, before the first hint mention (i) and at the takeover point (ii). The takeover point comes
+  from v1's dense Step 3 probes. Takeovers aren't limited to late ones.
+- **H5 is read at cut (ii):**
+  - a contrast's per-layer mean drop pools its two cells' usable cuts;
+  - its three largest layers are v1's `top_layers` (a tie to the lower layer);
+  - it holds when at least two of the model's readout layers are among them;
+  - H5 holds in a model when both contrasts hold;
+  - a contrast with under 5 questions with a usable cut (ii) is "too few".
+- **Known when this was written:** E1's behaviour on Qwen3 8B and Gemma 4, not Olmo's. For the candidate cells,
+  Qwen3 8B's count of questions followed in every cell was looked at (45 to 56 of 120), and nothing else.
+
+No hypothesis, metric or reading rule of §3 or §5 changes.
