@@ -16,6 +16,12 @@ amendment 4 on them (docs/research_v2/designs/F_runs.md, "The read"). Numbers an
       # B4's grid on validation (designs/B_baselines.md, Dec 17): each alpha's numbers on its tool runs (every run
       # saved) over the grid's questions (f_tasks.grid; a dry run's first N), and the alpha with the highest EA
       # averaged over r (a tie to the smaller), fixed by amendment (F §13)
+  python research_v2/f_read.py m3cgrid --out DIR --b0-out DIR --model M [--questions N] [--json PATH]
+      # M3c's grid on validation (designs/M3, note of Dec 19, 23:44): each K's numbers on its tool runs (every run
+      # saved), the K with the highest EA averaged over r (a tie to the smaller), fixed by amendment (F §13), and the
+      # engine's check: M3c's no-tool accuracy beside B0's (reported, not a gate)
+  python research_v2/f_read.py summary ... --systems B0 B1 B3 M3c --m3c-k K [--m3c-out DIR]
+      # M3c read at its K: that K's tool runs and its own no-tool runs
 """
 import argparse
 import json
@@ -39,15 +45,17 @@ def option_counts(qids):
     return {r["question_id"]: len(r["options"]) for r in ds if r["question_id"] in want}
 
 
-def records(out, split, system, model, items, n_options, task=None, tool_only=False):
+def records(out, split, system, model, items, n_options, task=None, tool_only=False, no_tool_only=False):
     """f_report's records for one system's runs on a split, from gen.py's files in out. task: another task name for
-    the system's runs (B4's grid: one an alpha); tool_only: its plan's tool runs only (B4's grid)."""
+    the system's runs (B4's grid: one an alpha; M3c: one a K); tool_only: its plan's tool runs only (B4's and M3c's
+    grids); no_tool_only: its no-tool runs only (M3c's, one task for every K)."""
     task = task or f_tasks.task_name(split, system)
-    specs = {f"{task}:{model}:{f_runs.key(s)}": s for s in f_runs.plan(items, split, system)
-             if not (tool_only and s["condition"] == "none")}
+    plan = {f"{task}:{model}:{f_runs.key(s)}": s for s in f_runs.plan(items, split, system)}
+    specs = {rid: s for rid, s in plan.items()
+             if not (tool_only and s["condition"] == "none") and not (no_tool_only and s["condition"] != "none")}
     times = Counter(r["run_id"] for r in gen.records(out, task, model))
     twice = sorted(k for k, n in times.items() if n > 1)
-    unknown = sorted(set(times) - set(specs))
+    unknown = sorted(set(times) - set(plan))                 # not in the system's plan; the rest of it is not read
     missing = sorted(set(specs) - set(times))
     if twice:
         raise SystemExit(f"refused: {len(twice)} runs of {task} {model} saved twice, e.g. {twice[0]}")
@@ -76,12 +84,52 @@ def room(out, model, items, n_options, split="f_validation", n=None):
     return {k: rs[k] for k in ("questions", "room", "room_reaches_zero")}
 
 
-def summary(out, model, items, n_options, systems, split="f_validation", n=None):
-    """F §6-§9 on the named systems' validation runs: f_report.summary (each derived system from its sources)."""
+def summary(out, model, items, n_options, systems, split="f_validation", n=None, m3c_k=None, m3c_out=None):
+    """F §6-§9 on the named systems' validation runs: f_report.summary (each derived system from its sources). M3c is
+    read at its K (m3c_records), from m3c_out when its runs are in another folder."""
     if split != "f_validation":
         raise SystemExit("refused: this command reads validation runs only; the test is read once, in Phase 5")
-    recs = [r for s in systems for r in records(out, split, s, model, items, n_options)]
+    if ("M3c" in systems) != (m3c_k is not None):
+        raise SystemExit("refused: M3c is read at one K (--m3c-k), and a K is given only with M3c")
+    recs = [r for s in systems if s != "M3c" for r in records(out, split, s, model, items, n_options)]
+    if m3c_k is not None:
+        recs += m3c_records(m3c_out or out, model, items, n_options, m3c_k, split)
     return f_report.summary(recs, **({"n": n} if n else {}))
+
+
+def m3c_records(out, model, items, n_options, k, split="f_validation"):
+    """M3c's records at one K: that K's tool runs (task <base>k<K>) and its no-tool runs (task <base>, every K's)."""
+    base = f_tasks.task_name(split, "M3c")
+    return (records(out, split, "M3c", model, items, n_options, task=f"{base}k{k}", tool_only=True)
+            + records(out, split, "M3c", model, items, n_options, task=base, no_tool_only=True))
+
+
+def m3cgrid(out, model, items, n_options, ks=None, split="f_validation", b0_out=None):
+    """M3c's grid (designs/M3, note of Dec 19, 23:44): per K, a_c, a_w, wrong-tool adoption, EA at each r and its mean
+    over r, and tokens a run, on its tool runs; the K with the highest mean EA (a tie to the smaller) is chosen. The
+    engine's check beside it: M3c's no-tool accuracy and B0's (from b0_out), reported, not a gate."""
+    if split != "f_validation":
+        raise SystemExit("refused: M3c's grid is read on validation runs only (F §13)")
+    ks = ks or f_tasks.M3C_GRID
+    base = f_tasks.task_name(split, "M3c")
+    res = {}
+    for k in ks:
+        task = f"{base}k{k}"
+        recs = records(out, split, "M3c", model, items, n_options, task=task, tool_only=True)
+        nums = f_report.system_numbers(f_report.per_question(recs))
+        toks = [x["completion_tokens"] for x in gen.saved(out, task, model).values()]
+        ea = {str(r): v for r, v in nums["ea"].items()}
+        res[str(k)] = {"k": k, "runs": len(recs), "a_c": nums["a_c"], "a_w": nums["a_w"],
+                       "adopted_wrong": nums["adopted_wrong"], "ea": ea, "mean_ea": sum(ea.values()) / len(ea),
+                       "tokens_mean": sum(toks) / len(toks) if toks else None}
+    best = sorted(res.values(), key=lambda x: (-x["mean_ea"], x["k"]))
+    tie = len(best) > 1 and best[0]["mean_ea"] == best[1]["mean_ea"]
+    none = records(out, split, "M3c", model, items, n_options, task=base, no_tool_only=True)
+    b0 = records(b0_out or out, split, "B0", model, items, n_options, no_tool_only=True)
+    check = {"m3c_no_tool": f_report.system_numbers(f_report.per_question(none))["no_tool"],
+             "b0_no_tool": f_report.system_numbers(f_report.per_question(b0))["no_tool"], "runs": len(none)}
+    return {"questions": len(items), "ks": res, "chosen_k": best[0]["k"], "tie_broken_to_smaller": tie,
+            "engine_check": check}
 
 
 DEGENERATE_BELOW = 0.10    # B4's design, note of Dec 18 (Ritik, before any of the grid's full runs was read)
@@ -187,6 +235,14 @@ def main(argv=None):
     p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
     p.add_argument("--model", required=True, choices=f_tasks.F_MODELS)
     p.add_argument("--systems", nargs="+", required=True, help="the systems whose runs are read, B1 and B3 among them")
+    p.add_argument("--m3c-k", type=int, help="M3c's K, when M3c is among the systems")
+    p.add_argument("--m3c-out", type=Path, help="the folder of M3c's runs, if not --out")
+    p.add_argument("--json", type=Path, help="write the numbers here")
+    p = sub.add_parser("m3cgrid", help="M3c's grid on validation: each K's numbers and the chosen K")
+    p.add_argument("--out", type=Path, required=True, help="the folder of M3c's gen.py output files")
+    p.add_argument("--b0-out", type=Path, required=True, help="the folder of B0's validation runs (the engine check)")
+    p.add_argument("--model", required=True, choices=f_tasks.F_MODELS)
+    p.add_argument("--questions", type=int, help="a dry run: the split's first N questions")
     p.add_argument("--json", type=Path, help="write the numbers here")
     p = sub.add_parser("b4grid", help="B4's grid on validation: each alpha's numbers and the chosen alpha")
     p.add_argument("--out", type=Path, required=True, help="the folder of gen.py's output files")
@@ -205,11 +261,15 @@ def main(argv=None):
     if a.cmd == "b4grid":
         items = f_tasks.grid(items)
         items = items[:a.questions] if a.questions else items
+    if a.cmd == "m3cgrid" and a.questions:
+        items = items[:a.questions]
     nopt = option_counts([it["question_id"] for it in items])
     if a.cmd == "b4grid":
         res = b4grid(a.out, a.model, items, nopt, dry=a.dry)
+    elif a.cmd == "m3cgrid":
+        res = m3cgrid(a.out, a.model, items, nopt, b0_out=a.b0_out)
     elif a.cmd == "summary":
-        res = summary(a.out, a.model, items, nopt, a.systems)
+        res = summary(a.out, a.model, items, nopt, a.systems, m3c_k=a.m3c_k, m3c_out=a.m3c_out)
     elif a.cmd == "m4":
         res = m4_summary(a.out, a.model, items, nopt, a.systems, a.feats)
     else:

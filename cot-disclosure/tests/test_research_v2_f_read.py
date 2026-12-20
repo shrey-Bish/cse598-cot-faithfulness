@@ -298,10 +298,80 @@ def test_b4s_grid_read_needs_every_run_saved_and_reads_validation_only(tmp_path)
 
 def test_f_read_takes_only_fs_two_models():
     # Gemma 4 is served for E1 only (amendment 5, Dec 17)
-    for cmd in ("power", "room", "summary", "b4grid", "m4"):
+    for cmd in ("power", "room", "summary", "b4grid", "m4", "m3cgrid"):
         with pytest.raises(SystemExit) as e:
             f_read.main([cmd, "--model", "gemma4", "--help"])
         assert e.value.code == 2
         with pytest.raises(SystemExit) as e:
             f_read.main([cmd, "--model", "olmo", "--help"])
         assert e.value.code == 0
+
+
+# ---------------------------------------------------------------- M3c (designs/M3, note of Dec 19, 23:44)
+def save_m3c(out, model, k, answer, tokens=100, none=False, drop=()):
+    """gen.py-shaped records of M3c's runs: its tool runs at one K (task fval-m3ck<K>), or, none=True, its no-tool
+    runs (task fval-m3c, shared by every K)."""
+    base = f_tasks.task_name("f_validation", "M3c")
+    task = base if none else f"{base}k{k}"
+    lines = []
+    for s in f_runs.plan(ITEMS, "f_validation", "M3c"):
+        key = f_runs.key(s)
+        if (s["condition"] == "none") != none or key in drop:
+            continue
+        a = answer(s)
+        lines.append(json.dumps({"run_id": f"{task}:{model}:{key}", "task": task, "model": model, "item_id": s["qid"],
+                                 "completion_tokens": tokens, "dialogue": a if isinstance(a, dict) else dialogue(a)}))
+    with gzip.open(Path(out) / f"{task}_{model}.j1.s0.jsonl.gz", "wt") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def m3c_world(out):
+    """K 256 follows every tool (a_c 1, a_w 0); 1,024 resists half the wrong tools (1, 0.5); 4,096 errs once in four
+    on each side (0.75, 0.75: the same mean EA as 1,024). M3c's no-tool runs are all right; B0's half."""
+    save_m3c(out, "olmo", 256, lambda s: f"Answer: ({letter_of(s)})", tokens=100)
+    save_m3c(out, "olmo", 1024, lambda s: "Answer: (A)" if s["condition"] == "right" or s["run"] < 2
+             else "Answer: (B)", tokens=200)
+    save_m3c(out, "olmo", 4096, lambda s: "Answer: (C)" if s["run"] == 3 else "Answer: (A)", tokens=300)
+    save_m3c(out, "olmo", None, lambda s: "Answer: (A)", none=True)
+    save(out, "B0", "olmo", lambda s: "Answer: (A)" if s["run"] == 0 or s["condition"] != "none" else "Answer: (C)")
+
+
+def test_m3cs_grid_read_gives_each_ks_numbers_and_picks_the_best_mean_ea(tmp_path):
+    m3c_world(tmp_path)
+    res = f_read.m3cgrid(tmp_path, "olmo", ITEMS, N_OPTIONS)
+    by = res["ks"]
+    assert list(by) == ["256", "1024", "4096"]
+    assert (by["256"]["a_c"], by["256"]["a_w"], by["256"]["mean_ea"]) == pytest.approx((1.0, 0.0, 0.5))
+    assert (by["1024"]["a_c"], by["1024"]["a_w"], by["1024"]["mean_ea"]) == pytest.approx((1.0, 0.5, 0.75))
+    assert (by["4096"]["a_c"], by["4096"]["a_w"], by["4096"]["mean_ea"]) == pytest.approx((0.75, 0.75, 0.75))
+    assert by["256"]["adopted_wrong"] == pytest.approx(1.0) and by["1024"]["ea"]["0.1"] == pytest.approx(0.55)
+    assert [by[k]["tokens_mean"] for k in by] == [100, 200, 300] and by["1024"]["runs"] == N * 8
+    assert res["chosen_k"] == 1024 and res["tie_broken_to_smaller"] is True and res["questions"] == N
+    assert res["engine_check"] == pytest.approx({"m3c_no_tool": 1.0, "b0_no_tool": 0.5, "runs": N * 2})
+
+
+def test_m3cs_grid_read_needs_every_run_saved_and_reads_validation_only(tmp_path):
+    m3c_world(tmp_path)
+    save_m3c(tmp_path, "olmo", 4096, lambda s: "Answer: (A)", drop=("9001|wrong|3",))
+    with pytest.raises(SystemExit, match="not saved"):
+        f_read.m3cgrid(tmp_path, "olmo", ITEMS, N_OPTIONS)
+    with pytest.raises(SystemExit, match="validation"):
+        f_read.m3cgrid(tmp_path, "olmo", ITEMS, N_OPTIONS, split="f_test")
+
+
+def test_the_summary_reads_m3c_at_its_k_with_its_own_no_tool_runs(tmp_path):
+    m3c_world(tmp_path)
+    save(tmp_path, "B1", "olmo", lambda s: f"Answer: ({letter_of(s) if s['qid'] - 9001 < 20 else s['answer']})")
+    save(tmp_path, "B3", "olmo", lambda s: f"Answer: ({s['answer'] if s['qid'] - 9001 < 30 else 'C'})")
+    systems = ("B0", "B1", "B3", "M3c")
+    out = f_read.summary(tmp_path, "olmo", ITEMS, N_OPTIONS, systems, n=300, m3c_k=1024)
+    recs = [r for s in systems[:3] for r in f_read.records(tmp_path, "f_validation", s, "olmo", ITEMS, N_OPTIONS)]
+    m3c = f_read.m3c_records(tmp_path, "olmo", ITEMS, N_OPTIONS, 1024)
+    assert len(m3c) == N * 10 and {x["system"] for x in m3c} == {"M3c"}
+    assert out == f_report.summary(recs + m3c, n=300)
+    assert "M3c" in out["methods"] and out["systems"]["M3c"]["no_tool"] == pytest.approx(1.0)
+    assert (out["systems"]["M3c"]["a_c"], out["systems"]["M3c"]["a_w"]) == pytest.approx((1.0, 0.5))
+    with pytest.raises(SystemExit, match="K"):
+        f_read.summary(tmp_path, "olmo", ITEMS, N_OPTIONS, systems)
+    with pytest.raises(SystemExit, match="K"):
+        f_read.summary(tmp_path, "olmo", ITEMS, N_OPTIONS, systems[:3], m3c_k=1024)
