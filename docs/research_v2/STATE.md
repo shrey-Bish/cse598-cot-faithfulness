@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-20 00:47 MST, by Ritik.
+**Last updated:** 2026-12-20 01:27 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -1365,6 +1365,14 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
     - **Otherwise:** keep E2, and I write its runner (wordings, the reviewers from v1's Track C prompts, a check that
       Voyager serves Olmo 3.1 32B) while the queue waits.
     - **Either way, the professor's answer on the allocation's end decides** how much of Phase 5 fits.
+27. **The Sol connection is down again** (found Dec 20, 01:27). The watcher's reads failed at 01:19, 01:23 and 01:27.
+    There is no control socket, and `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN), as when the VPN dropped
+    before. The brief's rule: stop and ask Ritik to reconnect.
+    - **Known before it dropped:** at the last read that answered (about 01:16), all four v2 jobs were still pending
+      (4677873 held), none running. The watcher would have stopped on any start.
+    - **Not synced:** commits after 3b1ac5b (only these records) aren't on Sol yet.
+    - **On reconnecting:** read `squeue`, copy and check anything that ended, restart the watcher (it now also stops
+      when a job starts), and release 4677873 once both of M1's job 1 runs have started.
 
 ## Rules (the brief, Dec 13)
 

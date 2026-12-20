@@ -438,3 +438,14 @@
 - **Question 26 for Ritik:** about 380 GPU-hours left run to about Jan 1 at the median waits, far longer at today's.
   Cut E2 now (recommended), or build it while the queue waits.
 - **Records:** STATE, this log, DAILY, INDEX, LATEST, TODO, STATUS and the Gantt.
+
+## 36. The watcher reports starts; Sol drops (00:48-01:27)
+
+- **The watcher** reported only jobs that left the queue, so a job starting (the trigger to release 4677873) would
+  have gone unnoticed until a job ended. Its new version also stops when a watched job starts running. The old one
+  (and its caffeinate) was stopped by its task id, and the new one started at 00:48 with caffeinate tied to it.
+- **Sol dropped:** the new watcher's reads failed at 01:19, 01:23 and 01:27, and it stopped. At 01:27 there was no
+  control socket, and `login.sol.rc.asu.edu` didn't resolve (NXDOMAIN). By the brief's rule I stop here and ask Ritik
+  to reconnect (STATE, question 27).
+- **Known before it dropped:** all four v2 jobs pending (4677873 held), none running.
+- **Records:** STATE, this log, DAILY, INDEX, LATEST, TODO, STATUS and the Gantt. Pushed to GitHub; not synced to Sol.
