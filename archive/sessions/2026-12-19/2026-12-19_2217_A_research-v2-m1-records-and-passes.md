@@ -289,3 +289,64 @@
 ## 25. Records
 
 - STATE (summary, Running), this log, DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the Gantt.
+
+## 26. M3c, the rules first (23:35-23:53)
+
+- **Read first:**
+  - F §3 (masked "for the first K reasoning tokens, then unmasked") and §13 (K by a grid);
+  - the runs table in `designs/F_runs.md` (M3c makes B0's runs);
+  - `rounds.py`, gen.py's run loop and `hooks.masked_generate`;
+  - both models' configs on Sol. Olmo 3 7B has 32 key heads (no GQA), 24 sliding-window layers (4,096) and 8 full.
+    Qwen3 8B has 8 key heads and 36 full layers;
+  - the sampling vLLM used. Olmo: top_p 0.95 and no top_k (vLLM's records say 0), EOS 100265 and 100257. Qwen3 8B:
+    top_p 0.95, top_k 20, EOS 151645 and 151643.
+- **The note of 23:44** (04a7bc7, pushed before any code):
+  - the runs are B0's, a task a K of {256, 1,024, 4,096} with one seed a key, plus one no-tool task;
+  - the span is `f_runs.hint_text`'s tokens, found again on Sol;
+  - the mask lifts at the K-th token or at `</think>`, whichever comes first. This reads the design's "first K
+    generated tokens" by F's words; the two differ only when the reasoning ends before K;
+  - later requests;
+  - the engine, written as tests first;
+  - K, by the best EA averaged over r (§13's rule for B4 and M4), a tie to the smaller;
+  - a dry run per model, then the budget rule: ask Ritik past 140 on M3's line.
+- **A line added at 23:53** (52e60a5), before any engine code. A continuation after the lift (an Olmo call quoted in
+  the reasoning past the K-th token) is read position by position too, so its first K tokens stay blind. The note
+  hadn't said, and serving it unmasked would have recomputed them with the reply visible.
+
+## 27. M3c's engine (23:53-00:09)
+
+- **Tests first:** `tests/test_research_v2_masked.py` failed on import, then the f_tasks and gen tests failed (8),
+  then the grouped attention's (4), each before its code. They run on tiny Qwen3 and Olmo 3 models, Olmo's with a
+  window of 6 so its ring wraps, and a stub tokenizer. They cover:
+  - unmasked: HF's own greedy tokens, with requests joining part way and chunks of 5, 8 and 64;
+  - masked: `hooks.masked_generate`'s tokens at K 1, 3, 7 and 50;
+  - the lift at `</think>`, in 1 token and in 2;
+  - the lift at the K-th token;
+  - continuations with the mask on and after the lift;
+  - a new round served unmasked, and other later prompts refused;
+  - stops (EOS, a stop string kept and cut, max_tokens, max_len), vLLM's top_k then top_p, seeds;
+  - gen.py's loop and its refusals; f_tasks' M3c runs.
+- **Mutations:** 12 of 14 caught at first. The lift's exact token and the ring's write when a chunk is longer than
+  the window survived; two more tests (the lift at the K-th token, chunks of 8 and 64) catch them, 14 of 14. Also
+  f_tasks and gen 9 of 9, grouped attention 2 of 2.
+- **Found on the way:** HF's SDPA copies each key head for its query heads whenever a mask is passed on CUDA
+  (`use_gqa_in_sdpa` needs no mask). On Qwen3 8B that copies the cache 4 times over in every layer at every step.
+  `grouped_sdpa` reads each key head's 4 query heads as rows of one query under the same mask: the same result (a
+  test against HF's), with no copy.
+- **The suite:** 555 passed, 4 xfailed. Committed 827ba76 and pushed; Sol synced (V2_COMMIT 827ba76).
+- **The dry runs' files**, built on the Mac with the real renderers and tokenizers, for F's first 5 validation
+  questions: `fval-m3c_<model>_dry5` (10 no-tool runs) and `fval-m3ck1024_<model>_dry5` (40 tool runs). The span
+  was found once in all 80 tool prompts, and every prompt equals B0's. Boundary tokens take in only the newline
+  after the reply (Olmo's pasted block 2 characters; Qwen3 8B's 1 or 2). The 4 files are on Sol in `in/f/`, sha256
+  matching.
+
+## 28. The queue (00:10)
+
+- `squeue --start`: 4677875 Dec 21, 21:40; 4683115 21:45; 4684042 22:30; 4677873 held; none running.
+- All four places are taken, so M3c's dry runs (1 GPU each; `GEN_ENGINE=masked`, `GEN_CHECK=1`, out `out/m3c`, line
+  `M3`) go in after M1's and M3b's jobs (Ritik's priority of 22:17). Their rate decides the grid's cost; until then
+  the plan's 200 tokens/s is unmeasured.
+
+## 29. Records
+
+- STATE (summary, Running), this log, DAILY section 4, INDEX, LATEST, TODO D23, STATUS and the Gantt.

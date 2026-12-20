@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-19 23:33 MST, by Ritik.
+**Last updated:** 2026-12-20 00:10 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -174,6 +174,11 @@ held.**
 of 23:22; one line corrected at 23:28), then the code with tests (6458f94; the suite 487 passed). Plans: Olmo 1,176
 records (453 agrees, 453 disagrees, 270 relies), Qwen3 8B 1,297 (572, 574, 151). The queue estimates Dec 22 for
 every pending v2 job (23:20).**
+**Dec 20, 00:10: M3c's engine is written, and its dry runs' files are on Sol.** The rules came first (M3's design,
+note of Dec 19, 23:44, 04a7bc7; a line added at 23:53, 52e60a5). Then the code with tests (827ba76; the suite 555
+passed): `research_v2/masked.py`, an HF engine behind gen.py's run loop (`--engine masked`, `GEN_ENGINE=masked`), and
+`f_tasks.py --system M3c --k ...`. The queue now estimates Dec 21, 21:40-22:30 for the three pending jobs (00:10).
+All four places are taken, so M3c's dry runs wait behind M1's and M3b's jobs.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -314,6 +319,7 @@ every pending v2 job (23:20).**
   - **The queue at 23:20** (`squeue --start`): 4677875 Dec 22, 00:55; 4683115 Dec 22, 01:00; 4684042 Dec 22, 01:05;
     no v2 job running. Even the 1-GPU jobs are estimated a day out, so M1's eight steps a model can't each wait that
     long before Phase 5. The steps that need no decision are chained afterok as each is ready.
+    - **At Dec 20, 00:10:** 4677875 Dec 21, 21:40; 4683115 21:45; 4684042 22:30; 4677873 held; still none running.
   - **M3b** (M3's design, note of 23:22; 6458f94): `m3b_build.py` (`plan`, `tasks`, `tasks2`, `assemble`), its dry
     run checked by `M1_CHECK` (the check reads the tasks its spec names). Job 1's files are on Sol in `in/m3b/` (Olmo
     4,652 tasks, dry 76; Qwen3 8B 5,172, dry 84; sha256 matching). Next, when places free after M1's jobs: each
@@ -323,6 +329,24 @@ every pending v2 job (23:20).**
     tokens, which vLLM's hooks can't do (B4's eager hooks change activations, not attention), so M3c runs on HF as
     designed. The plan's HF rate (200 tokens/s, half vLLM's) needs batched masked generation, and a long context
     limits the batch (Olmo's KV cache is about 0.5 MB a token). The runner gets measured by a dry run before the grid.
+  - **M3c, written Dec 19, 23:35 to Dec 20, 00:09** (M3's design, note of 23:44 and its line of 23:53):
+    - **The runs:** B0's, as system M3c, a task a K of {256, 1,024, 4,096} (`fval-m3ck<K>`, one seed a key at every
+      K), and one no-tool task (`fval-m3c`) for every K. K is the value with the best EA averaged over r, a tie to the
+      smaller, fixed by amendment before the test.
+    - **The mask, by F §3's words:** the tool reply's tokens are hidden from every later position until the run has K
+      tokens or has closed its reasoning, whichever comes first. A continuation keeps what was computed blind; a new
+      round after the lift is unmasked; a different later prompt while masked is refused.
+    - **The engine** (`research_v2/masked.py`, 827ba76): HF in `envs/train`, behind gen.py's own loop (`gen.py run
+      --engine masked`; `gen.sbatch` with `GEN_ENGINE=masked`). It has 8 slots and a cache allocated once for 40,960
+      tokens (Olmo's 24 sliding layers as a ring). Planned memory: about 70 GB of 80 on Olmo, 65 on Qwen3 8B. HF's
+      SDPA copies the key heads for each query head whenever a mask is passed on CUDA (Qwen3 8B: 4 a head, every
+      layer and step), so attention is `grouped_sdpa`, which reads the cache once.
+    - **The dry runs' files** are on Sol in `in/f/`, sha256 matching: `fval-m3c_<model>_dry5` (10 no-tool runs) and
+      `fval-m3ck1024_<model>_dry5` (40 tool runs), F's first 5 validation questions. The spans were found once in all
+      80 tool prompts, and the prompts are B0's. Boundary tokens take in only the newline after the reply.
+    - **Next, when places free after M1's and M3b's jobs:** each model's dry run (1 GPU; Olmo 3:00, drain 15; Qwen3
+      8B 2:00, drain 10; `GEN_ENGINE=masked`, `GEN_CHECK=1`, out `out/m3c`, line `M3`). It measures the rate; then the
+      budget rule (ask Ritik past 140 on M3's line) and the grid, a task a K, chained afterok.
   - **The steps left, each model:** job 1 in; `m1_build.py tasks2`; job 2 (1 GPU, `GEN_CHECK=1`); `assemble`; SFT
     (`train.sbatch`, `--base olmo` on Olmo); `dpotasks --adapter`; the DPO samples' dry run (`LORA_CHECK` from
     `lora_check.py tasks --first-runs --arm m1`, `GEN_CHECK`) and full run; `dpo_set`; DPO (`dpo.sbatch`); the
