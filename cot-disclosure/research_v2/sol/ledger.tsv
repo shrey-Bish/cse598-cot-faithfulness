@@ -64,3 +64,4 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-19	4677872	class_cse59888883fall2026	E1	2	726	0.403	COMPLETED (E1 on Gemma 4, chunk 2: the 78 runs chunk 1 left; all 3,000 saved once, 2,957 answered, 43 at the cap, 0 errors; the check passed)	
 2026-12-19	4677874	class_cse59888883fall2026	E1	2	1613	0.896	COMPLETED (E1 on Olmo, dry run: 125 of 125 saved once, all answered, 0 model calls, 11,230 tokens a run; the check passed)	
 2026-12-19	4683000	class_cse59888883fall2026	M1	1	539	0.150	COMPLETED (M1 job 1 dry run on Qwen3 8B: 120 of 120 saved once; M1_CHECK passed: pass 1 kept 5 of 5 relies records, pass 2 23 of 25 records (0.92), 0 at the cap)	
+2026-12-19	4683129	class_cse59888883fall2026	M1	1	1133	0.315	COMPLETED (M1 job 1 dry run on Olmo: 96 of 96 saved once; M1_CHECK passed: pass 1 kept 3 of 3 relies records, pass 2 16 of 21 records (0.762, the floor 0.75), 16 of 84 pass 2 samples at the 2,048 cap (0.19, the limit 0.25))	

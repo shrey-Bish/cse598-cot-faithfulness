@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-19 22:58 MST, by Ritik.
+**Last updated:** 2026-12-19 23:14 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -158,6 +158,13 @@ saved once, pass 1 kept 5 of 5 records, pass 2 23 of 25, none at the cap, so its
 Olmo's dry run went in at 22:47 (4683129, 1 GPU) and started 22:48. SFT and the DPO samples were written as rules
 first (M1's design, note of 22:46; 5bff798), then with tests: `train_lora.py --base olmo` (529bd9d), the DPO samples
 and M1's serving check (75c93a4). 107.65 of 800 used.**
+**Dec 19, 23:14: Olmo's M1 dry run passed near both limits (23:07); its full job 1 is in (4684042), and DPO's
+training is written.** Pass 2 kept 16 of 21 records (the floor 0.75) and 0.19 of its samples hit the 2,048 cap (the
+limit 0.25). Olmo's hinted reasoning is long (median 25,399 tokens), so its job 1 may take about 15 GPU-hours. DPO's
+rules came first (M1's design, note of 23:02; f485dee): the SFT adapter trained further at β = 0.1, the learning rate
+5e-6 or 5e-5 by the validation pairs' loss, a cut sample with no role. Then the code with tests (d876f5e; the suite
+478 passed). 107.96 of 800 used. **Next risk: the cost of M1's DPO samples on Olmo**, to be bounded by a rule before
+their dry run.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -273,15 +280,25 @@ and M1's serving check (75c93a4). 107.65 of 800 used.**
     start; it waited on Priority at 22:57.
   - **4683129** `v2-gen-m1j1dry-olmo`, submitted 22:47:36 through `gate.py` in 4683000's place: Olmo's dry run (96
     tasks; 1 A100, 1:00, drain 5; `M1_CHECK=in/m1/m1j1_olmo_dry_spec.jsonl.gz`; out `out/m1`). Started 22:48:29.
-  - **Next, as places free:** Olmo's full job 1 (2 GPUs, about 9 GPU-hours), chained afterok on 4683129 if it is still
-    live. A held job still counts as a place in `gate.py` (question 23). 4677873 is released once M1's job 1 runs have
+  - **4683129 passed at 23:07** (22:48:29-23:07:22, 0.315 GPU-hours, on e778211; copied with sha256 matching), near
+    both limits: pass 2 kept 16 of 21 records (0.762, the floor 0.75), 16 of 84 samples at the 2,048 cap (0.19, the
+    limit 0.25); pass 1 kept 3 of 3 (0 at the cap). Olmo's hinted samples ran a median 25,399 tokens, at 340 tokens a
+    second, so its full job 1 may take about 15 GPU-hours rather than 9.
+  - **4684042** `v2-gen-m1j1-olmo`, submitted 23:09:54 through `gate.py` in 4683129's place: Olmo's full job 1, chunk 1
+    (5,948 tasks, the dry run's 96 saved; 1 A100, 4:00, drain 30; out `out/m1`). 1 GPU, as 1-GPU jobs start sooner.
+    Later chunks are chained afterany as places free, the last with `GEN_CHECK` and `M1_CHECK` over all its tasks. A held job still counts as a place in `gate.py` (question 23). 4677873 is released once M1's job 1 runs have
     started on both models.
   - **SFT and the DPO samples** (M1's design, note of 22:46, committed 5bff798 before any code): SFT at B3's settings
     exactly; `train_lora.py --base olmo` (529bd9d; v1's own encoding and snapshot for Olmo; B3's command unchanged);
     the DPO samples (`m1dpo`: every record's hinted prompt, the SFT adapter, seeds 0-3) and M1's serving check
     (`lora_check.py --first-runs --arm m1`) (75c93a4). Tests first; the suite 461 passed, 4 xfailed.
-  - **Still to write:** DPO training (its rules first), the `m1dpo` tasks step (it needs the adapter's sha256), and M1
-    in F's validation tasks.
+  - **DPO's training** (M1's design, note of 23:02, committed f485dee before any code; d876f5e): a sample cut at the
+    cap gets no role (a change to the 22:46 labels before any sample exists); `m1_build.py dpotasks` and `dpo_set`;
+    `dpo_train.py` (the SFT adapter trained further, dropout off, the reference saved once, β = 0.1 on SFT's encoding,
+    a40's schedule, 1 epoch at 5e-6 and at 5e-5, the lower validation DPO loss exported; under 64 pairs no DPO) and
+    `sol/dpo.sbatch`. Tests first (17 new); the suite 478 passed, 4 xfailed.
+  - **Still to write:** a budget rule for the DPO samples (before their dry run: 5,952 hinted samples a model, which
+    on Olmo could cost more than job 1), and M1 in F's validation tasks (a note first).
   - **Then, on the Mac:** `m1_build.py tasks2` (job 2's tasks) once a model's job 1 is in, and `assemble` once its job
     2 is in. Both are written with tests (an end-to-end test on fake outputs among them).
 - **Dec 19, 22:40: Olmo's E1 dry run (4677874) passed** (22:13:52-22:40:45, 0.896 GPU-hours): 125 of 125 saved once

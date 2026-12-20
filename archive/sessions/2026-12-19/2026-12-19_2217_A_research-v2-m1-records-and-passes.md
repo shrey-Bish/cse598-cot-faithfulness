@@ -151,3 +151,61 @@
 
 - STATE (summary, Running), COMPUTE (107.65; the M1 row; 4683000's job row), this log, DAILY section 3, INDEX,
   LATEST, TODO D23, STATUS and the Gantt.
+
+## 14. DPO's training, the rules first (23:02)
+
+- **M1's design, note of 23:02**, committed (f485dee) before any code:
+  - **one change to the 22:46 labels, before any sample exists:** a sample cut at the cap gets no role (it has no
+    end), counted;
+  - **the pairs** (`dpo_set`): both texts as generated, the record's split, over 32,768 dropped, bytes checked on Sol;
+  - **the model:** the SFT adapter trained further (so the result is one adapter, served and checked as B3's); the
+    reference its log-probabilities before step 1, saved once; dropout off;
+  - **the loss and settings:** DPO's, β = 0.1, on SFT's encoding; a40's schedule and batching (8 pairs a step), 1
+    epoch;
+  - **the learning rate,** which no design fixed: 5e-6 (the alignment handbook's QLoRA DPO recipe, checked at its
+    source) or 5e-5, chosen by the lower DPO loss on the validation pairs;
+  - **under 64 training pairs, no DPO;** the memory checked first in the job; 1 A100, 4:00.
+
+## 15. Olmo's M1 dry run passed, narrowly; its full job 1 in (23:07-23:10)
+
+- **4683129** (M1's job 1 dry run on Olmo) ran 22:48:29-23:07:22 (1,133 s, 1 GPU, 0.315 GPU-hours, on e778211).
+  Copied with sha256 matching. **`M1_CHECK` passed, near both limits:**
+  - 96 of 96 tasks saved once, nothing else; sha256 and prompt tokens the Mac's;
+  - pass 1: 3 of 3 "relies" records kept (12 samples, 0 at the cap);
+  - **pass 2: 16 of 21 records kept, 0.762 against the floor of 0.75;** 16 of 84 samples at the 2,048 cap, 0.19
+    against the limit of 0.25. Samples refused before a record's first pass: 15 at the cap, 9 for the letter, 7 for
+    the stance, 3 for a tool call.
+  - **Olmo's hinted reasoning is long:** pass 1's samples ran 17,368-30,410 tokens (median 25,399, 12 samples), at
+    340 tokens a second. So Olmo's full job 1 may take about 15 GPU-hours, not the 9 planned.
+- **4684042** `v2-gen-m1j1-olmo` (line `M1`; 1 A100, 4:00, drain 30; `in/m1/m1j1_olmo.jsonl.gz`, 5,948 tasks, the
+  dry run's 96 already saved; out `out/m1`), submitted 23:09:54 through `gate.py` in 4683129's place. 1 GPU, because
+  1-GPU jobs have started in minutes where 2-GPU jobs have waited a day; later chunks are chained afterany as places
+  free, the last with the check.
+- **The watcher** restarted at 23:09 (task b4c3n0na6, with `caffeinate`) on 4677873, 4677875, 4683115 and 4684042.
+- **107.96 of 800 GPU-hours** in the ledger (M1 21.00).
+
+## 16. DPO's training, the code (23:03-23:13)
+
+- **`m1_build.py`** (tests first: 3, failing first): `dpo_read` gives a cut sample no role; `dpo_pair_examples`; the
+  `dpotasks` step (the adapter's sha256; the dry run's first 5 questions) and the `dpo_set` step (each output once;
+  the pairs and the tracked inputs file); `write_set`, shared with `assemble`. Mutations: 6 of 7 caught at first; the
+  seventh (a run saved twice) survived, and one more assertion (plus one for a run that isn't a task) catches it: 8
+  of 8.
+- **`dpo_train.py`** and `sol/dpo.sbatch` (tests first: 14 on a tiny Qwen3 and LoRA on the CPU, failing first as
+  the module didn't exist):
+  - DPO's loss and margin; each side by SFT's encoder; pairs over the cap left out;
+  - the policy is the SFT adapter, trainable, dropout off, so it starts at the reference (loss log 2, margin 0);
+  - the reference saved once and refused for other pairs; training raises the margin; a stopped run resumes at its
+    step; the learning rate by the validation loss (a tie to the smaller); under 64 pairs no DPO; the export is the
+    chosen run's weights; a rerun finds every part done.
+  - Mutations: 13 of 16 caught at first. Two (the save at `--max-steps`, the resume) survived, because starting
+    again reaches the same weights; one more assertion (the log's steps continue from 3) catches both. The third
+    (skipping a finished learning rate) is equivalent: `train_dpo` returns at once from a finished `latest`.
+- **The suite:** 478 passed, 4 xfailed. Committed d876f5e and pushed; Sol synced.
+- **The cost, still to check:** M1's DPO samples are 5,952 hinted samples a model. If Olmo's run as long as its
+  "relies" samples, they alone would cost more than job 1. A budget rule goes into the design before their dry run.
+
+## 17. Records
+
+- STATE (summary, Running), COMPUTE (107.96; the M1 row; 4683129's job row), the ledger, this log, DAILY section 3,
+  INDEX, LATEST, TODO D23, STATUS and the Gantt.
