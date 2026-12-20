@@ -199,3 +199,46 @@ def test_the_job_script_runs_the_check_after_the_engines_with_the_training_pytho
     assert "LORA_CHECK" in s and 'TASKS+=("$LORA_CHECK")' in s
     tail = s[s.index('wait "$pid"'):]
     assert "lora_check.py score" in tail and "envs/train/bin/python" in tail
+
+
+# ---------------------------------------------------------------- M1's DPO samples (M1's design, note of Dec 19, 22:46)
+def m1_runs():
+    out = []
+    for q in range(7):
+        for rec in ("B|tool_p1", "C|user_p2"):
+            for s in range(4):
+                out.append({"run_id": f"m1dpo:olmo:qp-{q}|{rec}:{s}", "task": "m1dpo", "model": "olmo",
+                            "item_id": f"qp-{q}", "seed": s, "temperature": 0.6, "max_tokens": 30000,
+                            "prompt": f"P{q}{rec}", "lora": "m1sft", "lora_sha256": "abc"})
+    return out
+
+
+def test_m1s_check_runs_are_each_of_the_first_5_questions_first_run_with_the_adapter_and_without():
+    runs = lc.check_runs(m1_runs(), keys=None, arm="m1")
+    assert len(runs) == 10
+    assert [r["run_id"] for r in runs[:2]] == ["lorachk:olmo:m1:qp-0|B|tool_p1:0", "lorachk:olmo:base:qp-0|B|tool_p1:0"]
+    assert [r["item_id"] for r in runs[::2]] == [f"qp-{q}" for q in range(5)]
+    assert all(r["prompt"] == f"P{r['item_id'][3:]}B|tool_p1" for r in runs)
+    assert all((r.get("lora"), r.get("lora_sha256")) == (("m1sft", "abc") if ":m1:" in r["run_id"] else (None, None))
+               for r in runs)
+    assert all(r["temperature"] == 0.0 and r["max_tokens"] == lc.N_TOKENS and r["logprobs"] == lc.TOP for r in runs)
+
+
+def test_the_treated_arm_is_read_from_the_runs_and_b3s_stays_b3():
+    assert lc.arms_of(lc.check_runs(m1_runs(), keys=None, arm="m1")) == ("m1", "base")
+    assert lc.ARMS == ("b3", "base")
+
+
+def test_scoring_m1s_runs_names_the_treated_arm_m1_and_passes_on_the_trained_adapter(tmp_path):
+    from peft import PeftModel
+    from transformers import Qwen3ForCausalLM
+    model_dir, ad = tiny(tmp_path)
+    sha = hashlib.sha256((ad / "adapter_model.safetensors").read_bytes()).hexdigest()
+    src = [{**r, "model": "qwen3-8b", "lora_sha256": sha} for r in m1_runs()]
+    runs = lc.check_runs(src, keys=None, arm="m1")
+    peft = PeftModel.from_pretrained(Qwen3ForCausalLM.from_pretrained(model_dir), ad).eval()
+    base = Qwen3ForCausalLM.from_pretrained(model_dir).eval()
+    write_outputs(tmp_path / "out", runs, {"m1": peft, "base": base})
+    v = lc.score(runs, tmp_path / "out", {"m1sft": str(ad)}, str(model_dir), dtype="fp32", device="cpu")
+    assert v["pass"], v
+    assert v["adapter"] == "m1sft" and v["D_ab"] < 1e-4 and v["D_ac"] > 0.01

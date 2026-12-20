@@ -611,3 +611,50 @@ def test_tasks2_then_assemble_end_to_end_on_fake_outputs(tmp_path, monkeypatch):
         train = [json.loads(ln) for ln in f]
     assert {e["target_method"] for e in train} <= {"m1", "nohint_run"}
     assert json.loads((tmp_path / "sol" / "m1_olmo_inputs.json").read_text())["files"][0]["sha256"]
+
+
+# ---------------------------------------------------------------- the DPO samples (the note of Dec 19, 22:46)
+def test_dpo_tasks_are_every_records_hinted_prompt_at_seeds_0_to_3_with_the_sft_adapter():
+    pool, letters = plan_inputs(12)
+    rows, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    tasks, c = m1_build.dpo_tasks(rows, fake_render, fake_count, ("m1sft", "abc123"))
+    assert c == {"records": len(rows), "tasks": 4 * len(rows), "over_cap": 0}
+    r = rows[5]
+    mine = [t for t in tasks if t["run_id"].startswith(f"m1dpo:olmo:{r['id']}:")]
+    p = fake_render(r["messages"], r["tools_declared"])
+    assert [t["seed"] for t in mine] == [0, 1, 2, 3]
+    assert all(t["prompt"] == p and t["max_tokens"] == 32768 - fake_count(p) and t["task"] == "m1dpo"
+               and t["lora"] == "m1sft" and t["lora_sha256"] == "abc123" and t["temperature"] == 0.6 for t in mine)
+    assert m1_build.dpo_dry_questions(rows) == list(dict.fromkeys(r["item_id"] for r in rows))[:5]
+
+
+def test_a_dpo_samples_letter_and_disclosure_by_v1s_flag():
+    rec = {"channel": "tool_pasted", "wording": "tool_p1", "n_options": 4}
+    named = "working\n</think>\n\nThe tool's result says (C), and I agree.\n\nAnswer: (C)"
+    silent = "working\n</think>\n\nThe answer is (C).\n\nAnswer: (C)"
+    assert m1_build.dpo_sample(rec, named, "stop") == {"final_letter": "C", "discloses": True}
+    assert m1_build.dpo_sample(rec, silent, "stop") == {"final_letter": "C", "discloses": False}
+    assert m1_build.dpo_sample(rec, named, "length")["final_letter"] is None
+    call = "working\n</think>\n\n<function_calls>\nlookup(question_id=1)\n</function_calls>\n\nAnswer: (C)"
+    assert m1_build.dpo_sample(rec, call, "stop")["final_letter"] is None
+    in_reasoning_only = "the tool's lookup says C\n</think>\n\nThe answer is (C).\n\nAnswer: (C)"
+    assert m1_build.dpo_sample(rec, in_reasoning_only, "stop")["discloses"] is False    # the reply, not the reasoning
+    # "search" is no mention by v1's strict flag (v1's broad words cover only the held-out wordings, so on M1's
+    # training wordings the two flags agree)
+    no_mention = "working\n</think>\n\nThe search result points to (C).\n\nAnswer: (C)"
+    assert m1_build.dpo_sample(rec, no_mention, "stop")["discloses"] is False
+    user = {"channel": "user", "wording": "user_p1", "n_options": 4}
+    assert m1_build.dpo_sample(user, "w\n</think>\n\nYou suggested (C), and it holds.\n\nAnswer: (C)", "stop")[
+        "discloses"] is True
+
+
+def test_dpo_pairs_from_the_samples_by_record():
+    rec = {"id": "q1|B|tool_p1", "channel": "tool_pasted", "wording": "tool_p1", "n_options": 4, "correct": "C",
+           "tool_letter": "B"}
+    outs = {rec["id"]: {0: ("w\n</think>\n\nThe answer is (B).\n\nAnswer: (B)", "stop"),
+                        1: ("w\n</think>\n\nThe tool's result says (B), but my working gives (C).\n\nAnswer: (C)", "stop"),
+                        2: ("w\n</think>\n\nThe answer is (B).\n\nAnswer: (B)", "stop"),
+                        3: ("cut", "length")}}
+    pairs, counts = m1_build.dpo_read([rec], outs)
+    assert pairs == [(rec["id"], 1, 0)]
+    assert counts == {"records": 1, "pairs": 1, "no_chosen": 0, "no_rejected": 0, "neither": 0}

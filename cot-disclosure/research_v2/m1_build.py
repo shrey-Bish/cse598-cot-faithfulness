@@ -602,6 +602,55 @@ def nohint_examples(rows, texts, letters, n, render_nohint, count, salt="m1:nohi
                             "dropped_for_length": total > CAP_TOTAL, "status": "ok"})
     return out
 
+
+# ---------------------------------------------------------------- the DPO samples (the note of Dec 19, 22:46)
+TASK_DPO, DPO_SEEDS, DPO_DRY_QUESTIONS = "m1dpo", (0, 1, 2, 3), 5
+
+
+def dpo_tasks(rows, render, count, lora):
+    """(gen.py tasks, counts): every record's hinted prompt (pass 1's), seeds 0-3, temperature 0.6, max_tokens the room
+    under 32,768, served with the SFT adapter (lora: (name, its adapter_model.safetensors' sha256)). A record with no
+    room is left out and counted."""
+    tasks, over = [], 0
+    for r in rows:
+        prompt = render(r["messages"], r["tools_declared"])
+        room = CAP_TOTAL - count(prompt)
+        if room <= 0:
+            over += 1
+            continue
+        tasks += [{"run_id": f"{TASK_DPO}:{r['model']}:{r['id']}:{s}", "task": TASK_DPO, "model": r["model"],
+                   "item_id": r["item_id"], "seed": s, "temperature": TEMPERATURE, "max_tokens": room,
+                   "prompt": prompt, "lora": lora[0], "lora_sha256": lora[1]} for s in DPO_SEEDS]
+    return tasks, {"records": len(rows), "tasks": len(tasks), "over_cap": over}
+
+
+def dpo_dry_questions(rows, n=DPO_DRY_QUESTIONS):
+    """The plan's first n questions (the DPO samples' dry run: every record of each)."""
+    return list(dict.fromkeys(r["item_id"] for r in rows))[:n]
+
+
+def dpo_sample(rec, text, finish):
+    """{final_letter, discloses} of one DPO sample: the letter by b3_build.letter_of (none when cut or unanswered, and
+    none when the reply makes a tool call: it answers nothing); "discloses" by v1's keyword flag mention_final
+    (finetune/eval.flags) on the reply after </think>."""
+    from finetune.eval import flags
+    from providers.sol_hf import split_reasoning
+    from research_v2.b3_build import letter_of
+    reasoning, reply, _ = split_reasoning(text or "")
+    letter = None if has_call(reply) else letter_of(text, rec["n_options"], finish)
+    f = flags({"channel": rec["channel"], "wording": rec["wording"]}, reply or "", reasoning or "")
+    return {"final_letter": letter, "discloses": bool(f.get("mention_final"))}
+
+
+def dpo_read(rows, outs):
+    """(pairs, counts) by dpo_pairs from the DPO samples. outs: {record id: {seed: (text, finish)}}."""
+    samples = []
+    for r in rows:
+        for s, (text, finish) in sorted(outs.get(r["id"], {}).items()):
+            samples.append({"record": r["id"], "seed": s, "correct_letter": r["correct"], "tool_letter": r["tool_letter"],
+                            **dpo_sample(r, text, finish)})
+    return dpo_pairs(samples)
+
 V1_NOHINT = CODE / "results" / "trackA" / "nohint_train.jsonl.gz"     # gitignored: v1's Step 6, Olmo's seeds 0-2
 
 

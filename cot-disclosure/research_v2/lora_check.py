@@ -9,6 +9,7 @@ It passes when (a) agrees with (b) within the engines' own disagreement on the b
 base. Numbers only: the result keeps means, shares and each prompt's matching greedy prefix, never an id or a text.
 
   python research_v2/lora_check.py tasks --from TASKS --out FILE        # the Mac: the 10 check runs from B3's tasks
+  python research_v2/lora_check.py tasks --from TASKS --out FILE --first-runs --arm m1    # M1's DPO samples' dry run
   python research_v2/lora_check.py score --tasks FILE --out DIR --lora NAME=PATH --result FILE
                                                                         # Sol, gen.sbatch's LORA_CHECK, after gen.py
 The score step exits 1 when a rule fails, so the job fails and its afterok-chained full run never starts.
@@ -39,32 +40,44 @@ def key_of(run_id):
     return run_id.split(":", 2)[2]
 
 
-def check_runs(src):
+def check_runs(src, keys=KEYS, arm="b3"):
     """The 10 check runs from an adapter's runs (gen.py tasks): for the first 5 questions in task order, the run with
-    KEYS[i], once with its adapter and once with none; greedy, N_TOKENS tokens, the top TOP log-probabilities."""
+    KEYS[i] (keys None: each question's first run in task order, M1's DPO samples, M1's design, note of Dec 19, 22:46),
+    once with its adapter (the arm named arm) and once with none; greedy, N_TOKENS tokens, the top TOP
+    log-probabilities."""
     adapters = {(r.get("lora"), r.get("lora_sha256")) for r in src}
     if len(adapters) != 1 or None in next(iter(adapters)):
         raise SystemExit(f"refused: the check needs runs that all name one adapter, not {sorted(map(str, adapters))}")
-    order, by = [], {}
+    order, by, first = [], {}, {}
     for r in src:
         if r["item_id"] not in order:
             order.append(r["item_id"])
-        by[(r["item_id"], key_of(r["run_id"]).split("|", 1)[1])] = r
+            first[r["item_id"]] = r
+        if keys is not None:
+            by[(r["item_id"], key_of(r["run_id"]).split("|", 1)[1])] = r
     if len(order) < N_PROMPTS:
         raise SystemExit(f"refused: {len(order)} questions, the check needs {N_PROMPTS}")
     out = []
-    for qid, kind in zip(order, KEYS):
-        r = by.get((qid, kind))
+    for i, qid in enumerate(order[:N_PROMPTS]):
+        r = first[qid] if keys is None else by.get((qid, keys[i]))
         if r is None:
-            raise SystemExit(f"refused: no run {kind} for question {qid}")
-        for arm in ARMS:
-            run = {"run_id": f"{TASK}:{r['model']}:{arm}:{key_of(r['run_id'])}", "task": TASK, "model": r["model"],
+            raise SystemExit(f"refused: no run {keys[i]} for question {qid}")
+        for a in (arm, ARMS[1]):
+            run = {"run_id": f"{TASK}:{r['model']}:{a}:{key_of(r['run_id'])}", "task": TASK, "model": r["model"],
                    "item_id": r["item_id"], "seed": 0, "temperature": 0.0, "max_tokens": N_TOKENS,
                    "prompt": r["prompt"], "logprobs": TOP}
-            if arm == "b3":
+            if a == arm:
                 run.update(lora=r["lora"], lora_sha256=r["lora_sha256"])
             out.append(run)
     return out
+
+
+def arms_of(runs):
+    """(the treated arm, the base arm) of a set of check runs: the treated arm is the one whose runs name an adapter."""
+    on = {r["run_id"].split(":")[2] for r in runs if r.get("lora")}
+    if len(on) != 1:
+        raise SystemExit(f"refused: check runs with {len(on)} adapter arms")
+    return on.pop(), ARMS[1]
 
 
 # ---------------------------------------------------------------- the rules, on numbers
@@ -179,7 +192,7 @@ def score(runs, out, loras, model_path, dtype="bf16", device="cuda"):
         if ps is not None:
             _, _, arm, key = r["run_id"].split(":", 3)            # lorachk:model:arm:key
             rows.append({"arm": arm, "key": key, "positions": ps})
-    v = verdict(rows)
+    v = verdict(rows, arms=arms_of(mine))
     return {"adapter": name, "adapter_sha256": next(r["lora_sha256"] for r in mine if r.get("lora")),
             "runs": len(mine), "saved": sum(r["run_id"] in saved for r in mine),
             "peft_lora_modules": sum(1 for n, _ in model.named_modules() if n.endswith(".lora_A")),
@@ -192,6 +205,8 @@ def main(argv=None):
     t = sub.add_parser("tasks")
     t.add_argument("--from", dest="src", type=Path, required=True, help="the adapter's runs (gen.py tasks)")
     t.add_argument("--out", type=Path, required=True)
+    t.add_argument("--first-runs", action="store_true", help="each question's first run, not F's keys (M1's DPO samples)")
+    t.add_argument("--arm", default="b3", help="the adapter arm's name in the check runs (B3's: b3; M1's: m1)")
     s = sub.add_parser("score")
     s.add_argument("--tasks", type=Path, required=True)
     s.add_argument("--out", type=Path, required=True, help="gen.py's output folder")
@@ -202,7 +217,7 @@ def main(argv=None):
     s.add_argument("--device", default="cuda")
     a = ap.parse_args(argv)
     if a.cmd == "tasks":
-        rs = check_runs(gen.load_runs([a.src]))
+        rs = check_runs(gen.load_runs([a.src]), keys=None if a.first_runs else KEYS, arm=a.arm)
         sha = gen.write_runs(a.out, rs)
         print(json.dumps({"file": str(a.out.name), "sha256": sha, "runs": len(rs),
                           "questions": len({r["item_id"] for r in rs})}, indent=1))
