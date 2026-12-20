@@ -54,7 +54,7 @@
   Pass 2 is judged by M1's `judge2`.
 - **Still to write (Phase 2):** M3b's generation on the served model.
 
-## Note of Dec 19, 23:24: M3b's records, passes, training and validation (written before any of their code)
+## Note of Dec 19, 23:22: M3b's records, passes, training and validation (written before any of their code)
 
 M3b uses M1's pipeline wherever the designs agree, so the two differ in their inputs and targets only.
 - **The records:** M1's (`methods.m1_records` at seed `m1-20261213`: the same questions, set A out; v1's three
