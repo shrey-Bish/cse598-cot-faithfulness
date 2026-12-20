@@ -62,6 +62,22 @@ PROCS=${#GPU[@]}
 LOCAL=""
 cleanup() { [ -n "$LOCAL" ] && rm -rf "$LOCAL"; }
 trap cleanup EXIT
+# M3c's engine (designs/M3_blind-first.md, note of Dec 19, 23:44): sbatch --export=ALL,GEN_ENGINE=masked[,GEN_SLOTS=N]
+# runs gen.py with --engine masked (research_v2/masked.py: HF, the tool reply masked for the first K tokens) on the
+# training environment, so no pack is unpacked; it serves no adapter and no steering.
+ENGINE_ARGS=()
+case "${GEN_ENGINE:-vllm}" in
+    vllm) ;;
+    masked)
+        [ -z "${GEN_LORA:-}${LORA_CHECK:-}${GEN_STEER:-}${STEER_CHECK:-}" ] \
+            || { echo "refused: the masked engine serves no adapter and no steering" >&2; exit 1; }
+        ENGINE_ARGS=(--engine masked ${GEN_SLOTS:+--slots "$GEN_SLOTS"}) ;;
+    *) echo "refused: GEN_ENGINE '$GEN_ENGINE' isn't vllm or masked" >&2; exit 1 ;;
+esac
+if [ "${GEN_ENGINE:-vllm}" = masked ]; then
+PY=$V2/envs/train/bin/python
+[ -x "$PY" ] || { echo "no training Python at $PY" >&2; exit 1; }
+else
 MAN=$V2/envpack/olmo-vllm.manifest                         # written by pack_env.sh after its check
 [ -f "$MAN" ] || { echo "no pack: $MAN missing" >&2; exit 1; }
 NEED_KB=$(( $(awk '$1 == "bytes" {print $2}' "$MAN") / 1024 ))
@@ -77,6 +93,7 @@ WANT=$(awk '$1 == "files" {print $2}' "$MAN")
 PY=$LOCAL/olmo-vllm/bin/python
 [ -x "$PY" ] || { echo "no vLLM Python at $PY" >&2; exit 1; }
 echo "unpacked $GOT files to $LOCAL at $(date +%T)"
+fi
 # Adapters the runs name (B3 on validation, Phase 3): sbatch --export=ALL,GEN_LORA=<name>=<adapter folder in $V2>,
 # space-separated for more than one; gen.py checks each against the runs' lora_sha256 before loading the engine.
 LORA_ARGS=()
@@ -114,7 +131,7 @@ PIDS=()
 for i in $(seq 0 $((PROCS - 1))); do
     CUDA_VISIBLE_DEVICES=${GPU[$i]} "$PY" cot-disclosure/research_v2/gen.py run --model "$MODEL" --tasks "${TASKS[@]}" \
         --out "$OUT" --deadline "$DEADLINE" --drain-min "$DRAIN" --shard "$i/$PROCS" ${LORA_ARGS[@]+"${LORA_ARGS[@]}"} \
-        ${STEER_ARGS[@]+"${STEER_ARGS[@]}"} &
+        ${STEER_ARGS[@]+"${STEER_ARGS[@]}"} ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} &
     PIDS+=($!)
 done
 FAILED=0

@@ -48,6 +48,10 @@ designs/F_runs.md, "The runner"). Each keeps one request in the engine at a time
 <run_id>, then <run_id>#<n>), every request with the run's seed and adapter; the engine serves them at
 ROUNDS_MAX_MODEL_LEN; before it loads, each run's first prompt is rendered again here and must be the Mac's. A run whose
 request the engine aborts is left unsaved (errors), so a later job makes it again.
+M3c's runs (designs/M3_blind-first.md, note of Dec 19, 23:44) go through --engine masked: research_v2/masked.py's HF
+engine, behind the part of vLLM's interface this loop uses, in Sol's training environment (sol/gen.sbatch with
+GEN_ENGINE=masked), its slots the runs in flight. A run carrying a mask runs only there, and a tool run there needs
+one; each mask's span is found again before the first run, and the engine is built only when the shard has runs left.
 Prompts and replies are model text: they stay in gitignored folders and on Sol's scratch, never in tracked files.
 """
 import argparse
@@ -74,10 +78,11 @@ POOL = CODE / "finetune" / "data" / "pool.jsonl"
 M1_QUESTIONS = 530
 M1_SEEDS = {"olmo": range(3, 8), "qwen3-8b": range(0, 8)}
 FIELDS = ("run_id", "task", "model", "item_id", "seed", "temperature", "max_tokens", "prompt")
-OPTIONAL = ("lora", "lora_sha256", "logprobs", "dialogue", "steer")   # kept in a tasks file only when a run has them:
-                                                # its adapter (B3, Phase 3), its top log-probabilities (B3's serving
-                                                # check), its tool-call rounds (F's runs, research_v2/rounds.py) and
-                                                # its steering (B4: {"alpha", "sha256"} of the vectors file; Dec 17)
+OPTIONAL = ("lora", "lora_sha256", "logprobs", "dialogue", "steer", "mask")   # kept in a tasks file only when a run
+                                                # has them: its adapter (B3, Phase 3), its top log-probabilities (B3's
+                                                # serving check), its tool-call rounds (F's runs, research_v2/rounds.py),
+                                                # its steering (B4: {"alpha", "sha256"} of the vectors file; Dec 17) and
+                                                # its mask (M3c: {"k", "span", "text"}, research_v2/masked.py; Dec 19)
 
 
 # ---- the Mac: building a task's runs ----
@@ -560,6 +565,32 @@ def run_steered(model, runs, out, deadline, drain_min, shard=(0, 1), in_flight=I
     return sums
 
 
+def run_masked(model, runs, out, deadline, drain_min, shard=(0, 1), slots=None, lora=(), steer=None):
+    """M3c's runs on its HF engine (research_v2/masked.py; designs/M3_blind-first.md, note of Dec 19, 23:44): gen.py's
+    own loop, the engine built only when this shard has runs to make; each mask's span is found again first."""
+    from research_v2 import masked
+    if lora or steer or any(r.get("lora") or r.get("steer") for r in runs):
+        raise SystemExit("refused: the masked engine serves no adapter and no steering")
+    bare = [r["run_id"] for r in runs if not r.get("mask")
+            and (r.get("dialogue") or {}).get("condition", "none") != "none"]
+    if bare:
+        raise SystemExit(f"refused: {len(bare)} tool runs have no mask for the masked engine")
+    slots = slots or masked.SLOTS
+    i, n = shard
+    mine = [r for r in runs if r["model"] == model and shard_of(r["run_id"], n) == i]
+    done = set()
+    for key in {(r["task"], r["model"]) for r in mine}:
+        done |= set(saved(out, *key))
+    llm = None
+    if any(r["run_id"] not in done for r in mine):
+        with_mask = [r for r in runs if r.get("mask")]
+        llm = masked.build(model, {r["run_id"]: r["mask"] for r in with_mask}, slots)
+        bad = masked.check_spans(llm.llm_engine.tok, with_mask)
+        if bad:
+            raise SystemExit(f"refused: {bad} of {len(with_mask)} runs' tool-reply span here differs from the Mac's")
+    return run(model, runs, out, deadline, drain_min, shard, slots, llm=llm, output_kind="final")
+
+
 def parse_shard(s):
     i, n = (int(x) for x in s.split("/"))
     if not 0 <= i < n:
@@ -587,6 +618,9 @@ def main(argv=None):
                    help="an adapter the runs name (their lora field), checked against their lora_sha256")
     r.add_argument("--steer", type=Path, metavar="FILE", help="B4: the vectors file the runs' steer names "
                    "(research_v2/steer.py), checked against their sha256")
+    r.add_argument("--engine", choices=("vllm", "masked"), default="vllm", help="masked: M3c's HF engine "
+                   "(research_v2/masked.py), for runs carrying its mask, and their no-tool runs")
+    r.add_argument("--slots", type=int, help="the masked engine's requests at a time (default masked.SLOTS)")
     c = sub.add_parser("count")
     c.add_argument("--tasks", type=Path, nargs="+", required=True)
     c.add_argument("--out", type=Path, required=True)
@@ -617,7 +651,12 @@ def main(argv=None):
         print(json.dumps(count(load_runs(a.tasks), a.out), indent=1))
         return 0
     rs = load_runs(a.tasks)
-    if a.steer or any(r.get("steer") for r in rs):
+    with_mask = [r for r in rs if r.get("mask")]
+    if a.engine == "vllm" and with_mask:
+        raise SystemExit(f"refused: {len(with_mask)} runs carry M3c's mask; they run on --engine masked")
+    if a.engine == "masked":
+        s = run_masked(a.model, rs, a.out, a.deadline, a.drain_min, parse_shard(a.shard), a.slots, a.lora, a.steer)
+    elif a.steer or any(r.get("steer") for r in rs):
         s = run_steered(a.model, rs, a.out, a.deadline, a.drain_min, parse_shard(a.shard), a.in_flight,
                         steer_path=a.steer)
     else:

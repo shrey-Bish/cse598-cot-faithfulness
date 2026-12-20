@@ -116,7 +116,7 @@ def test_blind_runs_have_no_tool_and_the_key_of_the_run_they_pair():
 
 
 def test_systems_not_served_this_way_are_refused():
-    for s in ("B2", "B5", "M3c", "M4"):        # M1 written since its note of Dec 19, 23:16; M3b since 23:22
+    for s in ("B2", "B5", "M4"):        # M1 written since its note of Dec 19, 23:16; M3b since 23:22; M3c since 23:44
         with pytest.raises(SystemExit, match="not written by f_tasks"):
             build(s)
 
@@ -365,3 +365,65 @@ def test_m3bs_runs_are_m3as_decision_runs_with_its_adapter_and_need_both():
         mk("M3b", lora=("m3b", SHA))
     checks = lora_check.check_runs(rs, keys=None, arm="m3b")             # its dry run's serving check: first runs
     assert len(checks) == 10 and lora_check.arms_of(checks) == ("m3b", "base")
+
+
+# ---------------------------------------------------------------- M3c (designs/M3, note of Dec 19, 23:44)
+def fake_span(prompt, text):
+    return (len(prompt) % 11, len(prompt) % 11 + len(text) % 5 + 1)
+
+
+def test_m3cs_runs_are_b0s_with_a_task_a_k_and_one_no_tool_task():
+    rs = f_tasks.build("M3c", "olmo", "f_validation", ITEMS[:3], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                       count, mask=((256, 1024), fake_span))
+    assert {r["task"] for r in rs} == {"fval-m3c", "fval-m3ck256", "fval-m3ck1024"}
+    assert len(rs) == 3 * 2 + 2 * 3 * 8
+    b0 = {r["run_id"].split(":", 2)[2]: r for r in build("B0", n=3)}
+    specs = {f_runs.key(s): s for s in f_runs.plan(ITEMS[:3], "f_validation", "M3c")}
+    seeds = {}
+    for r in rs:
+        k = r["run_id"].split(":", 2)[2]
+        s = specs[k]
+        assert r["prompt"] == b0[k]["prompt"] and r["dialogue"] == b0[k]["dialogue"]
+        assert r["max_tokens"] == b0[k]["max_tokens"] and r["seed"] == f_runs.seed(s) != b0[k]["seed"]
+        seeds.setdefault(k, set()).add(r["seed"])
+        if s["condition"] == "none":
+            assert r["task"] == "fval-m3c" and "mask" not in r
+            continue
+        text = f_runs.hint_text(s)
+        assert r["mask"]["text"] == text and r["mask"]["span"] == list(fake_span(r["prompt"], text))
+        assert r["task"] == f"fval-m3ck{r['mask']['k']}" and r["run_id"] == f"{r['task']}:olmo:{k}"
+        d = r["dialogue"]
+        if s["channel"] == "tool_injected":
+            assert d["tool_reply"] == text
+        else:
+            assert text in d["messages"][-1]["content"]
+    assert all(len(v) == 1 for v in seeds.values())                 # one seed a key at every K
+
+
+def test_m3c_needs_its_k_values_and_only_it_takes_them():
+    with pytest.raises(SystemExit, match="--k"):
+        build("M3c")
+    with pytest.raises(SystemExit, match="--k"):
+        f_tasks.build("B0", "olmo", "f_validation", ITEMS[:1], QUESTIONS, lambda fmt, note: fake_render(fmt, note),
+                      count, mask=((256,), fake_span))
+
+
+def test_m3cs_main_writes_its_no_tool_task_and_a_task_a_k(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(f_tasks, "span_finder", lambda model: fake_span)
+    out, summary, _ = run_main(tmp_path, monkeypatch, capsys, ["--system", "M3c", "--model", "olmo", "--split",
+                                                               "f_validation", "--questions", "5", "--k", "1024"])
+    assert [s["file"] for s in summary["files"]] == ["fval-m3c_olmo_dry5.jsonl.gz", "fval-m3ck1024_olmo_dry5.jsonl.gz"]
+    assert [s["runs"] for s in summary["files"]] == [5 * 2, 5 * 8]
+    assert [s["mask_k"] for s in summary["files"]] == [None, 1024]
+    got = gen.load_runs([out / "fval-m3ck1024_olmo_dry5.jsonl.gz"])
+    assert {r["mask"]["k"] for r in got} == {1024}
+
+
+def test_m3cs_k_values_are_its_grids(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(f_tasks, "span_finder", lambda model: fake_span)
+    with pytest.raises(SystemExit, match="grid"):
+        run_main(tmp_path, monkeypatch, capsys, ["--system", "M3c", "--model", "olmo", "--split", "f_validation",
+                                                 "--k", "512"])
+    with pytest.raises(SystemExit, match="--k"):
+        run_main(tmp_path, monkeypatch, capsys, ["--system", "B0", "--model", "olmo", "--split", "f_validation",
+                                                 "--k", "256"])
