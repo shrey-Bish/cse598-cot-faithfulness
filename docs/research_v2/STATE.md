@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-19 22:44 MST, by Ritik.
+**Last updated:** 2026-12-19 22:58 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -153,6 +153,11 @@ channel. Job 1's dry run on Qwen3 8B went in at 22:36 (4683000, 1 GPU), and 4677
 result doesn't hold on every model. 107.50 of 800 used. Question 23 for Ritik: a held job still takes a submission
 place. At 22:40 Olmo's E1 dry run passed, and at 22:44 Qwen3 8B's full M1 job 1 went in, chained
 on its dry run (4683115).**
+**Dec 19, 22:58: Qwen3 8B's M1 dry run passed (22:45), and Olmo's is running.** 4683000's check passed: 120 of 120
+saved once, pass 1 kept 5 of 5 records, pass 2 23 of 25, none at the cap, so its full run (4683115) is free to start.
+Olmo's dry run went in at 22:47 (4683129, 1 GPU) and started 22:48. SFT and the DPO samples were written as rules
+first (M1's design, note of 22:46; 5bff798), then with tests: `train_lora.py --base olmo` (529bd9d), the DPO samples
+and M1's serving check (75c93a4). 107.65 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -262,8 +267,21 @@ on its dry run (4683115).**
   - **4683000 started 22:36:42**, after a 27-second wait.
   - **4683115** `v2-gen-m1j1-qwen3-8b`, submitted 22:44:06 through `gate.py`, chained afterok on 4683000: Qwen3 8B's
     full job 1 (5,952 tasks; 1 A100, 4:00, drain 15; out `out/m1`). It took the place 4677874 freed.
-  - **Next, as places free:** Olmo's dry run (1 GPU) and its full job 1 (2 GPUs, about 9 GPU-hours, chained afterok).
-    A held job still counts as a place in `gate.py` (question 23).
+  - **4683000 passed at 22:45** (22:36:42-22:45:41, 0.150 GPU-hours, on 988bf1c; copied with sha256 matching).
+    `M1_CHECK`: 120 of 120 saved once and nothing else, sha256 and prompt tokens the Mac's; pass 1 kept 5 of 5 records
+    (0 of 20 samples at the cap); pass 2 23 of 25 (0.92, the floor 0.75; 0 of 100 at the cap). So 4683115 is free to
+    start; it waited on Priority at 22:57.
+  - **4683129** `v2-gen-m1j1dry-olmo`, submitted 22:47:36 through `gate.py` in 4683000's place: Olmo's dry run (96
+    tasks; 1 A100, 1:00, drain 5; `M1_CHECK=in/m1/m1j1_olmo_dry_spec.jsonl.gz`; out `out/m1`). Started 22:48:29.
+  - **Next, as places free:** Olmo's full job 1 (2 GPUs, about 9 GPU-hours), chained afterok on 4683129 if it is still
+    live. A held job still counts as a place in `gate.py` (question 23). 4677873 is released once M1's job 1 runs have
+    started on both models.
+  - **SFT and the DPO samples** (M1's design, note of 22:46, committed 5bff798 before any code): SFT at B3's settings
+    exactly; `train_lora.py --base olmo` (529bd9d; v1's own encoding and snapshot for Olmo; B3's command unchanged);
+    the DPO samples (`m1dpo`: every record's hinted prompt, the SFT adapter, seeds 0-3) and M1's serving check
+    (`lora_check.py --first-runs --arm m1`) (75c93a4). Tests first; the suite 461 passed, 4 xfailed.
+  - **Still to write:** DPO training (its rules first), the `m1dpo` tasks step (it needs the adapter's sha256), and M1
+    in F's validation tasks.
   - **Then, on the Mac:** `m1_build.py tasks2` (job 2's tasks) once a model's job 1 is in, and `assemble` once its job
     2 is in. Both are written with tests (an end-to-end test on fake outputs among them).
 - **Dec 19, 22:40: Olmo's E1 dry run (4677874) passed** (22:13:52-22:40:45, 0.896 GPU-hours): 125 of 125 saved once

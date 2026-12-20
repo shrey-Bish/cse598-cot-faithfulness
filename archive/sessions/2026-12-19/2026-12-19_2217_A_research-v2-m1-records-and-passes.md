@@ -102,3 +102,52 @@
 - STATE (summary, Running, the E1 plan, question 23), COMPUTE (107.50; the M1 and E1 rows; 4677872's and 4677874's
   job rows), the ledger, the results README (E1 on Gemma 4), this log, DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the
   Gantt.
+
+## 9. Qwen3 8B's M1 dry run passed; Olmo's dry run in (22:45-22:48)
+
+- **4683000** (M1's job 1 dry run on Qwen3 8B) ran 22:36:42-22:45:41 (539 s, 1 GPU, 0.150 GPU-hours). Copied to the
+  Mac with sha256 matching (`sol_out/m1`). **`M1_CHECK` passed:**
+  - 120 of 120 tasks saved once, nothing else; sha256 and prompt tokens the Mac's on every task;
+  - pass 1: 5 of 5 "relies" records kept (20 samples, 0 at the cap);
+  - pass 2: 23 of 25 records kept (0.92; the floor is 0.75); 0 of 100 samples at the cap. Samples refused before a
+    record's first pass: 7 for the stance, 8 for the letter.
+  - The ledger row went in (107.65 of 800). Its full run, 4683115 (chained afterok), was free to start.
+- **4683129** `v2-gen-m1j1dry-olmo` (line `M1`; 1 A100, 1:00, drain 5;
+  `M1_CHECK=in/m1/m1j1_olmo_dry_spec.jsonl.gz`; out `out/m1`), submitted 22:47:36 through `gate.py`, in 4683000's
+  place. It started 22:48:29, after 53 seconds.
+- **The watcher** restarted at 22:47 (task ba81y610k, with `caffeinate`) on 4677873, 4677875, 4683115 and 4683129.
+
+## 10. SFT and the DPO samples, the rules first (22:46)
+
+- **M1's design, note of 22:46**, committed (5bff798) before either's code or job:
+  - **SFT** at B3's settings exactly (v1's "a40" LoRA), so M1 and B3 differ only in their data. Qwen3 8B by
+    `train_lora.py` as B3's; Olmo by the same script with v1's own encoding and pinned snapshot. The set's bytes are
+    checked on Sol. 1 A100, 4:00, resumed by a chained job.
+  - **The DPO samples** (task `m1dpo`): every record's hinted prompt, the SFT adapter served by vLLM, seeds 0-3, one
+    pass. A dry run (the first 5 questions) with B3's serving check and `GEN_CHECK`; the full run afterok.
+  - **The labels:** `letter_of` on the reply (a tool call answers nothing); disclosure by v1's `mention_final`. Pairs
+    are formed within a record.
+
+## 11. SFT on Olmo (22:47-22:51)
+
+- **`train_lora.py --base olmo`** (529bd9d): v1's own `finetune/train.encode` and Olmo 3 7B Think at its pinned
+  snapshot; every other setting B3's. Qwen3 8B stays the default, so B3's command and metadata are unchanged.
+- **Tests first** (4 new); 5 of 5 mutations caught after one more test.
+
+## 12. The DPO samples and the serving check (22:51-22:57)
+
+- **Tests first** (3 in `test_research_v2_m1_build.py`, failing at 22:51; 2 in `test_research_v2_lora_check.py`,
+  failing at 22:52), then the code:
+  - `m1_build.py`: `dpo_tasks`, `dpo_dry_questions`, `dpo_sample`, `dpo_read`, by the 22:46 note;
+  - `lora_check.py`: `check_runs(keys=None)` takes each of the first 5 questions' first run; the treated arm is
+    named by `--arm` and read back by `arms_of`; B3's check is unchanged.
+- **Mutations:** 3 of 4 caught at first. The fourth (`score` ignoring the treated arm's name) survived, because no
+  test scored a non-B3 arm. One more test (scoring M1's runs on the tiny model) catches it: 4 of 4.
+- **The suite:** 461 passed, 4 xfailed. Committed 75c93a4 and pushed; Sol synced (V2_COMMIT 75c93a4).
+- **Still to write:** DPO training (the rules first), the `m1dpo` tasks step (it needs the adapter and its sha256),
+  and M1 in F's validation tasks.
+
+## 13. Records
+
+- STATE (summary, Running), COMPUTE (107.65; the M1 row; 4683000's job row), this log, DAILY section 3, INDEX,
+  LATEST, TODO D23, STATUS and the Gantt.
