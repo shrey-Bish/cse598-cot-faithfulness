@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-19 23:14 MST, by Ritik.
+**Last updated:** 2026-12-19 23:19 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -165,6 +165,11 @@ rules came first (M1's design, note of 23:02; f485dee): the SFT adapter trained 
 5e-6 or 5e-5 by the validation pairs' loss, a cut sample with no role. Then the code with tests (d876f5e; the suite
 478 passed). 107.96 of 800 used. **Next risk: the cost of M1's DPO samples on Olmo**, to be bounded by a rule before
 their dry run.**
+**Dec 19, 23:19: M1's code is written through validation.** The DPO samples' budget rule (M1's design, note of 23:15;
+62f023a: past 120 on M1's line, seeds 0-1 only; past 140, Ritik is asked) and M1's validation runs (note of 23:16;
+028f180, then 5f2e1ff) came first, then the code with tests (the suite 480 passed). Question 24 for Ritik: M1's cost
+against PLAN's, and its test seeds. Jobs live: 4683115 and 4684042 (M1's job 1), 4677875 (E1 on Olmo), 4677873
+held.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -297,8 +302,15 @@ their dry run.**
     `dpo_train.py` (the SFT adapter trained further, dropout off, the reference saved once, β = 0.1 on SFT's encoding,
     a40's schedule, 1 epoch at 5e-6 and at 5e-5, the lower validation DPO loss exported; under 64 pairs no DPO) and
     `sol/dpo.sbatch`. Tests first (17 new); the suite 478 passed, 4 xfailed.
-  - **Still to write:** a budget rule for the DPO samples (before their dry run: 5,952 hinted samples a model, which
-    on Olmo could cost more than job 1), and M1 in F's validation tasks (a note first).
+  - **The DPO samples' budget** (M1's design, note of 23:15; 62f023a), before their tasks or dry run: projected from
+    the dry run at job 1's full-run throughput; past 120 on M1's line (30 set aside for DPO's training and
+    validation), seeds 0-1 only; past 140 with 2 seeds, not submitted and Ritik asked. Question 24.
+  - **M1's validation runs** (note of 23:16; 028f180; the code 5f2e1ff): `f_tasks.py --system M1 --lora m1=<dir>`, as
+    B3's; a dry run of 5 questions with the serving check (arm `m1`) and `GEN_CHECK`, the full run afterok.
+  - **The steps left, each model:** job 1 in; `m1_build.py tasks2`; job 2 (1 GPU, `GEN_CHECK=1`); `assemble`; SFT
+    (`train.sbatch`, `--base olmo` on Olmo); `dpotasks --adapter`; the DPO samples' dry run (`LORA_CHECK` from
+    `lora_check.py tasks --first-runs --arm m1`, `GEN_CHECK`) and full run; `dpo_set`; DPO (`dpo.sbatch`); the
+    validation dry run and full run.
   - **Then, on the Mac:** `m1_build.py tasks2` (job 2's tasks) once a model's job 1 is in, and `assemble` once its job
     2 is in. Both are written with tests (an end-to-end test on fake outputs among them).
 - **Dec 19, 22:40: Olmo's E1 dry run (4677874) passed** (22:13:52-22:40:45, 0.896 GPU-hours): 125 of 125 saved once

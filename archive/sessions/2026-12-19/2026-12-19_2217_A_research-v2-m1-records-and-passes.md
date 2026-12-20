@@ -208,4 +208,31 @@
 ## 17. Records
 
 - STATE (summary, Running), COMPUTE (107.96; the M1 row; 4683129's job row), the ledger, this log, DAILY section 3,
-  INDEX, LATEST, TODO D23, STATUS and the Gantt.
+  INDEX, LATEST, TODO D23, STATUS and the Gantt (fed620d).
+
+## 18. The DPO samples' budget, and question 24 (23:15)
+
+- **M1's design, note of 23:15** (62f023a), before the DPO samples' tasks or dry run:
+  - the full run is projected from the dry run's tokens a sample, at the model's full job 1 throughput;
+  - M1's line before its verdict counts the ledger, the live jobs at their limits, the projection, and 30 set aside
+    for DPO's training and validation;
+  - past 120, seeds 0-1 only; past 140 with 2 seeds, not submitted, and Ritik is asked.
+- **Question 24 for Ritik** (STATE): M1's Phase 4 looks like about 85 GPU-hours against PLAN's 35, and its test
+  would need SFT, DPO samples and DPO for each of 3 seeds (about 60 a seed against 86 for all). Recommended: test
+  seeds 1 and 2 train on seed 0's DPO pairs (about 15 a seed).
+
+## 19. M1's validation runs (23:16-23:19)
+
+- **M1's design, note of 23:16** (028f180), before the code: M1 on F's 80 validation questions as a single-pass
+  system, exactly as B3's validation, with DPO's adapter (or SFT's) named `m1`; a dry run with the serving check (arm
+  `m1`) and `GEN_CHECK`, the full run afterok; read by F §8 and §9.
+- **The code** (5f2e1ff): `f_tasks.py` writes M1 with its adapter on every run. Tests first (2 new, failing first);
+  the old test that listed M1 among the unwritten systems no longer does. 2 of 2 mutations caught.
+- **The suite:** 480 passed, 4 xfailed. Sol synced.
+- **M1's code is now written through validation.** What is left is running it: job 1 (in the queue), then for each
+  model `tasks2`, job 2, `assemble`, SFT, `dpotasks`, the DPO samples (dry run, then full), `dpo_set`, DPO, and the
+  validation runs.
+
+## 20. Records
+
+- STATE (summary, Running), this log, DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the Gantt.
