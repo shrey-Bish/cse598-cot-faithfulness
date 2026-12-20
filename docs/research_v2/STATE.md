@@ -140,6 +140,9 @@ both settings (19:32), as on Voyager: H3 holds (tool > user), H1 doesn't, and H2
 Qwen3 8B is read (19:33): α = 1 is chosen (mean EA 0.725). That is a tuning read, since B4's test on Qwen3 8B isn't
 run. Submitted 19:31: Gemma's chunk 2 (4677872), Olmo's α = 4 (4677873), Olmo's E1 dry run (4677874) and its full
 run's chunk 1, chained afterok (4677875). 106.20 of 800 used.**
+**Dec 19, 19:42: Phase 4 begun with M1's confidence read.** Its rules were written first (M1's design, note of
+19:41). F §13's threshold is τ = 6 on both models: 330 of 496 training questions are confident on Olmo, 422 on
+Qwen3 8B. Next come M1's records and pass 1.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -222,6 +225,17 @@ run's chunk 1, chained afterok (4677875). 106.20 of 800 used.**
 
 ## Running
 
+- **Dec 19, 19:42: Phase 4 begun: M1's confidence read** (M1's design, note of 19:41, written before the read;
+  `m1_build.py conf`; tests first, 5 new; `results/m1_conf_<model>.json`).
+  - **The questions:** the confidence runs' 530 less set A, so 496, B3's pool before its 3-of-3 filter. Olmo's 8
+    samples are v1's Step 6 repeats (seeds 0-2) and v2's seeds 3-7; Qwen3 8B's are v2's 0-7.
+  - **τ = 6 on both models** (F §13's rule). Confident questions (k ≥ 6): 330 on Olmo, 422 on Qwen3 8B. The modal
+    answer at k = 8 is right on 82.5% (Olmo) and 85.8% (Qwen3 8B).
+  - τ is fixed by F §13's amendment before the first test run, with B4's strength.
+  - **Next for M1, on the Mac while the queue waits:** the records (`methods.m1_records`) and their kinds, pass 1
+    (the no-tool samples for "reject" and "agrees", and a Sol job sampling the hinted reasoning for "relies on the
+    tool"), pass 2 (a Sol job, as B3's), then SFT, DPO and the validation runs. Each Sol job's rules are written into
+    M1's design before its code.
 - **Dec 19, 19:31: four v2 jobs in, all pending,** through `gate.py` (watcher from 19:31, task b90q564xu, with
   `caffeinate`):
   - **4677872** `v2-gen-e1-gemma4`, line `E1`: Gemma 4's chunk 2, the 78 runs 4561072 left (`in/e1/e1_gemma4.jsonl.gz`;

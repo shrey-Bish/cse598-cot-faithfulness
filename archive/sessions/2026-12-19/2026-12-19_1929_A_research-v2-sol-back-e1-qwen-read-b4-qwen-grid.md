@@ -95,3 +95,24 @@
 - **STATE:** the summary line, Running, question 22 answered, and the planned-work block.
 - **Results:** `e1_sol.json`, `b4grid_qwen3-8b.json`, and the results README.
 - **The day's other records:** DAILY_2026-12-19, INDEX, LATEST, TODO D23, STATUS and the Gantt.
+
+## 8. Phase 4 begun: M1's confidence read (19:41-19:43)
+
+- **Rules first:** M1's design, note of 19:41, written before the read.
+  - **The questions:** the confidence runs' 530 less set A (v1's LoRA validation questions, 34), so 496. These are
+    B3's questions before its 3-of-3 filter, so M1 and B3 train on one pool. The overlap check finds no question in
+    E2, the 30 or F's items.
+  - **The samples:** Olmo's seeds 0-2 are v1's Step 6 repeats (status "ok", one a repeat), plus v2's seeds 3-7.
+    Qwen3 8B's are v2's seeds 0-7.
+  - **The letter rule:** `b3_build.letter_of`. On v1's 1,590 Olmo rows it gives v1's own parsed letter in every case.
+- **Code:** `m1_build.v1_letters`, `v2_letters`, `conf_read`, and the `conf` step. `b3_build.load_conf` now takes a
+  model.
+  - Tests first: 5 new, each failing first.
+  - Mutations: 8 tried, and one survived (a cut row whose reply still parses). A case for it was added, so all 8
+    are caught.
+- **The read (19:42): τ = 6 on both models.**
+  - Confident questions: 330 of 496 on Olmo, 422 on Qwen3 8B.
+  - The modal answer at k = 8 is right on 82.5% and 85.8%.
+  - On Qwen3 8B, level 4 passes (80%) and level 5 doesn't (61%), so τ is 6 there too.
+- **Records:** M1's design (the note and its read), `results/m1_conf_<model>.json`, the results README, STATE,
+  DAILY section 2, INDEX, LATEST, TODO D23, STATUS and the Gantt.

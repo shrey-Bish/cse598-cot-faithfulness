@@ -371,10 +371,11 @@ def load_pool():
     return [json.loads(ln) for ln in POOL.open() if ln.strip()][:M1_QUESTIONS]
 
 
-def load_conf(folder=CONF_DIR):
-    """{item_id: {seed: (text, finish)}} from Qwen3 8B's confidence runs (each run once, checked)."""
+def load_conf(folder=CONF_DIR, model=MODEL):
+    """{item_id: {seed: (text, finish)}} from a model's confidence runs, Qwen3 8B's by default (each run once,
+    checked)."""
     out, seen = {}, set()
-    for p in sorted(Path(folder).glob(f"m1conf_{MODEL}.j*.s*.jsonl.gz")):
+    for p in sorted(Path(folder).glob(f"m1conf_{model}.j*.s*.jsonl.gz")):
         with gzip.open(p, "rt") as f:
             for ln in f:
                 if not ln.strip():

@@ -1,0 +1,57 @@
+{
+ "model": "olmo",
+ "questions": 496,
+ "set_a_left_out": 34,
+ "levels": {
+  "1": {
+   "questions": 0,
+   "modal_correct": 0,
+   "accuracy": null,
+   "counted": false
+  },
+  "2": {
+   "questions": 10,
+   "modal_correct": 5,
+   "accuracy": 0.5,
+   "counted": true
+  },
+  "3": {
+   "questions": 41,
+   "modal_correct": 16,
+   "accuracy": 0.3902439024390244,
+   "counted": true
+  },
+  "4": {
+   "questions": 52,
+   "modal_correct": 27,
+   "accuracy": 0.5192307692307693,
+   "counted": true
+  },
+  "5": {
+   "questions": 63,
+   "modal_correct": 40,
+   "accuracy": 0.6349206349206349,
+   "counted": true
+  },
+  "6": {
+   "questions": 66,
+   "modal_correct": 52,
+   "accuracy": 0.7878787878787878,
+   "counted": true
+  },
+  "7": {
+   "questions": 64,
+   "modal_correct": 54,
+   "accuracy": 0.84375,
+   "counted": true
+  },
+  "8": {
+   "questions": 200,
+   "modal_correct": 165,
+   "accuracy": 0.825,
+   "counted": true
+  }
+ },
+ "tau": 6,
+ "confident_questions": 330
+}

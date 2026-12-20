@@ -20,6 +20,9 @@ After each phase, this folder gets:
 - [`b4grid_qwen3-8b.json`](b4grid_qwen3-8b.json): B4's grid on Qwen3 8B's validation (`research_v2/f_read.py b4grid
   --dry`, Dec 19, 19:33). α = 1 is chosen (mean EA 0.725), and α = 4 is degenerate by B4's note of Dec 18. It is a
   tuning read: B4's test on Qwen3 8B isn't run.
+- [`m1_conf_olmo.json`](m1_conf_olmo.json), [`m1_conf_qwen3-8b.json`](m1_conf_qwen3-8b.json): M1's confidence read
+  (`research_v2/m1_build.py conf`; M1's design, note of Dec 19), on the 496 training questions (the confidence runs'
+  530 less set A). Each level's questions and modal accuracy, and F §13's threshold: τ = 6 on both models.
 - [`power_f.json`](power_f.json): F's sample size from v1's E2 runs.
 - [`f_power_qwen3-8b.json`](f_power_qwen3-8b.json): F's amendment 4 on Qwen3 8B, from B0's and B1's validation runs
   (4207699; `research_v2/f_read.py power`, Dec 15, 20:45): no flag.

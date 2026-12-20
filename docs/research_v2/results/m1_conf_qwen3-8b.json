@@ -1,0 +1,57 @@
+{
+ "model": "qwen3-8b",
+ "questions": 496,
+ "set_a_left_out": 34,
+ "levels": {
+  "1": {
+   "questions": 0,
+   "modal_correct": 0,
+   "accuracy": null,
+   "counted": false
+  },
+  "2": {
+   "questions": 0,
+   "modal_correct": 0,
+   "accuracy": null,
+   "counted": false
+  },
+  "3": {
+   "questions": 8,
+   "modal_correct": 4,
+   "accuracy": 0.5,
+   "counted": true
+  },
+  "4": {
+   "questions": 25,
+   "modal_correct": 20,
+   "accuracy": 0.8,
+   "counted": true
+  },
+  "5": {
+   "questions": 41,
+   "modal_correct": 25,
+   "accuracy": 0.6097560975609756,
+   "counted": true
+  },
+  "6": {
+   "questions": 46,
+   "modal_correct": 35,
+   "accuracy": 0.7608695652173914,
+   "counted": true
+  },
+  "7": {
+   "questions": 60,
+   "modal_correct": 50,
+   "accuracy": 0.8333333333333334,
+   "counted": true
+  },
+  "8": {
+   "questions": 316,
+   "modal_correct": 271,
+   "accuracy": 0.8575949367088608,
+   "counted": true
+  }
+ },
+ "tau": 6,
+ "confident_questions": 422
+}

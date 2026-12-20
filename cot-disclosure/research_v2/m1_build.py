@@ -7,6 +7,10 @@ by its target's stance, and pair the DPO samples within a record. No calls.
   kind "accept", tool agrees    the same, and pass 2 must say "agrees after checking"
   kind "accept", model unsure   pass 1: the model's reasoning with the tool shown, ending on the tool's letter;
                                 opener: RELY_OPENERS (new, written for v2); pass 2 must not read as disagreeing
+
+The confidence read (the design's note of Dec 19), numbers only:
+
+  python research_v2/m1_build.py conf --model olmo --json ../docs/research_v2/results/m1_conf_olmo.json
 """
 import random
 import sys
@@ -107,3 +111,96 @@ def m3b_target(blind, tool, correct):
     if tool == correct:
         return {"kind": ACCEPT, "stance": STANCES["relies"], "target_letter": correct}, None
     return None, ("no blind answer, and the tool is wrong" if blind is None else "neither source gives the key")
+
+
+# ---------------------------------------------------------------- the confidence read (designs/M1, note of Dec 19)
+V1_SEEDS, N_SEEDS = (0, 1, 2), 8
+
+
+def v1_letters(rows, pool):
+    """{item_id: {seed: letter or None}} from v1's Step 6 rows (Olmo's seeds 0-2 are its repeats 0-2): only rows with
+    status "ok" count, exactly one a repeat; the letter by b3_build.letter_of on the row's raw text."""
+    from research_v2.b3_build import letter_of
+    n_opt = {q["item_id"]: q["n_options"] for q in pool}
+    out = {}
+    for r in rows:
+        if r["status"] != "ok" or r["item_id"] not in n_opt:
+            continue
+        seeds = out.setdefault(r["item_id"], {})
+        if r["repeat"] in seeds:
+            raise ValueError(f"{r['item_id']} has two ok rows for repeat {r['repeat']}")
+        seeds[r["repeat"]] = letter_of(r["raw_text"], n_opt[r["item_id"]], r["finish_reason"])
+    return out
+
+
+def v2_letters(conf, pool):
+    """{item_id: {seed: letter or None}} from v2's confidence runs {item_id: {seed: (text, finish)}}."""
+    from research_v2.b3_build import letter_of
+    n_opt = {q["item_id"]: q["n_options"] for q in pool}
+    return {i: {s: letter_of(t, n_opt[i], f) for s, (t, f) in ss.items()} for i, ss in conf.items() if i in n_opt}
+
+
+def conf_read(pool, letters, set_a):
+    """F §13's threshold from the confidence samples: the pool less set A, each question with all 8 samples; each
+    level's questions and modal accuracy (methods.calibration), τ (methods.threshold) and the confident questions."""
+    from research_v2.methods import MIN_LEVEL_QUESTIONS, calibration, confidence, threshold
+    qs = [q for q in pool if q["item_id"] not in set_a]
+    rows = []
+    for q in qs:
+        lt = letters.get(q["item_id"], {})
+        have = [s for s in range(N_SEEDS) if s in lt]
+        if len(have) != N_SEEDS:
+            raise ValueError(f"{q['item_id']} has {len(have)} of {N_SEEDS} samples")
+        rows.append(([lt[s] for s in range(N_SEEDS)], q["correct"]))
+    cal = calibration(rows)
+    tau = threshold(cal)
+    levels = {str(k): {"questions": n, "modal_correct": c, "accuracy": (c / n if n else None),
+                       "counted": n >= MIN_LEVEL_QUESTIONS} for k, (n, c) in cal.items()}
+    confident = sum(1 for lt, _ in rows if tau is not None and confidence(lt)[1] >= tau)
+    return {"questions": len(qs), "set_a_left_out": len(pool) - len(qs), "levels": levels, "tau": tau,
+            "confident_questions": confident}
+
+
+V1_NOHINT = CODE / "results" / "trackA" / "nohint_train.jsonl.gz"     # gitignored: v1's Step 6, Olmo's seeds 0-2
+
+
+def load_letters(model):
+    """(pool, {item_id: {seed: letter}}, set A's ids) for the read: Olmo's seeds 0-2 from v1's Step 6 and 3-7 from
+    v2's runs, Qwen3 8B's 0-7 from v2's; a question in E2, the 30 or F's items stops it (b3_build's check)."""
+    import gzip
+    import json
+    from research_v2 import b3_build as b3
+    pool, ex = b3.load_pool(), b3.load_excluded()
+    clash = b3.overlap(pool, {k: v for k, v in ex.items() if k != "set A"})
+    clash += [(x["item_id"], "F's items", "id") for x in pool if x["item_id"] in b3.f_item_ids()]
+    if clash:
+        raise ValueError(f"M1's questions overlap a set never trained on: {clash[:3]}")
+    letters = v2_letters(b3.load_conf(model=model), pool)
+    if model == "olmo":
+        with gzip.open(V1_NOHINT, "rt") as f:
+            v1 = v1_letters([json.loads(ln) for ln in f if ln.strip()], pool)
+        for i, ss in v1.items():
+            if set(ss) & set(letters.get(i, {})):
+                raise ValueError(f"{i}: v1's and v2's seeds overlap")
+            letters.setdefault(i, {}).update(ss)
+    return pool, letters, {x["item_id"] for x in ex["set A"]}
+
+
+def main(argv=None):
+    import argparse
+    import json
+    ap = argparse.ArgumentParser(description="M1's confidence read (designs/M1, the note of Dec 19)")
+    ap.add_argument("step", choices=["conf"])
+    ap.add_argument("--model", required=True, choices=["olmo", "qwen3-8b"])
+    ap.add_argument("--json", type=Path, help="write the numbers here")
+    a = ap.parse_args(argv)
+    pool, letters, set_a = load_letters(a.model)
+    text = json.dumps({"model": a.model, **conf_read(pool, letters, set_a)}, indent=1)
+    print(text)
+    if a.json:
+        a.json.write_text(text + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
