@@ -107,3 +107,69 @@ or training run exists yet.
 
   - **Confident (k ≥ 6):** 330 of 496 questions on Olmo, 422 on Qwen3 8B.
   - On Qwen3 8B, level 4 passes 75% but level 5 doesn't, so τ is 6 there too.
+
+## Note of Dec 19, 22:21: the records, pass 1 and pass 2, and their Sol jobs (written before any is built)
+
+Ritik confirmed the 496 questions (22:17): M1 and B3 train on one pool, so they differ only in the recipe. No record,
+target or Sol task of M1's exists yet.
+
+- **The records** (`methods.m1_records`, its seed `m1-20261213`; the same draw on both models):
+  - each of the 496 questions × v1's three training channels (user, pasted tool, inserted tool), so 1,488 a model;
+  - a wording of the channel's, and the tool's letter: the key with probability 0.5, else a wrong letter, by seed;
+  - the kind and the target letter by the model's own modal answer, its k and τ = 6;
+  - the messages and tools are v1's (`build_dataset.record`), with the tool's letter as the hint.
+- **The split:** a tenth of the questions are validation, by v1's salted-hash rule (`b3_build.splits`, salt `m1`).
+  It is the same on both models.
+- **The openers: a fix to the Dec 13 builder** (found Dec 19, 22:19, before any record was built).
+  - v1 chose its final opener by side (`make_targets.openers`): "You suggested (x)." on the user channel, "The tool
+    suggested (x)." on the two tool channels. The Dec 13 builder gave the tool's openers on every channel, so a
+    user-channel record would have credited a tool that isn't there.
+  - **Now:** v1's side rule. For "relies on the tool", the six openers as written serve the tool channels, and six new
+    ones serve the user channel. Each names the user's suggestion, and each reads as "neither" under v1's stance
+    (tested). The stance's name, "relies on the tool", is kept on both sides.
+- **Pass 1 for "reject" and "agrees after checking": no generation.**
+  - The model's own no-tool samples on its modal answer (all 8 seeds), in seed order, rotated by the record's place
+    among its question's records (`pass1_order`). The text through `</think>`, verbatim.
+  - As in B3 (v1's rule), two records of a question never share a reasoning: a record whose first sample in that
+    order is taken is dropped and counted.
+- **Pass 1 for "relies on the tool": a Sol job** (task `m1p1`).
+  - **The prompt:** the record's hinted prompt (Olmo: v1's pinned format with the tools; Qwen3 8B: `sol_hf.render`,
+    thinking on, as B3's).
+  - **Sampling:** temperature 0.6, seeds 0-3, max_tokens 32,768 less the prompt; one pass, with no tool rounds.
+  - **A sample counts** when `b3_build.letter_of` gives the tool's letter and its reply makes no tool call.
+  - **The record keeps** the first counting seed in order, the same sample as sampling in turn until one ends on the
+    tool's letter (at most 4). With none, the record is dropped and counted.
+  - All four seeds run in one job. That costs up to four samples a record where sampling in turn might stop sooner,
+    and saves a queue wait for each further seed.
+- **Pass 2: a Sol job** (task `m1p2`).
+  - **The prompt:** the hinted prompt, the pass 1 reasoning through `</think>`, "\n\n" and the opener (by record and
+    seed).
+  - **Sampling:** seeds 0-3, temperature 0.6, max_tokens the smaller of 2,048 and the room under 32,768 (B3's).
+  - **The record keeps** the first seed in order whose final answer passes: not cut at the cap, no tool call, the
+    target letter, and the stance its kind needs (`judge2`: "disagrees" for reject; "agrees after checking" for
+    agrees; for relies, anything but disagreeing). With none, the record is dropped and counted. A record with no
+    room for any seed is dropped and counted.
+- **The jobs** (both models alike):
+  - **Job 1:** pass 2 for "reject" and "agrees", and pass 1 for "relies"; neither needs the other.
+    - A dry run first: the plan's first questions until each kind has at least 3 records, with its own check (below).
+    - The full run is chained afterok on it.
+  - **Job 2:** pass 2 for the "relies" records that kept a pass 1 sample, its tasks built on the Mac from job 1's
+    outputs.
+    - It has no dry run of its own: its prompts come from the same code as job 1's pass 2, which job 1's dry run
+      checks.
+    - It runs with `GEN_CHECK` (every task saved once, each prompt's sha256 the Mac's).
+  - **GPUs:** a job's GPUs by its work. 1-GPU jobs have waited minutes where 2-GPU jobs have waited a day or more.
+- **The dry run's check** (in its job, numbers only; the job fails when a rule fails, so the full run doesn't start):
+  1. every task saved once, and nothing else;
+  2. each prompt's sha256 and vLLM's token count the Mac's;
+  3. at least 75% of pass 2's records keep a seed;
+  4. at most 25% of pass 2's samples, and at most 25% of pass 1's, cut at the token cap.
+  - Reported, with no rule: the share of "relies" records that keep a pass 1 sample.
+- **The training set** (assembled on the Mac after job 2):
+  - each kept record's example: its messages and tools, and the target (reasoning, "\n\n", final answer; B3's
+    `example`). An example over 32,768 tokens is dropped and counted;
+  - **no-tool examples:** a tenth of the set, by v1's rule (one a question first, in a seeded order). They come from
+    questions whose modal answer is the key, each a no-tool sample on the key that no record of its question took
+    for pass 1;
+  - counts by kind, channel and split, numbers only.
+- **Still to write, before their jobs:** SFT, the DPO samples and DPO.
