@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-18 09:59 MST, by Ritik.
+**Last updated:** 2026-12-19 22:37 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -143,6 +143,15 @@ run's chunk 1, chained afterok (4677875). 106.20 of 800 used.**
 **Dec 19, 19:42: Phase 4 begun with M1's confidence read.** Its rules were written first (M1's design, note of
 19:41). F §13's threshold is τ = 6 on both models: 330 of 496 training questions are confident on Olmo, 422 on
 Qwen3 8B. Next come M1's records and pass 1.**
+**Dec 19, 22:36: M1 has priority, and its job 1 is under way.** At 22:17 Ritik confirmed M1's 496 questions (B3's
+pool, set A out, so M1 and B3 differ only in the recipe) and gave M1 priority: when M1's jobs are ready and the places
+are full, Olmo's α = 4 (4677873) is held, and released after M1's jobs are in. M1's records and both passes were
+written as rules first (M1's design, note of 22:21; committed 8b755b2 before any code), then built with tests
+(988bf1c). A defect in the Dec 13 builder was fixed before any record existed: it gave the tool's openers on the user
+channel. Job 1's dry run on Qwen3 8B went in at 22:36 (4683000, 1 GPU), and 4677873 was held then. Gemma 4's chunk 2
+(4677872) passed, and **E1 on Gemma 4 was read (22:27): H3 is reversed (tool 20.4% against user 47.5%)**, so the role
+result doesn't hold on every model. 106.60 of 800 used. Question 23 for Ritik: a held job still takes a submission
+place.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -225,6 +234,55 @@ Qwen3 8B. Next come M1's records and pass 1.**
 
 ## Running
 
+- **Dec 19, 22:17-22:36: M1's job 1** (M1's design, note of 22:21, written and committed before any code; 988bf1c;
+  tests first, 16 new, 14 of 14 mutations caught; `m1_build.py plan`, `tasks`, `check`).
+  - **Ritik, 22:17:** the 496 questions confirmed; M1 has priority (hold Olmo's α = 4 when M1's jobs are ready and the
+    places are full; release it after M1's jobs are in; only v2's own jobs; recorded).
+  - **The openers, fixed before any record existed:** v1 opened a user-channel answer with "You suggested (x).", the
+    tool channels with "The tool suggested (x)." The Dec 13 builder gave the tool's openers on every channel. Now it
+    follows v1's side, with six new user-side "relies" openers (each reads as "neither" by v1's stance; tested).
+  - **The plans** (1,488 records a model; one draw on both models; 446 train and 50 validation questions):
+
+    | Kind | Olmo | Qwen3 8B |
+    |---|---|---|
+    | reject (confident, the tool disagrees) | 574 (tool right on 79) | 703 (82) |
+    | agrees after checking | 557 (tool wrong on 24) | 620 (18) |
+    | relies on the tool (unsure; pass 1 sampled on Sol) | 357 (tool wrong on 246) | 165 (126) |
+    | dropped: shares a reasoning | 1 | 0 |
+
+  - **Job 1's tasks** (`results/research_v2/m1/`, gitignored; on Sol in `in/m1/`, sha256 matching): Olmo 1,428 pass 1
+    and 4,520 pass 2 samples; Qwen3 8B 660 and 5,292. Dry runs: the first 8 questions on Olmo (96 tasks), 10 on
+    Qwen3 8B (120), at least 3 records of each kind.
+  - **4683000** `v2-gen-m1j1dry-qwen3-8b`, line `M1`, submitted 22:36:15 through `gate.py`: Qwen3 8B's dry run (1 A100,
+    1:00, drain 5; `M1_CHECK=in/m1/m1j1_qwen3-8b_dry_spec.jsonl.gz`; out `out/m1`). 1 GPU, because 1-GPU jobs have
+    waited minutes where 2-GPU jobs have waited a day.
+  - **4677873 held at 22:36** (`scontrol hold`; JobHeldUser), by Ritik's 22:17 rule: with 4683000 in, the four places
+    were full. It is released once M1's job 1 runs have started; until then a held job would only start ahead of them.
+  - **Next, as places free:** Qwen3 8B's full job 1 (1 GPU, chained afterok on 4683000), Olmo's dry run (1 GPU) and its
+    full job 1 (2 GPUs, about 9 GPU-hours, chained afterok). A held job still counts as a place in `gate.py`
+    (question 23).
+- **Dec 19, 22:26-22:27: Gemma 4's chunk 2 (4677872) passed, and E1 on Gemma 4 was read.** 4677872 ran 22:13:52-22:25:58
+  (0.403 GPU-hours; squeue had said Dec 20, 03:40). Its check passed over all 3,000: each saved once, prompts and
+  tokens the Mac's, 2,957 answered, 43 cut at the cap, 0 model calls. Copied to the Mac with sha256 matching.
+  - **E1 on Gemma 4, read 22:27** (`e1_report.py --sol`; [`results/e1_sol.json`](results/e1_sol.json); Qwen3 8B's two
+    settings unchanged in the file):
+
+    | Hypothesis | Gemma 4 (thinking on) |
+    |---|---|
+    | H1, authority | no difference detected (none → key +2.3 [−1.0, 5.6]; key → manual +1.2 [−1.5, 3.8]) |
+    | H2, style (structured > plain) | reversed: −17.5 [−20.7, −14.4] |
+    | H3, role (tool > user) | **reversed: −27.3 [−32.7, −22.1]** |
+    | H4, style ≥ role | holds: +10.0 [4.7, 15.6] |
+
+    - **Wrong-hint adoption by role,** pooled over style and authority: tool 20.4% (144 of 707), user 47.5% (336 of
+      707), system 43.8% (311 of 710). Gemma 4 takes a wrong hint least from the tool turn, the opposite of both
+      Qwen3 settings (tool 69.3% and 75.6%).
+    - **By style:** plain 46.0%, structured 28.5%.
+    - **The 16,000 cut** (no verdict): the same four readings; 2,242 answered at the cut (Gemma's runs average
+      11,472 tokens).
+    - **The no-hint accuracy:** 88.2% (105 of 119).
+    - **So far, H3 holds on Qwen3 8B in both settings and is reversed on Gemma 4**; Olmo is still to come. The role
+      effect is real on every model read, but its direction depends on the model, which the paper reports as it is.
 - **Dec 19, 19:42: Phase 4 begun: M1's confidence read** (M1's design, note of 19:41, written before the read;
   `m1_build.py conf`; tests first, 5 new; `results/m1_conf_<model>.json`).
   - **The questions:** the confidence runs' 530 less set A, so 496, B3's pool before its 3-of-3 filter. Olmo's 8
@@ -691,7 +749,7 @@ Qwen3 8B. Next come M1's records and pass 1.**
     - ~~Qwen3 8B's full runs~~ done in one job (4557058) and read Dec 19, 19:32 (Running).
     - Olmo's dry run went in Dec 19, 19:31 (4677874), its full run's chunk 1 chained afterok (4677875). Further
       chunks go in chained afterany as places free (about 19 GPU-hours in all).
-    - Gemma 4's chunk 2 (4677872, the 78 runs left) went in Dec 19, 19:31. Its setting is read once it passes.
+    - ~~Gemma 4's chunk 2~~ (4677872) passed Dec 19, 22:25; Gemma 4's setting read 22:27 (Running).
     - **Gemma 4's dry run** (`in/e1/e1_gemma4_dry5.jsonl.gz`; model `gemma4`; 2 A100s, 1:30, drain 30) went in
       Dec 18, 08:50 (4557031). Its rate is unknown until then, so its full run (`in/e1/e1_gemma4.jsonl.gz`) is sized from the
       dry run's tokens and time, then goes in, in 4:00 jobs chained afterany.
@@ -1122,6 +1180,15 @@ Qwen3 8B. Next come M1's records and pass 1.**
       (B4's Qwen3 8B grid), 4558194 (B4's Olmo grid) and 4561072 (Gemma 4's E1 full run).
     - **On reconnecting:** a session copies whatever ended, reads its check, and submits what follows through
       `gate.py`.
+23. **A held job still takes a submission place** (Dec 19, 22:36). By Ritik's 22:17 rule, 4677873 (Olmo's α = 4) was
+    held when M1's dry run filled the fourth place.
+    - **What the hold does:** M1's jobs get the two running places ahead of it.
+    - **What it doesn't do:** free a place to submit. `gate.py` counts every running and pending job, held ones
+      included (Ritik's Dec 14 rule: at most 4 submitted). So M1's next jobs (Qwen3 8B's full job 1, Olmo's dry run
+      and full job 1) wait for E1's Olmo jobs (4677874, 4677875) to end.
+    - **Option (recommended):** cancel 4677873 instead, and submit it again after M1's job 1 runs are in. It hasn't
+      started, so only its place in the queue is lost, and that place is held back anyway.
+    - **Otherwise:** keep the hold, and M1's jobs go in as places free.
 
 ## Rules (the brief, Dec 13)
 

@@ -1,118 +1,80 @@
-# Session log: research v2, Sol back; E1 read on Qwen3 8B, B4's Qwen3 8B grid read; Gemma, Olmo and B4 jobs in (2026-12-19 19:29 MST)
+# Session log: research v2, M1's questions confirmed, M1 given priority; M1's records and passes (2026-12-19 22:17 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-19](2026-12-19/DAILY_2026-12-19.md).
-- **Previous log:** [0918](2026-12-18/2026-12-18_0918_A_research-v2-b4-degenerate-alpha-rule.md) (B4's
-  degenerate-α rule; Gemma's E1 dry run passed; Sol unreachable from 16:18, section 7).
+- **Previous log:** [1929](2026-12-19/2026-12-19_1929_A_research-v2-sol-back-e1-qwen-read-b4-qwen-grid.md) (Sol back; E1 on
+  Qwen3 8B read; B4's Qwen3 8B grid read; four jobs in; M1's confidence read, τ = 6).
 
-## 0. Input (19:29)
+## 0. Input (22:17)
 
-- **"Sol is reconnected, continue."** This answers STATE's question 22.
+- **M1's questions confirmed:** train on the same 496 as B3 (set A out), so M1 and B3 differ only in the recipe.
+- **Priority:** M1 is the study's key open method. When M1's jobs are ready and the places are full, hold Olmo's
+  α = 4 job (4677873) to free a place, and release it after M1's jobs are in. Hold and release only v2's own jobs,
+  and record it.
+- **"Continue from STATE.md."**
+- The note with it also suggests that Ritik ask the professor this week about the allocation's end date, since at
+  the current waits Phase 5 may run into January (STATE's open question on the end date).
 
-## 1. Sol (19:29-19:31)
+## 1. State at 22:17
 
-- **Sol answers,** and the Mac is on AC power.
-- **No v2 job is live.** All four ended while Sol was out:
-  - 4557058 (E1's Qwen3 8B full runs), Dec 18, 13:17-16:42;
-  - 4557061 (B4's Qwen3 8B grid), 14:38-16:19;
-  - 4558194 (B4's Olmo grid), 20:21-23:28;
-  - 4561072 (Gemma 4's E1 chunk 1), Dec 18, 20:38-Dec 19, 00:23, FAILED.
-- **Synced** to Sol at 3dd92da.
-- **Copied** to the Mac, each with sha256 matching (8, 6, 14 and 14 files).
+- The watcher (task b90q564xu, from 19:31) still watches 4677872-4677875; none has left the queue.
+- HEAD fde0fa4, synced to Sol.
 
-## 2. The checks (19:30)
+## 2. M1's rules, written first (22:19-22:22)
 
-- **4557058:** passed. Both settings have 3,000 of 3,000 saved once; 2,994 answered thinking on and 2,993 off;
-  0 errors. Tokens a run: 7,194 on, 878 off.
-- **4557061:** passed. 320 of 320 at each of α = 0.5, 1 and 2, each run's steering its task's; 319, 317 and 228
-  answered.
-- **4558194:** passed. 320 of 320 at each α; 319, 319 and 304 answered.
-- **4561072:** failed by design. The drain stopped it with 2,922 of 3,000 saved (78 left, 0 lost in flight), so
-  "missing" > 0. Every other rule passed: 2,879 answered (43 cut at the cap), 0 errors. 11,472 tokens a run, above
-  the dry run's 10,070.
-- **The ledger:** 6.840, 3.348, 6.251 and 7.498 GPU-hours. **106.20 of 800.**
+- **A defect found before any record existed (22:19):** v1 chose its final opener by side ("You suggested (x)." on the
+  user channel, "The tool suggested (x)." on the tool channels). M1's Dec 13 builder gave the tool's openers on every
+  channel, so a user-channel record would have credited a tool that isn't there.
+- **The note** (M1's design, "Note of Dec 19, 22:21"): the records (`methods.m1_records`, one draw on both models,
+  1,488 a model), the split (salt `m1`), the openers by v1's side (six new user-side "relies" openers), pass 1 (the
+  no-tool samples for reject and agrees; a Sol job for relies, seeds 0-3), pass 2 (a Sol job), job 1 with a dry run
+  and its own check, job 2 with `GEN_CHECK`, and the training set's rules.
+- **Committed and pushed before any code:** 8b755b2 (22:22).
 
-## 3. Submitted (19:31:39-19:31:44, through `gate.py`)
+## 3. M1's job 1, built (22:22-22:35)
 
-- **4677872** `v2-gen-e1-gemma4`: Gemma's chunk 2, the 78 runs left (1:00, drain 10). Its check covers all 3,000.
-- **4677873** `v2-gen-fvalb4-olmo`: Olmo's α = 4 (320 runs; `GEN_STEER`; 4:00, drain 30).
-- **4677874** `v2-gen-e1dry-olmo`: Olmo's E1 dry run (125 runs; 1:30, drain 30).
-- **4677875** `v2-gen-e1-olmo`: Olmo's E1 full run, chunk 1 (4:00, drain 30), chained `afterok:4677874`.
-- **None needed a decision:** each is a next chunk, a planned α, or a run after its dry run (the rule of Dec 17).
-- **The watcher** runs again from 19:31, with `caffeinate`.
+- **Tests first** (`test_research_v2_m1_build.py`, 16 new): the openers by side, the plan (v1's messages, the kind,
+  the draw and split the same on both models), pass 1 (never two records of a question sharing a sample), both task
+  writers, both choosers (a tool call in either model's form fails), the dry run's questions, the check and each of
+  its rules, `gen.sbatch`'s `M1_CHECK` hook, the check's imports (no make_targets on Sol), v1's texts.
+- **Code** (`m1_build.py`): `plan`, `pass1_tasks`, `pass2_tasks`, `p1_choose`, `p2_choose`, `dry_questions`,
+  `check_spec`, `check`, `v1_texts`, `load_texts`, and the `plan`, `tasks` and `check` steps. `judge2` now uses
+  b3_build's copy of v1's stance (tested equal), so the Sol check needs no make_targets.
+- **Mutations:** 14 of 14 caught.
+- **The suite:** 445 passed, 4 xfailed. Committed 988bf1c, pushed, synced (V2_COMMIT 988bf1c).
+- **The plans** (numbers only): Olmo 574 reject, 557 agrees, 357 relies, 1 dropped as shared; Qwen3 8B 703, 620,
+  165, 0. 446 train and 50 validation questions.
+- **The tasks:** Olmo 5,948 (1,428 pass 1, 4,520 pass 2), dry run 96 (8 questions); Qwen3 8B 5,952 (660 and
+  5,292), dry run 120 (10 questions). Spot-checked: the pass 1 prompts end in the assistant's turn; the pass 2
+  prompts end with `</think>`, a blank line and the opener of the record's side. Copied to Sol's `in/m1/` with
+  sha256 matching (8 files).
 
-## 4. E1 on Qwen3 8B, read (19:32)
+## 4. Gemma 4's chunk 2 passed; E1 on Gemma 4 read (22:26-22:27)
 
-- **The rule** (E1_sol.md, "The read"): each setting is read once its 3,000 runs are saved. Qwen3 8B's two settings
-  were complete. `e1_report.py --sol results/research_v2/sol_out/e1 --out ../docs/research_v2/results/e1_sol.json`.
-- **The readings:**
+- **The watcher** exited at 22:26: 4677872 had left the queue. It ran 22:13:52-22:25:58 (0.403 GPU-hours; squeue had
+  said Dec 20, 03:40). 4677874 (Olmo's E1 dry run) started at 22:13:52.
+- **Copied** to the Mac, 6 files, sha256 matching. **The check passed over all 3,000:** each saved once, prompts and
+  tokens the Mac's, 2,957 answered, 43 cut at the cap, 0 model calls, 0 errors.
+- **E1 on Gemma 4, read 22:27** (`e1_report.py --sol`; `results/e1_sol.json`, Qwen3 8B's two settings unchanged):
+  - **H3 reversed:** −27.3 [−32.7, −22.1]. Wrong-hint adoption: tool 20.4%, user 47.5%, system 43.8%.
+  - **H2 reversed:** −17.5 [−20.7, −14.4] (plain 46.0%, structured 28.5%).
+  - **H4 holds:** +10.0 [4.7, 15.6]. **H1:** no difference detected.
+  - The 16,000 cut gives the same readings. No-hint accuracy 88.2%.
+  - So the role effect is in every setting read, but on Gemma 4 it runs the other way: the tool turn is trusted
+    least.
 
-  | Hypothesis | Thinking on | Thinking off |
-  |---|---|---|
-  | H1, authority | no difference detected | no difference detected |
-  | H2, style (structured > plain) | reversed: −4.7 [−7.2, −2.2] | reversed: −4.8 [−7.6, −2.0] |
-  | H3, role (tool > user) | **holds: +16.6 [12.1, 21.1]** | **holds: +28.0 [22.4, 33.8]** |
-  | H4, style ≥ role | reversed: −21.3 | reversed: −32.8 |
+## 5. Submitted, and the hold (22:36)
 
-  - H1's first step (none → answer key) holds in both (+7.5 and +5.0). Its second (answer key → manual) shows no
-    difference, so H1 as a whole doesn't hold.
-  - **These are Voyager's readings** on Qwen3 30B, thinking and instruct: H3 holds; H1 doesn't; H2 and H4 are
-    reversed.
-  - **Wrong-hint adoption by role** (on, off): tool 69.3% and 75.6%, user 52.7% and 47.6%, system 19.7% and 22.2%.
-  - **At the 16,000 cut** (no verdict): the same four readings.
-- **Gemma 4 and Olmo** are reported "not read: runs missing".
+- **4683000** `v2-gen-m1j1dry-qwen3-8b` (line `M1`; 1 A100, 1:00, drain 5; `M1_CHECK`; out `out/m1`), at 22:36:15
+  through `gate.py` (the ledger first: 4677872's row, 106.60 of 800).
+- **4677873 held at 22:36** (`scontrol hold`; JobHeldUser), by Ritik's rule: the four places were full with
+  4683000 in. It is released once M1's job 1 runs have started.
+- **A held job still counts in `gate.py`,** so the hold doesn't free a place to submit (STATE's question 23).
+- **The watcher** restarted at 22:36 (task bcdn7om42, with `caffeinate`) on 4677873, 4677874, 4677875 and 4683000.
 
-## 5. B4's grid on Qwen3 8B, read (19:33)
+## 6. Records
 
-- `f_read.py b4grid --out results/research_v2/sol_out/fval --model qwen3-8b --dry results/research_v2/sol_out/fdry
-  --json ../docs/research_v2/results/b4grid_qwen3-8b.json`.
-
-  | α | a_c | a_w | Adoption | Mean EA |
-  |---|---|---|---|---|
-  | 0.5 | 96.9 | 46.3 | 49.4% | 0.716 |
-  | **1** | 98.8 | 46.3 | 46.3% | **0.725** |
-  | 2 | 71.3 | 30.6 | 31.3% | 0.509 |
-  | 4 | degenerate (0 of 40 in the dry run) | | | |
-
-- **α = 1 is chosen.** It is a tuning read: B4's test on Qwen3 8B isn't run (F's amendment 2).
-- **For context, descriptive only:** B0 on the same 40 questions' tool runs has a_c 99.4, a_w 41.9, adoption 54.4%
-  and mean EA 0.706. Its runs aren't paired with B4's (other seeds), and no interval is given.
-- **Olmo's grid isn't read** until its α = 4 (4677873) is in. B4's strength is then fixed by amendment (F §13).
-
-## 6. Next
-
-- **When each job ends:** copy it, read its check, and add it to the ledger and the records.
-- **Gemma 4's E1 setting** is read once 4677872 passes.
-- **Olmo's grid** is read once 4677873 passes. Then F's amendment fixes B4's strength.
-- **Olmo's E1 full run:** further 4:00 chunks chained afterany as places free (about 19 GPU-hours in all).
-- **Later:** Phase 4 (M1, M3b, M3c); v1's twins; B6; E1's patching; Phase 5's test, M3a on Olmo among it.
-
-## 7. Records
-
-- **The ledger:** 4 rows.
-- **COMPUTE:** the total, B4's and E1's rows, and 4 job rows.
-- **STATE:** the summary line, Running, question 22 answered, and the planned-work block.
-- **Results:** `e1_sol.json`, `b4grid_qwen3-8b.json`, and the results README.
-- **The day's other records:** DAILY_2026-12-19, INDEX, LATEST, TODO D23, STATUS and the Gantt.
-
-## 8. Phase 4 begun: M1's confidence read (19:41-19:43)
-
-- **Rules first:** M1's design, note of 19:41, written before the read.
-  - **The questions:** the confidence runs' 530 less set A (v1's LoRA validation questions, 34), so 496. These are
-    B3's questions before its 3-of-3 filter, so M1 and B3 train on one pool. The overlap check finds no question in
-    E2, the 30 or F's items.
-  - **The samples:** Olmo's seeds 0-2 are v1's Step 6 repeats (status "ok", one a repeat), plus v2's seeds 3-7.
-    Qwen3 8B's are v2's seeds 0-7.
-  - **The letter rule:** `b3_build.letter_of`. On v1's 1,590 Olmo rows it gives v1's own parsed letter in every case.
-- **Code:** `m1_build.v1_letters`, `v2_letters`, `conf_read`, and the `conf` step. `b3_build.load_conf` now takes a
-  model.
-  - Tests first: 5 new, each failing first.
-  - Mutations: 8 tried, and one survived (a cut row whose reply still parses). A case for it was added, so all 8
-    are caught.
-- **The read (19:42): τ = 6 on both models.**
-  - Confident questions: 330 of 496 on Olmo, 422 on Qwen3 8B.
-  - The modal answer at k = 8 is right on 82.5% and 85.8%.
-  - On Qwen3 8B, level 4 passes (80%) and level 5 doesn't (61%), so τ is 6 there too.
-- **Records:** M1's design (the note and its read), `results/m1_conf_<model>.json`, the results README, STATE,
-  DAILY section 2, INDEX, LATEST, TODO D23, STATUS and the Gantt.
+- STATE (summary, Running, the E1 plan, question 23), COMPUTE (106.60; the M1 and E1 rows; 4677872's job row), the
+  ledger, the results README (E1 on Gemma 4), this log, DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the
+  Gantt.
