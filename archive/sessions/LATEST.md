@@ -423,3 +423,18 @@
 ## 34. Records
 
 - STATE (summary, Running, question 25), this log, DAILY section 4, INDEX, LATEST, TODO D23, STATUS and the Gantt.
+
+## 35. The queue's waits and the calendar (00:41-00:47)
+
+- **STATE's experiments table** brought up to date (F's row still said "no run").
+- **The waits** (sacct, Dec 15-19, eligible to start): 1-GPU generation jobs a median 0.8 hours (10 jobs), 2-GPU
+  jobs 5.6 (21 jobs, up to 21.4). The 2-GPU jobs pending now are estimated at about 36 hours.
+- **The partition at 00:46:** every A100 in use but 2 on one node, already planned for a pending job. So reshaping
+  the pending jobs to 1 GPU wouldn't start them sooner today. Kept as a note for later jobs' shapes.
+- **4677873 stays held:** STATE's rule is to release it once M1's job 1 runs have started, so it can't start ahead
+  of them.
+- **E2 not started:** its runner needs its wordings, v1's Track C reviewer prompts and a check that Voyager serves
+  Olmo 3.1 32B. The calendar may not hold it.
+- **Question 26 for Ritik:** about 380 GPU-hours left run to about Jan 1 at the median waits, far longer at today's.
+  Cut E2 now (recommended), or build it while the queue waits.
+- **Records:** STATE, this log, DAILY, INDEX, LATEST, TODO, STATUS and the Gantt.

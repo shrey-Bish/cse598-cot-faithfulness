@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-20 00:40 MST, by Ritik.
+**Last updated:** 2026-12-20 00:47 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -325,6 +325,16 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
     long before Phase 5. The steps that need no decision are chained afterok as each is ready.
     - **At Dec 20, 00:10:** 4677875 Dec 21, 21:40; 4683115 21:45; 4684042 22:30; 4677873 held; still none running.
     - **At Dec 20, 00:39:** 4677875 Dec 22, 12:05; 4683115 12:10; 4684042 12:15; 4677873 held. All slid about 14 hours.
+    - **The waits so far** (sacct, Dec 15-19, from each job's eligible time to its start; read 00:46):
+      - 1-GPU generation jobs: median 0.8 hours (10 jobs, at most 2.8);
+      - 2-GPU jobs: median 5.6 hours (21 jobs, 0.9 to 21.4).
+      - Both of M1's 1-GPU dry runs started at once on Dec 19. The 2-GPU jobs pending now are estimated at about 36
+        hours.
+      - At 00:46 the public partition's A100s were all in use (one node had 2 free, already planned for a pending
+        job), so a 1-GPU job wouldn't start at once either.
+      - **For later jobs' shapes:** a 1-GPU job has waited far less, but two running places then hold 2 GPUs, not 4.
+        So 1 GPU suits short steps (dry runs, M1's job 2, E1's patching, M3c's runs), and 2 GPUs the long
+        generation jobs.
   - **M3b** (M3's design, note of 23:22; 6458f94): `m3b_build.py` (`plan`, `tasks`, `tasks2`, `assemble`), its dry
     run checked by `M1_CHECK` (the check reads the tasks its spec names). Job 1's files are on Sol in `in/m3b/` (Olmo
     4,652 tasks, dry 76; Qwen3 8B 5,172, dry 84; sha256 matching). Next, when places free after M1's jobs: each
@@ -1332,6 +1342,29 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
     - v1's cuts (i) and (ii), H5 at (ii), each contrast's two cells pooled.
     - **If you'd rather:** a different role for the style-only contrast (the tool turn), or H5 read per cell. Say so
       before Qwen3 8B's dry run goes in, and a new amendment replaces 6.
+26. **The calendar no longer fits PLAN's Phase 5 end (Dec 24-29); should E2 be cut now?** (Dec 20, 00:47; a rough
+    projection, for the allocation question, 7.)
+    - **Work left, roughly 380 GPU-hours:**
+      - M1, about 64;
+      - M3b, about 27;
+      - M3c's grid, about 45 at the plan's HF rate, before its dry runs measure it;
+      - Olmo's E1, about 19;
+      - E1's patching, about 6;
+      - Olmo's α = 4, about 8;
+      - F's test: the baselines about 113, plus the methods that pass;
+      - E2 on top of that.
+    - **What limits it:** the QoS runs 2 jobs at once and 960 GPU-minutes (two 2-GPU 4-hour jobs). Running all day,
+      that is about 96 GPU-hours a day.
+    - **The waits seen** (above, "The waits so far"): with a 2-GPU job's median wait of 5.6 hours, the GPUs run about
+      40% of the time, about 40 GPU-hours a day. The work left then ends about Jan 1, with M1's verdict about Dec 27
+      (about 11 jobs in sequence).
+    - **At today's estimates** (about 36 hours a job), it runs far into January.
+    - **Option (recommended):** cut E2 now, as PLAN §4's cuts would next. Its runner isn't written (its scoring,
+      corruption and items are), so nothing built is lost. E2's reading (b) could come back as a labelled follow-up
+      if time remains.
+    - **Otherwise:** keep E2, and I write its runner (wordings, the reviewers from v1's Track C prompts, a check that
+      Voyager serves Olmo 3.1 32B) while the queue waits.
+    - **Either way, the professor's answer on the allocation's end decides** how much of Phase 5 fits.
 
 ## Rules (the brief, Dec 13)
 
@@ -1382,7 +1415,7 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
 
 | | What | Status |
 |---|---|---|
-| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1); runs and read coded; no run |
-| E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); Voyager's two settings read Dec 15 (H3 holds in both; H1 no; H2, H4 reversed); Sol's four in Phase 3 |
+| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1). Validation (Phase 3): B0, B1, B3 read on both models; M3a passes on Olmo, fails on Qwen3 8B; M4 fails on both; M5 fails on both; B4's grid read on Qwen3 8B (α = 1), Olmo's waits (4677873 held). Phase 4: M1's job 1 queued on both models; M3b's and M3c's code and dry-run files ready; M2 not run (budget cut 1). Phase 5 (the test, read once) waits for every verdict |
+| E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); Voyager's two settings read Dec 15 (H3 holds in both; H1 no; H2, H4 reversed); Qwen3 8B's two settings read Dec 19 (H3 holds in both); Gemma 4 read Dec 19 (H3 reversed); Olmo's full run queued (4677875); patching's rules (amendment 6), code and Qwen3 8B's 16 (amendment 7) ready, no patching run |
 | E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); no run |
 | E5 | the disclosure judge against Ritik's labels and a second labeller | pre-registered Dec 13; needs question 4 (labeller 2); no run |
