@@ -105,8 +105,10 @@ tokens, l). Before layer 0 the restoration is 1.
 
 **H5, per model, at cut (ii):**
 - **A contrast's drops** come from its two cells' usable cuts (ii) together.
-- **Per layer, the mean drop:** each question's mean over its cuts, then the mean over questions, as v1's
-  `clustered`.
+- **Per layer, the mean drop:** the mean over the contrast's usable cuts, as v1's `clustered` (every cut's value
+  pooled; its interval resamples questions). *Corrected Dec 20, 00:30, before any code ran: this line first said
+  each question's mean, then the mean over questions, which isn't what `clustered` does. When every question has the
+  same number of usable cuts, the two agree.*
 - **Its three largest layer drops** are v1's `qwen8b_mech.top_layers`: the 3 largest means, a tie to the lower layer.
 - **A contrast holds** when at least two of the model's readout layers are among its three (Olmo 15, 19, 23; Qwen3 8B
   21, 22, 29).

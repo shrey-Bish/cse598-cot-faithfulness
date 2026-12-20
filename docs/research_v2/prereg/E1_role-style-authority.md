@@ -248,3 +248,16 @@ cut, and how a contrast's drops are read. They are fixed in [`designs/E1_patchin
   Qwen3 8B's count of questions followed in every cell was looked at (45 to 56 of 120), and nothing else.
 
 No hypothesis, metric or reading rule of §3 or §5 changes.
+
+**7. Dec 20, 00:39 MST, before any patching job: Qwen3 8B's 16 patching questions, by amendment 6's rule.** 46 of
+the 120 questions are followed (answered and adopted) in all three cells. The first 16 in the seeded order are 1355,
+1565, 12047, 4629, 1706, 11425, 1624, 1535, 11913, 3853, 4559, 871, 9396, 9091, 1463 and 9871.
+- **Their 48 runs:** each has one round and closes its reasoning.
+- **The hint:** found once in every prompt (6 tokens plain, 17 to 19 structured; the letter is one token).
+- **The own letter:** the no-hint run's in all 48.
+- **The clean prompts:** the own letter gives an equal-length clean prompt in all 48, at an empty cut and at the
+  whole reasoning.
+- **The cases file** (`e1_patch.py cases`, ids and letters only) has sha256 `012eced95a8d…f842`.
+- Olmo's 16 come here after its E1 is read.
+
+No hypothesis, metric or reading rule changes.
