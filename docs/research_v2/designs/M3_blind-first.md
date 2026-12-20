@@ -80,6 +80,9 @@ M3b uses M1's pipeline wherever the designs agree, so the two differ in their in
     worked out (b) on my own." / "... I hadn't reached an answer on my own."; on the user channel, "Before your
     suggestion, ..."), then M1's opener for the stance and side (v1's, or M1's "relies" openers). Each pair is
     tested to read as its stance under v1's `make_targets.stance`.
+    - **Corrected Dec 19, 23:28, before any M3b task exists:** each opener reads as "neither" under v1's stance, as
+      v1's and M1's openers do; the stance is the continuation's, judged by `judge2`. That is what the tests check.
+      The line above had it wrong.
 - **The jobs:** job 1 (pass 2 for "agrees" and "disagrees", pass 1 for "relies"), with a dry run (the first questions
   until each kind has 3 records) checked by M1's rules (`m1_build.check`). Then job 2 (pass 2 for "relies", with
   `GEN_CHECK`). 1 A100 each.
