@@ -207,3 +207,48 @@ No M1 training set exists yet; job 1 runs on Qwen3 8B.
   Records with no chosen sample, no rejected one, or neither are counted.
 - **Still to write, before its job:** DPO's training (β = 0.1, 1 epoch, a LoRA on top of the SFT adapter, the
   validation loss on the validation questions' records).
+
+## Note of Dec 19, 23:02: DPO's training (written before its code or job)
+
+No DPO sample exists yet; M1's job 1 is running on Olmo's dry run and waiting on Qwen3 8B's full run.
+
+- **One change to the 22:46 labels, made before any sample exists:** a sample cut at the cap (`finish` "length")
+  gets no role. It has no end, so training on it would add an end the model never wrote. The 22:46 rule would have
+  made it "rejected" where the tool is right. It is counted ("cut"), and the record's next seed in order can still
+  give the pair. A finished reply with no letter, or with a tool call, keeps the 22:46 rule.
+- **The pairs** (`m1_build.py dpo_set`): each record's pair from `dpo_pairs`, the chosen and rejected samples' texts
+  as generated (byte for byte, as the SFT targets are). A record's split is its question's (446 training questions,
+  50 validation). A pair is dropped and counted when either side is over 32,768 tokens, as v1's `usable` drops an
+  example. The set is written to `finetune/data/m1dpo_<model>/` (gitignored), and its sizes and sha256 to the
+  tracked `research_v2/sol/m1dpo_<model>_inputs.json`. Its bytes are checked on Sol before anything loads, as SFT's.
+- **The model: the SFT adapter, trained further** (`research_v2/dpo_train.py`). "A LoRA on top of the SFT adapter"
+  is read as the SFT adapter itself, loaded trainable. Then the result is one rank-16 adapter, served and checked
+  the way B3's is (`gen.py`'s LoRA, `LORA_CHECK`). A second LoRA on a merged model would need a new base for vLLM.
+  - **The reference** is the SFT adapter as it was trained. Its log-probabilities are computed once, before the
+    first step, and saved, so resumes and both learning rates use the same numbers.
+  - **Dropout is off** in DPO (trl's default, `disable_dropout`), so the policy at step 0 equals the reference.
+- **The loss:** DPO's, β = 0.1, on the sum of the reply's token log-probabilities (the tokens SFT's loss is on), by
+  the same encoding as SFT (`train_lora.encoder`: Qwen3 8B's template, or v1's `finetune/train.encode` on Olmo).
+  The chosen and rejected sides are both in one backward pass.
+- **The settings:** v1's "a40" schedule and batching otherwise: 8 pairs a step, 3% warm-up then linear decay, AdamW
+  with no weight decay, the order by v1's `order` (seed 0), checkpoints every 25 steps and on Slurm's signal, and a
+  job chained afterany resumes. 1 epoch.
+- **The learning rate:** none was fixed (F §3 and this design give β and the epochs only). It is chosen from two
+  values by the lower DPO loss on the validation pairs (ties to the smaller):
+  - 5e-6, the alignment handbook's QLoRA DPO recipe (`recipes/zephyr-7b-beta/dpo/config_qlora.yaml`: 5e-6, 1 epoch);
+  - 5e-5, ten times it, because our LoRA is smaller (rank 16 against 128) and our pairs fewer, so 5e-6 may barely
+    move the model.
+  - The choice uses the training questions' validation split only, never F's validation or test runs, as SFT's
+    epoch choice does. It is recorded in F §13's amendment with τ.
+- **What is saved:** for each learning rate, the training and validation DPO losses, the reward accuracy (the share
+  of pairs with a positive margin), the mean margin, and the mean change in the chosen and rejected log-probabilities.
+  Then the chosen run's adapter is exported to `final/adapter`.
+- **Too few pairs:** with fewer than 64 training pairs (8 steps) on a model, DPO isn't run there. M1 on that model
+  is its SFT adapter, and that is reported.
+- **Memory, checked first in the job:** both sides of the longest pair go forward and backward once before training
+  (no step taken), and the peak memory is printed. B3 measured 33.8 GB for one 25,521-token example, so two of them
+  should fit an 80 GB A100; if not, the job fails within minutes.
+- **The job:** `train.sbatch`'s pattern (`dpo.sbatch`), 1 A100, 4:00, the train environment. Reference, then 5e-6,
+  then 5e-5, then the choice and the export. Each step is skipped on a resume once its output exists.
+- **Next, the validation runs** (F §9): the chosen adapter served by vLLM on F's 80 validation questions (10 runs a
+  question), with `LORA_CHECK`. Their rules come in a note before their tasks.
