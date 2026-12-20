@@ -235,4 +235,57 @@
 
 ## 20. Records
 
+- STATE (summary, Running), this log, DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the Gantt (03a4408).
+
+## 21. The queue, and M3c's engine (23:20-23:22)
+
+- **`squeue --start` at 23:20:** 4677875 Dec 22, 00:55; 4683115 Dec 22, 01:00; 4684042 Dec 22, 01:05. No v2 job
+  running, and even 1-GPU jobs are estimated a day out. Recorded in STATE.
+- **M3c's engine:** its mask hides the tool reply's keys from new tokens for the first K tokens. vLLM's hooks change
+  activations, not attention, so M3c runs on HF as designed. The plan's HF rate (200 tokens/s) needs batched masked
+  generation, and a long context limits the batch. Its runner gets measured by a dry run before the K grid.
+
+## 22. M3b, the rules first (23:22-23:28)
+
+- **M3's design, note of 23:22** (b2e0795; its heading first said 23:24, typed before the clock was read, corrected
+  in dfa6c1d): M1's records and split; the confidence runs' sample 0 as the blind answer; M3a's decision input;
+  `m3b_target`'s kinds; pass 1 a no-tool sample on the key (never shared) or, for "relies", a Sol job on the decision
+  prompt; pass 2 as M1's, its openers naming the blind answer first; jobs 1 and 2 with M1's check; SFT at B3's
+  settings, no DPO; validation as M3a's decision tasks with M3b's adapter.
+- **One line of it was wrong, corrected at 23:28** before any M3b task existed: the openers read as "neither" under
+  v1's stance (as v1's and M1's do), not as their stance. The stance is the continuation's, judged by `judge2`.
+- **Two more times were typed before the clock was read** (the correction's own time, first 23:33, and the M3b note's
+  heading); both were fixed before or right after the commit.
+
+## 23. M3b, the code (23:24-23:31)
+
+- **Tests first** (6 in `test_research_v2_m3b_build.py`, failing first as the module didn't exist; 1 in
+  `test_research_v2_f_tasks.py`, failing first). Then:
+  - `m3b_build.py`: the plan (M1's draw, the blind answer, the decision input, the kinds, pass 1 on the key), the
+    openers, jobs 1 and 2, the dry run's spec, `tasks2` and `assemble`;
+  - `m1_build.py`: its pipeline takes the task names, the opener, the method and pass 1's answer as parameters, with
+    M1's defaults (its 39 tests pass unchanged), and the check step reads the tasks its spec names;
+  - `f_tasks.py` writes M3b: M3a's decision pass with M3b's adapter.
+- **Mutations:** 12 of 13 caught at first. Pass 1 on the modal answer instead of the key survived: in the test data,
+  every question whose blind answer was the key also had the key as its modal answer. One more test question (the
+  blind answer the key, the modal answer not) catches it: 13 of 13. f_tasks 2 of 2.
+- **The suite:** 487 passed, 4 xfailed. Committed 6458f94; Sol synced.
+
+## 24. M3b's plans and task files (23:31-23:33)
+
+| | Olmo | Qwen3 8B |
+|---|---|---|
+| records | 1,176 | 1,297 |
+| dropped: neither source gives the key | 293 (+19 with no blind answer and the tool wrong) | 191 |
+| "agrees" / "disagrees" / "relies" | 453 / 453 / 270 | 572 / 574 / 151 |
+| no blind answer (sample 0 cut) | 8 | 0 |
+| dropped: a shared pass 1 sample | 13 | 4 |
+| job 1: pass 1 + pass 2 tasks | 1,080 + 3,572 | 604 + 4,568 |
+| dry run (8 questions) | 76 tasks | 84 tasks |
+
+- The 8 files (`results/research_v2/m3b/`, gitignored) are on Sol in `in/m3b/`, sha256 matching. They go in when
+  places free, after M1's (Ritik's priority). M3's one line (M3a, M3b, M3c) has 5.31 of its 150 used.
+
+## 25. Records
+
 - STATE (summary, Running), this log, DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the Gantt.

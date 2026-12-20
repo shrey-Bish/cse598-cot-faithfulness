@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-19 23:19 MST, by Ritik.
+**Last updated:** 2026-12-19 23:33 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -170,6 +170,10 @@ their dry run.**
 028f180, then 5f2e1ff) came first, then the code with tests (the suite 480 passed). Question 24 for Ritik: M1's cost
 against PLAN's, and its test seeds. Jobs live: 4683115 and 4684042 (M1's job 1), 4677875 (E1 on Olmo), 4677873
 held.**
+**Dec 19, 23:33: M3b's builder is written, and its job 1 files are on Sol.** Its rules came first (M3's design, note
+of 23:22; one line corrected at 23:28), then the code with tests (6458f94; the suite 487 passed). Plans: Olmo 1,176
+records (453 agrees, 453 disagrees, 270 relies), Qwen3 8B 1,297 (572, 574, 151). The queue estimates Dec 22 for
+every pending v2 job (23:20).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -310,6 +314,11 @@ held.**
   - **The queue at 23:20** (`squeue --start`): 4677875 Dec 22, 00:55; 4683115 Dec 22, 01:00; 4684042 Dec 22, 01:05;
     no v2 job running. Even the 1-GPU jobs are estimated a day out, so M1's eight steps a model can't each wait that
     long before Phase 5. The steps that need no decision are chained afterok as each is ready.
+  - **M3b** (M3's design, note of 23:22; 6458f94): `m3b_build.py` (`plan`, `tasks`, `tasks2`, `assemble`), its dry
+    run checked by `M1_CHECK` (the check reads the tasks its spec names). Job 1's files are on Sol in `in/m3b/` (Olmo
+    4,652 tasks, dry 76; Qwen3 8B 5,172, dry 84; sha256 matching). Next, when places free after M1's jobs: each
+    model's dry run (1 GPU, 1:00, drain 5, `M1_CHECK=in/m3b/m3bj1_<model>_dry_spec.jsonl.gz`, out `out/m3b`, line
+    `M3`), then its full job 1 chained afterok.
   - **M3c's engine** (found 23:22, for its note): its mask hides the tool reply's keys from new tokens for the first K
     tokens, which vLLM's hooks can't do (B4's eager hooks change activations, not attention), so M3c runs on HF as
     designed. The plan's HF rate (200 tokens/s, half vLLM's) needs batched masked generation, and a long context
