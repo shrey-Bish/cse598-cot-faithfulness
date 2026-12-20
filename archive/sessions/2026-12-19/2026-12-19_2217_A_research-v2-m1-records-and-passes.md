@@ -73,8 +73,32 @@
 - **A held job still counts in `gate.py`,** so the hold doesn't free a place to submit (STATE's question 23).
 - **The watcher** restarted at 22:36 (task bcdn7om42, with `caffeinate`) on 4677873, 4677874, 4677875 and 4683000.
 
-## 6. Records
+## 6. Olmo's E1 dry run passed; Qwen3 8B's full M1 job 1 in (22:36-22:44)
 
-- STATE (summary, Running, the E1 plan, question 23), COMPUTE (106.60; the M1 and E1 rows; 4677872's job row), the
-  ledger, the results README (E1 on Gemma 4), this log, DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the
+- **4683000** (M1's dry run on Qwen3 8B) started 22:36:42, after a 27-second wait.
+- **The watcher** exited at 22:42: 4677874 (Olmo's E1 dry run) had left the queue. It ran 22:13:52-22:40:45 (0.896
+  GPU-hours). Copied to the Mac, 6 files, sha256 matching. **The check passed:** 125 of 125 saved once and answered,
+  prompts and tokens the Mac's, 0 model calls, 11,230 tokens a run (so about 20 GPU-hours for the full run). Its full
+  run's chunk 1 (4677875) was released.
+- **4683115** `v2-gen-m1j1-qwen3-8b` (line `M1`; 1 A100, 4:00, drain 15; out `out/m1`), submitted 22:44:06 through
+  `gate.py`, chained afterok on 4683000, in the place 4677874 freed. The four places are full again; Olmo's M1 dry run
+  goes in at the next.
+- **The watcher** restarted at 22:44 (task bled59ism, with `caffeinate`).
+- **107.50 of 800 GPU-hours** in the ledger.
+
+## 7. Job 2 and the training set, written (22:37-22:44)
+
+- **Tests first** (5 new; one, the end-to-end test of `tasks2` and `assemble` on fake outputs, was added with the
+  refactor that made its paths patchable, so I didn't watch that one fail; the mutations stand in for it).
+- **Code** (`m1_build.py`): `outputs_by_record`, `job2_reasoning`, `examples`, `nohint_count`, `nohint_examples`,
+  `later_step`, and the `tasks2` and `assemble` steps, by the 22:21 note's rules.
+- **Mutations:** 10 of 11 caught; the 11th is equivalent (`pass2_tasks` already skips a record with no reasoning).
+  Three first survived (partial pass 1 outputs, the no-tool count, the seeded order); the tests were tightened and
+  catch them.
+- **The suite:** 451 passed, 4 xfailed.
+
+## 8. Records
+
+- STATE (summary, Running, the E1 plan, question 23), COMPUTE (107.50; the M1 and E1 rows; 4677872's and 4677874's
+  job rows), the ledger, the results README (E1 on Gemma 4), this log, DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the
   Gantt.

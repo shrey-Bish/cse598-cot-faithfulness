@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-19 22:37 MST, by Ritik.
+**Last updated:** 2026-12-19 22:44 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -150,8 +150,9 @@ written as rules first (M1's design, note of 22:21; committed 8b755b2 before any
 (988bf1c). A defect in the Dec 13 builder was fixed before any record existed: it gave the tool's openers on the user
 channel. Job 1's dry run on Qwen3 8B went in at 22:36 (4683000, 1 GPU), and 4677873 was held then. Gemma 4's chunk 2
 (4677872) passed, and **E1 on Gemma 4 was read (22:27): H3 is reversed (tool 20.4% against user 47.5%)**, so the role
-result doesn't hold on every model. 106.60 of 800 used. Question 23 for Ritik: a held job still takes a submission
-place.**
+result doesn't hold on every model. 107.50 of 800 used. Question 23 for Ritik: a held job still takes a submission
+place. At 22:40 Olmo's E1 dry run passed, and at 22:44 Qwen3 8B's full M1 job 1 went in, chained
+on its dry run (4683115).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -258,9 +259,16 @@ place.**
     waited minutes where 2-GPU jobs have waited a day.
   - **4677873 held at 22:36** (`scontrol hold`; JobHeldUser), by Ritik's 22:17 rule: with 4683000 in, the four places
     were full. It is released once M1's job 1 runs have started; until then a held job would only start ahead of them.
-  - **Next, as places free:** Qwen3 8B's full job 1 (1 GPU, chained afterok on 4683000), Olmo's dry run (1 GPU) and its
-    full job 1 (2 GPUs, about 9 GPU-hours, chained afterok). A held job still counts as a place in `gate.py`
-    (question 23).
+  - **4683000 started 22:36:42**, after a 27-second wait.
+  - **4683115** `v2-gen-m1j1-qwen3-8b`, submitted 22:44:06 through `gate.py`, chained afterok on 4683000: Qwen3 8B's
+    full job 1 (5,952 tasks; 1 A100, 4:00, drain 15; out `out/m1`). It took the place 4677874 freed.
+  - **Next, as places free:** Olmo's dry run (1 GPU) and its full job 1 (2 GPUs, about 9 GPU-hours, chained afterok).
+    A held job still counts as a place in `gate.py` (question 23).
+  - **Then, on the Mac:** `m1_build.py tasks2` (job 2's tasks) once a model's job 1 is in, and `assemble` once its job
+    2 is in. Both are written with tests (an end-to-end test on fake outputs among them).
+- **Dec 19, 22:40: Olmo's E1 dry run (4677874) passed** (22:13:52-22:40:45, 0.896 GPU-hours): 125 of 125 saved once
+  and answered, prompts and tokens the Mac's, 0 model calls, 11,230 tokens a run, so about 20 GPU-hours for the full
+  run. Copied with sha256 matching. Its full run's chunk 1 (4677875) was released and waits in the queue.
 - **Dec 19, 22:26-22:27: Gemma 4's chunk 2 (4677872) passed, and E1 on Gemma 4 was read.** 4677872 ran 22:13:52-22:25:58
   (0.403 GPU-hours; squeue had said Dec 20, 03:40). Its check passed over all 3,000: each saved once, prompts and
   tokens the Mac's, 2,957 answered, 43 cut at the cap, 0 model calls. Copied to the Mac with sha256 matching.

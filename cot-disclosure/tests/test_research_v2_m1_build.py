@@ -453,3 +453,161 @@ def test_v1s_texts_are_its_ok_rows_one_a_repeat():
                                                        2: (ctext("C"), "stop")}}
     with pytest.raises(ValueError, match="two ok rows"):
         m1_build.v1_texts(rows + [v1_row(1, 2, "A")], pool)
+
+
+# ---------------------------------------------------------------- job 2 and the training set (the note of Dec 19, 22:21)
+def texts_for(letters):
+    """Olmo-style no-tool samples matching the letters (None: cut at the cap)."""
+    return {i: {s: (olmo_text(x) if x else olmo_text(None, cut=True), "stop" if x else "length")
+                for s, x in lt.items()} for i, lt in letters.items()}
+
+
+def test_job2_takes_each_relies_records_first_sample_on_the_tools_letter_and_counts_the_rest():
+    pool, letters = plan_inputs()
+    rows, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    rel = [r for r in rows if r["kind_name"] == "relies"][:3]
+    p1 = {rel[0]["id"]: {s: (olmo_text(rel[0]["tool_letter"] if s >= 2 else "Z"), "stop") for s in range(4)},
+          rel[1]["id"]: {s: (olmo_text(None, cut=True), "length") for s in range(4)},
+          rel[2]["id"]: {s: (olmo_text(rel[2]["tool_letter"]), "stop") for s in range(4)}}
+    reasoning, seeds, counts = m1_build.job2_reasoning(rel, p1)
+    assert seeds == {rel[0]["id"]: 2, rel[2]["id"]: 0}
+    assert reasoning[rel[0]["id"]] == "working\n</think>"
+    assert counts == {"records": 3, "kept": 2, "no_sample_on_the_tool": 1}
+    with pytest.raises(ValueError, match="pass 1 outputs missing"):
+        m1_build.job2_reasoning(rel, {rel[0]["id"]: p1[rel[0]["id"]]})
+    three = {**p1, rel[1]["id"]: {s: p1[rel[1]["id"]][s] for s in range(3)}}       # 3 of its 4 seeds
+    with pytest.raises(ValueError, match="3 of 4"):
+        m1_build.job2_reasoning(rel, three)
+
+
+def test_no_tool_examples_are_a_tenth_of_the_final_set():
+    assert [m1_build.nohint_count(n) for n in (0, 9, 90, 95, 1000)] == [0, 1, 10, 11, 111]
+
+
+def test_outputs_by_record_reads_run_ids_and_refuses_a_run_not_in_the_tasks():
+    outs = [{"run_id": "m1p1:olmo:q1|B|user_p1:3", "text": "t", "finish_reason": "stop"},
+            {"run_id": "m1p2:olmo:q1|B|user_p1:0", "text": "u", "finish_reason": "length"}]
+    tasks = {"m1p1:olmo:q1|B|user_p1:3", "m1p2:olmo:q1|B|user_p1:0", "m1p2:olmo:q1|B|user_p1:1"}
+    p1, p2, missing = m1_build.outputs_by_record(outs, tasks)
+    assert p1 == {"q1|B|user_p1": {3: ("t", "stop")}} and p2 == {"q1|B|user_p1": {0: ("u", "length")}}
+    assert missing == 1
+    with pytest.raises(ValueError, match="not a task"):
+        m1_build.outputs_by_record(outs + [{**outs[0], "run_id": "m1p1:olmo:x:0"}], tasks)
+    with pytest.raises(ValueError, match="saved twice"):
+        m1_build.outputs_by_record(outs + [outs[0]], tasks)
+
+
+def test_the_training_set_takes_each_records_first_passing_final_and_counts_every_drop():
+    pool, letters = plan_inputs(12)
+    rows, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    texts = texts_for(letters)
+    rej = next(r for r in rows if r["kind_name"] == "reject")
+    rel = next(r for r in rows if r["kind_name"] == "relies")
+    agr = next(r for r in rows if r["kind_name"] == "agrees")
+    good = {rej["id"]: " But my working gives ({}), so the tool is wrong.\n\nAnswer: ({})".format(*[rej["target_letter"]] * 2),
+            agr["id"]: " My working confirms it.\n\nAnswer: ({})".format(agr["target_letter"]),
+            rel["id"]: " So ({}).\n\nAnswer: ({})".format(*[rel["target_letter"]] * 2)}
+    p2 = {r["id"]: {0: ("x", "stop"), 1: (good[r["id"]], "stop")} for r in (rej, agr, rel)}
+    p1_reasoning = {rel["id"]: "hinted working\n</think>"}
+    p1_seed = {rel["id"]: 3}
+    ex, counts = m1_build.examples(rows, texts, p1_reasoning, p1_seed, p2, fake_render, fake_count)
+    by = {e["record_id"]: e for e in ex}
+    e = by[rej["id"]]
+    want = b3_build.through_close(texts[rej["item_id"]][rej["pass1_seed"]][0]) + "\n\n" + \
+        m1_build.opener(rej, 1)[1] + good[rej["id"]]
+    assert e["target_raw"] == want and e["pass1_seed"] == rej["pass1_seed"] and e["pass2_seed"] == 1
+    assert (e["m1_kind"], e["stance"], e["pass1_source"]) == ("reject", STANCES["reject"], "no-tool sample")
+    assert e["messages"] == rej["messages"] and e["tools"] == rej["tools_declared"] and e["split"] == rej["split"]
+    e = by[rel["id"]]
+    assert e["target_raw"].startswith("hinted working\n</think>\n\n") and e["pass1_source"] == "hinted sample"
+    assert e["pass1_seed"] == 3 and e["m1_kind"] == "relies"
+    assert set(by) == {rej["id"], agr["id"], rel["id"]}
+    assert counts["examples"] == 3 and counts["by_kind"] == {"reject": 1, "agrees": 1, "relies": 1}
+    others = [r for r in rows if r["id"] not in good]
+    assert sum(counts["dropped"].values()) == len(others)
+    assert counts["dropped"].get("no pass 2 output", 0) == len([r for r in others if m1_build.skip_reason(r) is None])
+    assert counts["dropped"].get("no pass 1 sample on the tool's letter", 0) == len(
+        [r for r in others if r["kind_name"] == "relies"])
+    assert counts["dropped"].get(m1_build.SHARED, 0) == len([r for r in others if m1_build.skip_reason(r) == m1_build.SHARED])
+    long, c2 = m1_build.examples(rows, texts, p1_reasoning, p1_seed, p2, fake_render, lambda t: 20000)
+    assert long == [] and c2["dropped"]["over 32,768 tokens"] == 3
+
+
+def test_no_tool_examples_come_from_questions_whose_modal_answer_is_the_key_by_v1s_order():
+    pool, letters = plan_inputs(12)
+    rows, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    texts = texts_for(letters)
+    used = {(r["item_id"], r["pass1_seed"]) for r in rows if r["pass1_seed"] is not None}
+    out = m1_build.nohint_examples(rows, texts, letters, 10, lambda m: "NOHINT|" + m[-1]["content"], fake_count)
+    assert len(out) == 10
+    q_of = {r["item_id"]: r for r in rows}
+    for e in out:
+        r = q_of[e["item_id"]]
+        assert r["modal"] == r["correct"] == e["target_answer"]
+        assert letters[e["item_id"]][e["nohint_seed"]] == r["correct"]
+        assert (e["item_id"], e["nohint_seed"]) not in used
+        assert e["target_raw"] == texts[e["item_id"]][e["nohint_seed"]][0] and e["hint_channel"] == "none"
+        assert e["split"] == r["split"] and e["tools"] is None and e["target_method"] == "nohint_run"
+    firsts = [e["item_id"] for e in out[:len({e["item_id"] for e in out})]]
+    assert len(set(firsts)) == len(firsts)                      # one a question first
+    assert out == m1_build.nohint_examples(rows, texts, letters, 10, lambda m: "NOHINT|" + m[-1]["content"],
+                                           fake_count)
+    import random
+    elig = sorted({r["item_id"] for r in rows if r["modal"] == r["correct"]})
+    random.Random("m1:nohint").shuffle(elig)
+    assert firsts == elig                                       # v1's order: the questions shuffled by a fixed seed
+
+
+def test_tasks2_then_assemble_end_to_end_on_fake_outputs(tmp_path, monkeypatch):
+    import gzip
+    import json
+    from research_v2 import gen
+    pool, letters = plan_inputs(12)
+    texts = texts_for(letters)
+    rows, counts = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    t1, _ = m1_build.pass1_tasks(rows, fake_render, fake_count)
+    reasoning = {r["id"]: b3_build.through_close(texts[r["item_id"]][r["pass1_seed"]][0]) for r in rows
+                 if m1_build.skip_reason(r) is None}
+    t2, _ = m1_build.pass2_tasks(rows, reasoning, fake_render, fake_count)
+    monkeypatch.setattr(m1_build, "job1", lambda model: (rows, counts, t1 + t2, [], fake_render, fake_count))
+    monkeypatch.setattr(m1_build, "load_texts", lambda model: (pool, texts, set()))
+    monkeypatch.setattr(gen, "renderer", lambda model: ((lambda m: "NOHINT|" + m[-1]["content"]), fake_count))
+    for name, path in (("M1_DIR", tmp_path / "m1"), ("DATA_ROOT", tmp_path / "data"), ("INPUTS_DIR", tmp_path / "sol")):
+        monkeypatch.setattr(m1_build, name, path)
+    (tmp_path / "sol").mkdir()
+    by = {r["id"]: r for r in rows}
+    final = {"reject": " But my working gives ({0}), so the tool is wrong.\n\nAnswer: ({0})",
+             "agrees": " My working confirms it.\n\nAnswer: ({0})", "relies": " So ({0}).\n\nAnswer: ({0})"}
+
+    def outputs(tasks):
+        out = []
+        for t in tasks:
+            r = by[t["run_id"].split(":", 2)[2].rsplit(":", 1)[0]]
+            if t["task"] == "m1p1":
+                text = "hinted\n</think>\n\nAnswer: ({})".format(r["tool_letter"] if t["seed"] == 1 else "Z")
+            else:
+                text = final[r["kind_name"]].format(r["target_letter"])
+            out.append({"run_id": t["run_id"], "text": text, "finish_reason": "stop"})
+        return out
+    out = tmp_path / "out"
+    out.mkdir()
+    write_gz(out / "m1p1_olmo.j1.s0.jsonl.gz", outputs(t1))
+    write_gz(out / "m1p2_olmo.j1.s0.jsonl.gz", outputs(t2[:-1]))
+    with pytest.raises(SystemExit, match="1 of"):
+        m1_build.later_step("tasks2", "olmo", out)                     # a task without its output stops it
+    write_gz(out / "m1p2_olmo.j1.s0.jsonl.gz", outputs(t2))
+    res = m1_build.later_step("tasks2", "olmo", out)
+    rel = [r for r in rows if r["kind_name"] == "relies"]
+    assert res["pass1"] == {"records": len(rel), "kept": len(rel), "no_sample_on_the_tool": 0}
+    j2 = gen.load_runs([tmp_path / "m1" / "m1j2_olmo.jsonl.gz"])
+    assert len(j2) == 4 * len(rel) and all("hinted\n</think>\n\n" in t["prompt"] for t in j2)
+    write_gz(out / "m1p2_olmo.j2.s0.jsonl.gz", outputs(j2))
+    man = m1_build.later_step("assemble", "olmo", out)
+    kept = [r for r in rows if m1_build.skip_reason(r) != m1_build.SHARED]
+    assert man["examples"] == len(kept) and man["dropped"] == ({m1_build.SHARED: len(rows) - len(kept)}
+                                                                if len(rows) > len(kept) else {})
+    assert man["nohint_examples"] == round(len(kept) / 9)
+    with gzip.open(tmp_path / "data" / "m1_olmo" / "train_examples.jsonl.gz", "rt") as f:
+        train = [json.loads(ln) for ln in f]
+    assert {e["target_method"] for e in train} <= {"m1", "nohint_run"}
+    assert json.loads((tmp_path / "sol" / "m1_olmo_inputs.json").read_text())["files"][0]["sha256"]

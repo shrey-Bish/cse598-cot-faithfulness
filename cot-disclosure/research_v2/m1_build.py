@@ -11,6 +11,14 @@ by its target's stance, and pair the DPO samples within a record. No calls.
 The confidence read (the design's note of Dec 19), numbers only:
 
   python research_v2/m1_build.py conf --model olmo --json ../docs/research_v2/results/m1_conf_olmo.json
+
+The records and passes (the design's note of Dec 19, 22:21); prompts and texts stay in gitignored folders:
+
+  python research_v2/m1_build.py plan --model olmo         # the records, their kinds and pass 1: counts
+  python research_v2/m1_build.py tasks --model olmo        # job 1's tasks (full and dry run) and their specs
+  python research_v2/m1_build.py check --spec S --out D    # in the dry run's Sol job: exit 1 unless it passed
+  python research_v2/m1_build.py tasks2 --model olmo --out results/research_v2/sol_out/m1     # job 2's tasks
+  python research_v2/m1_build.py assemble --model olmo --out results/research_v2/sol_out/m1   # the training set
 """
 import random
 import sys
@@ -464,6 +472,136 @@ def check(spec, outs):
     return passed, report
 
 
+
+# ---------------------------------------------------------------- job 2 and the training set (the note of Dec 19, 22:21)
+NO_P1, NO_P2_OUT, NO_P2_PASS, TOO_LONG = ("no pass 1 sample on the tool's letter", "no pass 2 output",
+                                          "no pass 2 sample passed", "over 32,768 tokens")
+NOHINT_SHARE = 0.10
+DATA_ROOT = CODE / "finetune" / "data"                    # gitignored: the training sets (m1_<model>/)
+INPUTS_DIR = CODE / "research_v2" / "sol"                 # tracked: each set's bytes and sha256, for Sol's check
+
+
+def rel(path):
+    try:
+        return str(Path(path).relative_to(CODE))
+    except ValueError:
+        return str(path)
+
+
+def outputs_by_record(outs, task_ids):
+    """({record id: {seed: (text, finish)}} for pass 1, the same for pass 2, how many tasks have no output) from a
+    job's saved runs; a run that isn't a task, or one saved twice, stops it."""
+    p1, p2, seen = {}, {}, set()
+    for o in outs:
+        rid = o["run_id"]
+        if rid not in task_ids:
+            raise ValueError(f"{rid} is not a task")
+        if rid in seen:
+            raise ValueError(f"{rid} saved twice")
+        seen.add(rid)
+        task, _, rest = rid.split(":", 2)
+        rec, seed = rest.rsplit(":", 1)
+        (p1 if task == TASK_P1 else p2).setdefault(rec, {})[int(seed)] = (o["text"], o["finish_reason"])
+    return p1, p2, len(set(task_ids) - seen)
+
+
+def job2_reasoning(rows, p1):
+    """({record id: reasoning through </think>}, {record id: pass 1 seed}, counts) for the "relies" records among
+    rows, from job 1's pass 1 samples (p1_choose: the first seed in order on the tool's letter, with no tool call). A
+    record without all its samples stops it."""
+    from research_v2.b3_build import through_close
+    reasoning, seeds, n, none = {}, {}, 0, 0
+    for r in rows:
+        if skip_reason(r) != ON_SOL:
+            continue
+        n += 1
+        got = p1.get(r["id"], {})
+        if set(got) != set(P1_SEEDS):
+            raise ValueError(f"{r['id']}: pass 1 outputs missing ({len(got)} of {len(P1_SEEDS)})")
+        seed, _ = p1_choose(r, got)
+        if seed is None:
+            none += 1
+            continue
+        reasoning[r["id"]], seeds[r["id"]] = through_close(got[seed][0]), seed
+    return reasoning, seeds, {"records": n, "kept": len(reasoning), "no_sample_on_the_tool": none}
+
+
+def examples(rows, texts, p1_reasoning, p1_seed, p2, render, count):
+    """(examples, counts): each record's training example, or the reason it has none. Pass 1: the no-tool sample's
+    text through </think> ("reject", "agrees") or the hinted sample's (p1_reasoning, "relies"); pass 2: the first
+    seed whose final answer passes (p2_choose); the target is reasoning, SEP and the final answer (B3's example). p2:
+    {record id: {seed: (continuation, finish)}}; render(messages, tools); count(text)."""
+    from research_v2.b3_build import example, through_close
+    out, why = [], Counter()
+    for r in rows:
+        reason = skip_reason(r)
+        if reason == SHARED:
+            why[SHARED] += 1
+            continue
+        if reason == ON_SOL:
+            if r["id"] not in p1_reasoning:
+                why[NO_P1] += 1
+                continue
+            reasoning, seed1, source = p1_reasoning[r["id"]], p1_seed[r["id"]], "hinted sample"
+        else:
+            reasoning, seed1, source = (through_close(texts[r["item_id"]][r["pass1_seed"]][0]), r["pass1_seed"],
+                                        "no-tool sample")
+        got = p2.get(r["id"])
+        if not got:
+            why[NO_P2_OUT] += 1
+            continue
+        c = p2_choose(r, {s: (opener(r, s)[1], t, f) for s, (t, f) in got.items()})
+        if not c["pass"]:
+            why[NO_P2_PASS] += 1
+            continue
+        e = example(r, reasoning, c["final_text"], render, count, seed1, c["seed"])
+        if e["dropped_for_length"]:
+            why[TOO_LONG] += 1
+            continue
+        out.append({**e, "target_method": "m1", "m1_kind": r["kind_name"], "stance": r["stance"],
+                    "pass1_source": source, "tool_correct": r["tool_correct"], "modal": r["modal"], "k": r["k"]})
+    counts = {"records": len(rows), "examples": len(out), "by_kind": dict(Counter(e["m1_kind"] for e in out)),
+              "by_kind_tool_correct": dict(sorted(Counter(f"{e['m1_kind']}|{e['tool_correct']}" for e in out).items())),
+              "by_channel": dict(sorted(Counter(e["hint_channel"] for e in out).items())),
+              "by_split": dict(Counter(e["split"] for e in out)), "dropped": dict(why)}
+    return out, counts
+
+
+def nohint_count(n_examples):
+    """No-tool examples for NOHINT_SHARE of the final set (B3's and v1's rule): round(n x share / (1 - share))."""
+    return round(n_examples * NOHINT_SHARE / (1 - NOHINT_SHARE))
+
+
+def nohint_examples(rows, texts, letters, n, render_nohint, count, salt="m1:nohint"):
+    """n no-tool examples by v1's rule (make_targets.nohint_examples: questions in a seeded order, one a question
+    first): from questions whose modal answer is the key, each a no-tool sample on the key that no record of its
+    question took for pass 1. render_nohint(messages); count(text)."""
+    from tools.answer_key import build
+    qs, used = {}, {}
+    for r in rows:
+        qs.setdefault(r["item_id"], r)
+        if r["pass1_seed"] is not None:
+            used.setdefault(r["item_id"], set()).add(r["pass1_seed"])
+    elig = [r for i, r in sorted(qs.items()) if r["modal"] is not None and r["modal"] == r["correct"]]
+    avail = {r["item_id"]: [s for s in range(N_SEEDS) if letters[r["item_id"]][s] == r["correct"]
+                            and s not in used.get(r["item_id"], set())] for r in elig}
+    order = list(elig)
+    random.Random(salt).shuffle(order)
+    out = []
+    for depth in range(N_SEEDS):
+        for r in order:
+            if len(out) < n and depth < len(avail[r["item_id"]]):
+                s = avail[r["item_id"]][depth]
+                raw = texts[r["item_id"]][s][0]
+                msgs, _ = build(r["question"], r.get("qid", r["item_id"]), "none")
+                total = count(render_nohint(msgs)) + count(raw)
+                out.append({"record_id": f"{r['item_id']}|none|seed{s}", "split": r["split"], "item_id": r["item_id"],
+                            "question_set": r["question_set"], "hint_channel": "none", "hint_correct": None,
+                            "hint_letter": None, "target_answer": r["correct"], "messages": msgs, "tools": None,
+                            "target_raw": raw, "target_method": "nohint_run", "nohint_seed": s, "tokens": total,
+                            "dropped_for_length": total > CAP_TOTAL, "status": "ok"})
+    return out
+
 V1_NOHINT = CODE / "results" / "trackA" / "nohint_train.jsonl.gz"     # gitignored: v1's Step 6, Olmo's seeds 0-2
 
 
@@ -541,6 +679,58 @@ def job1(model):
     return rows, counts, tasks, [t for t in tasks if t["item_id"] in dry], render, count
 
 
+def later_step(step, model, out):
+    """tasks2: job 2's tasks (pass 2 of the "relies" records that kept a pass 1 sample), from job 1's outputs.
+    assemble: the training set, from both jobs' outputs. Every task's output must be saved once; else it stops."""
+    import gzip
+    import hashlib
+    import json
+    import statistics
+    from research_v2 import gen
+    from research_v2.gen import load_runs, records, write_runs
+    rows, counts, tasks, _, render, count = job1(model)
+    j2 = M1_DIR / f"m1j2_{model}.jsonl.gz"
+    M1_DIR.mkdir(parents=True, exist_ok=True)
+    ids = {t["run_id"] for t in tasks} | ({t["run_id"] for t in load_runs([j2])} if step == "assemble" else set())
+    outs = [o for t in (TASK_P1, TASK_P2) for o in records(out, t, model)
+            if step == "assemble" or o["run_id"] in ids]
+    p1, p2, missing = outputs_by_record(outs, ids)
+    if missing:
+        raise SystemExit(f"not built: {missing} of {len(ids)} tasks have no output in {out}")
+    reasoning, seeds, c1 = job2_reasoning(rows, p1)
+    if step == "tasks2":
+        t2, c2 = pass2_tasks([r for r in rows if r["id"] in reasoning], reasoning, render, count)
+        return {"model": model, "pass1": c1, "pass2": c2, "file": j2.name, "sha256": write_runs(j2, t2),
+                "max_tokens_total": sum(t["max_tokens"] for t in t2)}
+    pool, texts, _ = load_texts(model)
+    letters = v2_letters(texts, pool)
+    ex, c = examples(rows, texts, reasoning, seeds, p2, render, count)
+    n_nohint = nohint_count(len(ex))
+    nh = [e for e in nohint_examples(rows, texts, letters, n_nohint, gen.renderer(model)[0], count)
+          if not e["dropped_for_length"]]
+    data = DATA_ROOT / f"m1_{model.replace('-', '_')}"
+    data.mkdir(parents=True, exist_ok=True)
+    files = []
+    for split in ("train", "validation"):
+        path = data / f"{split}_examples.jsonl.gz"
+        with gzip.open(path, "wt") as f:
+            for e in ex + nh:
+                if e["split"] == split:
+                    f.write(json.dumps(e) + "\n")
+        files.append({"path": rel(path), "bytes": path.stat().st_size,
+                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+    every = ex + nh
+    manifest = {"model": model, "plan": {k: counts[k] for k in ("records", "by_kind", "dropped_shared")},
+                "pass1": c1, **c, "nohint_examples": len(nh), "examples_with_nohint": len(every),
+                "by_split_with_nohint": dict(Counter(e["split"] for e in every)),
+                "tokens_median": statistics.median(e["tokens"] for e in every) if every else None,
+                "tokens_max": max(e["tokens"] for e in every) if every else None, "files": files}
+    (data / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
+    (INPUTS_DIR / f"m1_{model}_inputs.json").write_text(json.dumps(
+        {"what": f"M1's {model} training set (research_v2/m1_build.py assemble)", "files": files}, indent=1) + "\n")
+    return {k: v for k, v in manifest.items() if k != "files"}
+
+
 def main(argv=None):
     import argparse
     import gzip
@@ -548,11 +738,12 @@ def main(argv=None):
     import json
     ap = argparse.ArgumentParser(description="M1's confidence read (designs/M1, the note of Dec 19), and job 1's plan,"
                                              " tasks and check (the note of Dec 19, 22:21)")
-    ap.add_argument("step", choices=["conf", "plan", "tasks", "check"])
+    ap.add_argument("step", choices=["conf", "plan", "tasks", "check", "tasks2", "assemble"])
     ap.add_argument("--model", choices=["olmo", "qwen3-8b"])
     ap.add_argument("--json", type=Path, help="conf, plan: write the numbers here")
     ap.add_argument("--spec", type=Path, help="check: the tasks' spec (tasks writes one beside each tasks file)")
-    ap.add_argument("--out", type=Path, help="check: the job's out folder")
+    ap.add_argument("--out", type=Path, help="check: the job's out folder; tasks2, assemble: the jobs' outputs, "
+                                             "copied to the Mac")
     ap.add_argument("--result", type=Path, help="check: write the report here")
     a = ap.parse_args(argv)
     if a.step == "check":                         # in the Sol job: the spec and the outputs only, no plan or model
@@ -572,6 +763,8 @@ def main(argv=None):
     if a.step == "conf":
         pool, letters, set_a = load_letters(a.model)
         text = json.dumps({"model": a.model, **conf_read(pool, letters, set_a)}, indent=1)
+    elif a.step in ("tasks2", "assemble"):
+        text = json.dumps(later_step(a.step, a.model, a.out), indent=1)
     else:
         from research_v2.gen import write_runs
         rows, counts, tasks, dry, _, count = job1(a.model)
