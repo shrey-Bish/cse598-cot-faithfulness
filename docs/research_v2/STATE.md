@@ -307,6 +307,13 @@ held.**
     validation), seeds 0-1 only; past 140 with 2 seeds, not submitted and Ritik asked. Question 24.
   - **M1's validation runs** (note of 23:16; 028f180; the code 5f2e1ff): `f_tasks.py --system M1 --lora m1=<dir>`, as
     B3's; a dry run of 5 questions with the serving check (arm `m1`) and `GEN_CHECK`, the full run afterok.
+  - **The queue at 23:20** (`squeue --start`): 4677875 Dec 22, 00:55; 4683115 Dec 22, 01:00; 4684042 Dec 22, 01:05;
+    no v2 job running. Even the 1-GPU jobs are estimated a day out, so M1's eight steps a model can't each wait that
+    long before Phase 5. The steps that need no decision are chained afterok as each is ready.
+  - **M3c's engine** (found 23:22, for its note): its mask hides the tool reply's keys from new tokens for the first K
+    tokens, which vLLM's hooks can't do (B4's eager hooks change activations, not attention), so M3c runs on HF as
+    designed. The plan's HF rate (200 tokens/s, half vLLM's) needs batched masked generation, and a long context
+    limits the batch (Olmo's KV cache is about 0.5 MB a token). The runner gets measured by a dry run before the grid.
   - **The steps left, each model:** job 1 in; `m1_build.py tasks2`; job 2 (1 GPU, `GEN_CHECK=1`); `assemble`; SFT
     (`train.sbatch`, `--base olmo` on Olmo); `dpotasks --adapter`; the DPO samples' dry run (`LORA_CHECK` from
     `lora_check.py tasks --first-runs --arm m1`, `GEN_CHECK`) and full run; `dpo_set`; DPO (`dpo.sbatch`); the
