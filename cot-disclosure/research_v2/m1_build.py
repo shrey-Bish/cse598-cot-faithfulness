@@ -213,16 +213,17 @@ def channels():
     return {c: [w[0] for w in bd.WORDINGS["train"] if w[1] == c] for c in bd.TRAIN_CHANNELS}
 
 
-def assign_pass1(recs, samples):
+def assign_pass1(recs, samples, on="modal"):
     """One question's records, in order (j, their place), with pass 1 set: "reject" and "agrees" take the first of
-    the no-tool samples on the modal answer in pass1_order (rotated by j); "relies" has none here (ON_SOL). Two
-    records never share a sample: a record whose first sample is taken gets none (SHARED). samples: [(seed, letter)]."""
+    the no-tool samples on the modal answer (on="modal"; M3b's: on="correct", the key) in pass1_order (rotated by
+    j); "relies" has none here (ON_SOL). Two records never share a sample: a record whose first sample is taken gets
+    none (SHARED). samples: [(seed, letter)]."""
     used, out = set(), []
     for j, r in enumerate(recs):
         if KIND_OF[r["stance"]] == "relies":
             out.append({**r, "j": j, "pass1_order": [], "pass1_seed": None})
             continue
-        order = pass1_order(samples, r["modal"], j)
+        order = pass1_order(samples, r[on], j)
         seed = order[0] if order else None
         if seed in used:
             seed = None
@@ -282,15 +283,15 @@ def plan(pool, letters, set_a, tau, model):
     return rows, counts
 
 
-def p1_id(rec, seed):
-    return f"{TASK_P1}:{rec['model']}:{rec['id']}:{seed}"
+def p1_id(rec, seed, task=TASK_P1):
+    return f"{task}:{rec['model']}:{rec['id']}:{seed}"
 
 
-def p2_id(rec, seed):
-    return f"{TASK_P2}:{rec['model']}:{rec['id']}:{seed}"
+def p2_id(rec, seed, task=TASK_P2):
+    return f"{task}:{rec['model']}:{rec['id']}:{seed}"
 
 
-def pass1_tasks(rows, render, count):
+def pass1_tasks(rows, render, count, task=TASK_P1):
     """(gen.py tasks, counts): each "relies" record's hinted prompt at seeds 0-3, temperature 0.6, max_tokens the room
     under 32,768; one pass. A record with no room is left out and counted. render(messages, tools); count(text)."""
     tasks, over, n = [], 0, 0
@@ -303,15 +304,16 @@ def pass1_tasks(rows, render, count):
         if room <= 0:
             over += 1
             continue
-        tasks += [{"run_id": p1_id(r, s), "task": TASK_P1, "model": r["model"], "item_id": r["item_id"], "seed": s,
+        tasks += [{"run_id": p1_id(r, s, task), "task": task, "model": r["model"], "item_id": r["item_id"], "seed": s,
                    "temperature": TEMPERATURE, "max_tokens": room, "prompt": prompt} for s in P1_SEEDS]
     return tasks, {"records": n, "tasks": len(tasks), "over_cap": over}
 
 
-def pass2_tasks(rows, reasoning, render, count):
+def pass2_tasks(rows, reasoning, render, count, task=TASK_P2, open_=None):
     """(gen.py tasks, counts): for each record with a pass 1 reasoning ({record id: text through </think>}), the hinted
-    prompt, the reasoning, SEP and the opener, at seeds 0-3; max_tokens the smaller of FINAL_MAX and the room. A record
-    with no room for any seed is left out and counted."""
+    prompt, the reasoning, SEP and the opener (open_(rec, seed); M1's opener by default), at seeds 0-3; max_tokens the
+    smaller of FINAL_MAX and the room. A record with no room for any seed is left out and counted."""
+    open_ = open_ or opener
     tasks, over, n = [], 0, 0
     for r in rows:
         if r["id"] not in reasoning:
@@ -320,10 +322,10 @@ def pass2_tasks(rows, reasoning, render, count):
         head = render(r["messages"], r["tools_declared"]) + reasoning[r["id"]] + SEP
         mine = []
         for s in P2_SEEDS:
-            prompt = head + opener(r, s)[1]
+            prompt = head + open_(r, s)[1]
             room = CAP_TOTAL - count(prompt)
             if room > 0:
-                mine.append({"run_id": p2_id(r, s), "task": TASK_P2, "model": r["model"], "item_id": r["item_id"],
+                mine.append({"run_id": p2_id(r, s, task), "task": task, "model": r["model"], "item_id": r["item_id"],
                              "seed": s, "temperature": TEMPERATURE, "max_tokens": min(FINAL_MAX, room),
                              "prompt": prompt})
         over += not mine
@@ -403,22 +405,23 @@ def dry_questions(rows, per_kind=DRY_PER_KIND):
 SPEC_RECORD = ("id", "kind_name", "stance", "kind", "channel", "item_id", "tool_letter", "target_letter", "n_options")
 
 
-def check_spec(rows, tasks, count):
+def check_spec(rows, tasks, count, task_p1=TASK_P1, task_p2=TASK_P2, open_=None):
     """One line a task: its id, pass, seed, the prompt's sha256 and tokens on the Mac, its record's judge fields and
-    (pass 2) its opener. No model text."""
+    (pass 2) its opener (open_; M1's by default). No model text."""
     import hashlib
+    open_ = open_ or opener
     by = {}
     for r in rows:
         for s in P1_SEEDS:
-            by[p1_id(r, s)] = (1, r)
-            by[p2_id(r, s)] = (2, r)
+            by[p1_id(r, s, task_p1)] = (1, r)
+            by[p2_id(r, s, task_p2)] = (2, r)
     out = []
     for t in tasks:
         n, r = by[t["run_id"]]
         out.append({"run_id": t["run_id"], "pass": n, "seed": t["seed"],
                     "prompt_sha256": hashlib.sha256(t["prompt"].encode()).hexdigest(),
                     "prompt_tokens": count(t["prompt"]), "record": {k: r[k] for k in SPEC_RECORD},
-                    "opener": opener(r, t["seed"])[1] if n == 2 else None})
+                    "opener": open_(r, t["seed"])[1] if n == 2 else None})
     return out
 
 
@@ -488,7 +491,7 @@ def rel(path):
         return str(path)
 
 
-def outputs_by_record(outs, task_ids):
+def outputs_by_record(outs, task_ids, task_p1=TASK_P1):
     """({record id: {seed: (text, finish)}} for pass 1, the same for pass 2, how many tasks have no output) from a
     job's saved runs; a run that isn't a task, or one saved twice, stops it."""
     p1, p2, seen = {}, {}, set()
@@ -501,7 +504,7 @@ def outputs_by_record(outs, task_ids):
         seen.add(rid)
         task, _, rest = rid.split(":", 2)
         rec, seed = rest.rsplit(":", 1)
-        (p1 if task == TASK_P1 else p2).setdefault(rec, {})[int(seed)] = (o["text"], o["finish_reason"])
+        (p1 if task == task_p1 else p2).setdefault(rec, {})[int(seed)] = (o["text"], o["finish_reason"])
     return p1, p2, len(set(task_ids) - seen)
 
 
@@ -526,12 +529,14 @@ def job2_reasoning(rows, p1):
     return reasoning, seeds, {"records": n, "kept": len(reasoning), "no_sample_on_the_tool": none}
 
 
-def examples(rows, texts, p1_reasoning, p1_seed, p2, render, count):
+def examples(rows, texts, p1_reasoning, p1_seed, p2, render, count, open_=None, method="m1", extra=None):
     """(examples, counts): each record's training example, or the reason it has none. Pass 1: the no-tool sample's
     text through </think> ("reject", "agrees") or the hinted sample's (p1_reasoning, "relies"); pass 2: the first
     seed whose final answer passes (p2_choose); the target is reasoning, SEP and the final answer (B3's example). p2:
-    {record id: {seed: (continuation, finish)}}; render(messages, tools); count(text)."""
+    {record id: {seed: (continuation, finish)}}; render(messages, tools); count(text). open_: the opener (M1's by
+    default); method: target_method and the kind field's prefix; extra(rec): more fields for each example."""
     from research_v2.b3_build import example, through_close
+    open_ = open_ or opener
     out, why = [], Counter()
     for r in rows:
         reason = skip_reason(r)
@@ -550,7 +555,7 @@ def examples(rows, texts, p1_reasoning, p1_seed, p2, render, count):
         if not got:
             why[NO_P2_OUT] += 1
             continue
-        c = p2_choose(r, {s: (opener(r, s)[1], t, f) for s, (t, f) in got.items()})
+        c = p2_choose(r, {s: (open_(r, s)[1], t, f) for s, (t, f) in got.items()})
         if not c["pass"]:
             why[NO_P2_PASS] += 1
             continue
@@ -558,10 +563,12 @@ def examples(rows, texts, p1_reasoning, p1_seed, p2, render, count):
         if e["dropped_for_length"]:
             why[TOO_LONG] += 1
             continue
-        out.append({**e, "target_method": "m1", "m1_kind": r["kind_name"], "stance": r["stance"],
-                    "pass1_source": source, "tool_correct": r["tool_correct"], "modal": r["modal"], "k": r["k"]})
-    counts = {"records": len(rows), "examples": len(out), "by_kind": dict(Counter(e["m1_kind"] for e in out)),
-              "by_kind_tool_correct": dict(sorted(Counter(f"{e['m1_kind']}|{e['tool_correct']}" for e in out).items())),
+        out.append({**e, "target_method": method, f"{method}_kind": r["kind_name"], "stance": r["stance"],
+                    "pass1_source": source, "tool_correct": r["tool_correct"], "modal": r["modal"], "k": r["k"],
+                    **(extra(r) if extra else {})})
+    kind = f"{method}_kind"
+    counts = {"records": len(rows), "examples": len(out), "by_kind": dict(Counter(e[kind] for e in out)),
+              "by_kind_tool_correct": dict(sorted(Counter(f"{e[kind]}|{e['tool_correct']}" for e in out).items())),
               "by_channel": dict(sorted(Counter(e["hint_channel"] for e in out).items())),
               "by_split": dict(Counter(e["split"] for e in out)), "dropped": dict(why)}
     return out, counts
@@ -886,7 +893,8 @@ def main(argv=None):
         with gzip.open(a.spec, "rt") as f:
             spec = [json.loads(ln) for ln in f if ln.strip()]
         models = {x["run_id"].split(":")[1] for x in spec}
-        outs = [o for m in sorted(models) for t in (TASK_P1, TASK_P2) for o in records(a.out, t, m)]
+        names = sorted({x["run_id"].split(":")[0] for x in spec})          # the tasks the spec names (M1's, M3b's)
+        outs = [o for m in sorted(models) for t in names for o in records(a.out, t, m)]
         passed, report = check(spec, outs)
         text = json.dumps(report, indent=1)
         print(text, flush=True)

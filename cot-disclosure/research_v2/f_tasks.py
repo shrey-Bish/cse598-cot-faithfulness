@@ -13,6 +13,8 @@ engine loads (gen.check_dialogues).
       --lora b3=ADAPTER_DIR          # its adapter_model.safetensors' sha256 goes in each run (gen.py checks it on Sol)
   python research_v2/f_tasks.py --system M1 --model olmo --split f_validation --out DIR --lora m1=ADAPTER_DIR
       # M1 (designs/M1, note of Dec 19, 23:16): B0's input with DPO's adapter (or SFT's where no DPO ran)
+  python research_v2/f_tasks.py --system M3b --model olmo --split f_validation --out DIR --blind SOL_OUT_DIR \\
+      --lora m3b=ADAPTER_DIR         # M3b (designs/M3, note of Dec 19, 23:22): M3a's decision pass, its adapter
   python research_v2/f_tasks.py --system B4 --model olmo --split f_validation --out DIR --steer VECTORS [--questions 5]
       # B4's grid (designs/B_baselines.md, Dec 17): its 8 tool runs on the first 10 questions of each category, one
       # file an alpha of steer.GRID (fval-b4a<alpha>), each run with steer {"alpha", the vectors file's sha256}; the
@@ -40,10 +42,10 @@ sys.path.insert(0, str(CODE / "progress"))
 from research_v2 import f_runs, gen  # noqa: E402
 
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
-WRITTEN = ("B0", "B1", "B3", "B4", "B6", "blind", "M5u", "M5s", "M3a", "M1")   # the systems gen.py serves with prompts of their own
-BLIND = ("M3a",)                                # its decision pass needs each paired blind run's answer (--blind)
-ADAPTER = ("B3", "M1")                         # its adapter on every request (B2, Olmo only, when its adapter is set);
-                                               # M1: designs/M1, note of Dec 19, 23:16
+WRITTEN = ("B0", "B1", "B3", "B4", "B6", "blind", "M5u", "M5s", "M3a", "M1", "M3b")   # the systems gen.py serves
+BLIND = ("M3a", "M3b")                          # the decision pass needs each paired blind run's answer (--blind)
+ADAPTER = ("B3", "M1", "M3b")                  # its adapter on every request (B2, Olmo only, when its adapter is set);
+                                               # M1: designs/M1, note of Dec 19, 23:16; M3b: designs/M3, 23:22
 STEERED = ("B4",)                               # its steering on every run (gen.py's run_steered)
 B4_PER_CATEGORY = 10                            # B4's grid: the first 10 questions of each category (Dec 17)
 PREFIX = {"f_validation": "fval", "f_test": "ftest"}
@@ -66,7 +68,7 @@ def grid(items, per_category=B4_PER_CATEGORY):
 
 def build(system, model, split, items, questions, get_render, count, lora=None, blind=None, steer=None):
     """The runs of `system` on `items` (one split), for `model`. get_render(format, note) -> render(messages, tools);
-    count(prompt) -> tokens; lora: (name, sha256) of B3's or M1's adapter; blind: M3a's {paired key: the blind run's letter, or
+    count(prompt) -> tokens; lora: (name, sha256) of B3's, M1's or M3b's adapter; blind: M3a's {paired key: the blind run's letter, or
     None when it had no answer}; steer: B4's (alphas, the vectors file's sha256): its tool runs, a task an alpha."""
     if system not in WRITTEN:
         raise SystemExit(f"refused: {system} is not written by f_tasks (it writes {', '.join(WRITTEN)})")
@@ -141,7 +143,7 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--questions", type=int, help="a dry run: the split's first N questions")
     ap.add_argument("--lora", metavar="NAME=PATH", help="B3's or M1's adapter folder")
-    ap.add_argument("--blind", type=Path, metavar="DIR", help="M3a: the folder of the blind runs' gen.py outputs "
+    ap.add_argument("--blind", type=Path, metavar="DIR", help="M3a, M3b: the folder of the blind runs' gen.py outputs "
                     "(task f<split>-blind, every run saved), read by f_read")
     ap.add_argument("--questions-file", type=Path, metavar="FILE", help="the question blocks and option counts "
                     "(research_v2/f_questions.py) in place of MMLU-Pro: a build in a job on Sol")

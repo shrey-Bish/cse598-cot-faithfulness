@@ -116,7 +116,7 @@ def test_blind_runs_have_no_tool_and_the_key_of_the_run_they_pair():
 
 
 def test_systems_not_served_this_way_are_refused():
-    for s in ("B2", "B5", "M3b", "M3c", "M4"):        # M1 written since its note of Dec 19, 23:16
+    for s in ("B2", "B5", "M3c", "M4"):        # M1 written since its note of Dec 19, 23:16; M3b since 23:22
         with pytest.raises(SystemExit, match="not written by f_tasks"):
             build(s)
 
@@ -347,3 +347,21 @@ def test_f_takes_only_its_two_models_while_gen_serves_gemma_for_e1():
     with pytest.raises(SystemExit) as e:
         f_tasks.main(["--system", "B0", "--model", "gemma4", "--split", "f_validation", "--out", "x", "--help"])
     assert e.value.code == 2
+
+
+# ---------------------------------------------------------------- M3b: M3a's decision pass with M3b's adapter (designs/M3, Dec 19, 23:22)
+def test_m3bs_runs_are_m3as_decision_runs_with_its_adapter_and_need_both():
+    specs = f_runs.plan(ITEMS[:5], "f_validation", "M3b")
+    blind = {s["pair"]: ("C" if s["run"] % 2 else None) for s in specs}
+    mk = lambda system, **kw: f_tasks.build(system, "olmo", "f_validation", ITEMS[:5], QUESTIONS,  # noqa: E731
+                                            lambda fmt, note: fake_render(fmt, note), count, **kw)
+    rs, m3a = mk("M3b", blind=blind, lora=("m3b", SHA)), mk("M3a", blind=blind)
+    assert len(rs) == len(m3a) > 0 and {(r["lora"], r["lora_sha256"]) for r in rs} == {("m3b", SHA)}
+    assert [r["run_id"].split(":", 1)[1] for r in rs] == [r["run_id"].split(":", 1)[1] for r in m3a]
+    assert [r["prompt"] for r in rs] == [r["prompt"] for r in m3a] and all(r["task"] == "fval-m3b" for r in rs)
+    with pytest.raises(SystemExit, match="adapter"):
+        mk("M3b", blind=blind)
+    with pytest.raises(SystemExit, match="blind"):
+        mk("M3b", lora=("m3b", SHA))
+    checks = lora_check.check_runs(rs, keys=None, arm="m3b")             # its dry run's serving check: first runs
+    assert len(checks) == 10 and lora_check.arms_of(checks) == ("m3b", "base")
