@@ -147,3 +147,71 @@ def test_snapshot_names_a_missing_model_file(tmp_path):
         tl.snapshot(cache_dir=tmp_path / "hub")
     with pytest.raises(SystemExit, match="not in the cache"):
         tl.snapshot(cache_dir=tmp_path / "empty")
+
+
+# ---------------------------------------------------------------- Olmo (M1's design, note of Dec 19, 22:46)
+def test_olmo_is_encoded_by_v1s_own_encode_and_qwen3_8b_as_before(monkeypatch):
+    from finetune import train as tr
+    calls = []
+    monkeypatch.setattr(tr, "encode", lambda tok, e: calls.append((tok, e["record_id"])) or {"v1": e["record_id"]})
+    enc = tl.encoder("olmo", "TOK")
+    assert enc(ex(3)) == {"v1": "r3"} and calls == [("TOK", "r3")]
+    seen = []
+    monkeypatch.setattr(tl, "renderer", lambda tok: "RENDER")
+    monkeypatch.setattr(tl, "encode", lambda tok, e, render: seen.append((tok, e["record_id"], render)) or "q")
+    assert tl.encoder("qwen3-8b", "TOK")(ex(4)) == "q" and seen == [("TOK", "r4", "RENDER")]
+    with pytest.raises(ValueError, match="gemma4"):
+        tl.encoder("gemma4", "TOK")
+
+
+def test_each_base_is_its_pinned_snapshot(monkeypatch):
+    from research_v2.bench import MODELS
+    got = []
+    monkeypatch.setattr(tl, "snapshot", lambda cache_dir=None, repo=None, revision=None: got.append((repo, revision))
+                        or "SNAP")
+    assert tl.base_snapshot("olmo") == "SNAP" and tl.base_snapshot("qwen3-8b") == "SNAP"
+    assert got == [(MODELS["olmo"]["repo"], MODELS["olmo"]["revision"]), (tl.REPO, tl.REVISION)]
+    assert (tl.REPO, tl.REVISION) == (MODELS["qwen3-8b"]["repo"], MODELS["qwen3-8b"]["revision"])
+
+
+def test_the_base_option_defaults_to_qwen3_8b_so_b3s_command_is_unchanged(tmp_path, capsys):
+    p = tmp_path / "d"
+    p.mkdir()
+    for split in ("train", "validation"):
+        with gzip.open(p / f"{split}_examples.jsonl.gz", "wt") as f:
+            f.write(json.dumps(ex(1)) + "\n")
+    files = [{"path": str(p / f"{s}_examples.jsonl.gz"), "bytes": (p / f"{s}_examples.jsonl.gz").stat().st_size,
+              "sha256": hashlib.sha256((p / f"{s}_examples.jsonl.gz").read_bytes()).hexdigest()}
+             for s in ("train", "validation")]
+    (tmp_path / "inputs.json").write_text(json.dumps({"files": files}))
+    for argv, base in (([], "qwen3-8b"), (["--base", "olmo"], "olmo")):
+        assert tl.main(["--data", str(p), "--inputs", str(tmp_path / "inputs.json"), "--dry-run", *argv]) == 0
+        assert f"base {base}" in capsys.readouterr().out
+
+
+def test_main_encodes_and_loads_the_chosen_base(tmp_path, monkeypatch):
+    transformers = pytest.importorskip("transformers")
+    p = tmp_path / "d"
+    p.mkdir()
+    for split in ("train", "validation"):
+        with gzip.open(p / f"{split}_examples.jsonl.gz", "wt") as f:
+            f.write(json.dumps(ex(1)) + "\n")
+    files = [{"path": str(p / f"{s}_examples.jsonl.gz"), "bytes": (p / f"{s}_examples.jsonl.gz").stat().st_size,
+              "sha256": hashlib.sha256((p / f"{s}_examples.jsonl.gz").read_bytes()).hexdigest()}
+             for s in ("train", "validation")]
+    (tmp_path / "inputs.json").write_text(json.dumps({"files": files}))
+    seen = []
+
+    class Stop(Exception):
+        pass
+    monkeypatch.setattr(tl, "base_snapshot", lambda base: seen.append(("snapshot", base)) or "SNAP")
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", lambda path: f"TOK:{path}")
+
+    def enc(base, tok):
+        seen.append(("encoder", base, tok))
+        raise Stop
+    monkeypatch.setattr(tl, "encoder", enc)
+    with pytest.raises(Stop):
+        tl.main(["--data", str(p), "--inputs", str(tmp_path / "inputs.json"), "--out", str(tmp_path / "o"),
+                 "--base", "olmo"])
+    assert seen == [("snapshot", "olmo"), ("encoder", "olmo", "TOK:SNAP")]
