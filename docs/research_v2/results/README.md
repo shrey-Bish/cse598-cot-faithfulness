@@ -13,6 +13,13 @@ After each phase, this folder gets:
 - **E1 on Voyager (two of six settings), read Dec 15:** [`e1_voyager_note.md`](e1_voyager_note.md), the short note;
   [`e1_voyager.json`](e1_voyager.json), its numbers (`research_v2/e1_report.py`, run once). Since Dec 16 the note also
   carries F's channel split on Qwen3 8B beside H3 (descriptive; E1's read unchanged).
+- **E1 on Sol:** [`e1_sol.json`](e1_sol.json) (`research_v2/e1_report.py --sol`; each setting read once its 3,000 runs
+  are saved). Qwen3 8B's two settings were read Dec 19, 19:32: H3 holds in both (tool > user), H1 doesn't, and H2 and
+  H4 are reversed, as on Voyager. Olmo and Gemma 4 are "not read: runs missing" until theirs are in. The file is
+  regenerated then, and the earlier settings' numbers stay the same (fixed seed).
+- [`b4grid_qwen3-8b.json`](b4grid_qwen3-8b.json): B4's grid on Qwen3 8B's validation (`research_v2/f_read.py b4grid
+  --dry`, Dec 19, 19:33). α = 1 is chosen (mean EA 0.725), and α = 4 is degenerate by B4's note of Dec 18. It is a
+  tuning read: B4's test on Qwen3 8B isn't run.
 - [`power_f.json`](power_f.json): F's sample size from v1's E2 runs.
 - [`f_power_qwen3-8b.json`](f_power_qwen3-8b.json): F's amendment 4 on Qwen3 8B, from B0's and B1's validation runs
   (4207699; `research_v2/f_read.py power`, Dec 15, 20:45): no flag.

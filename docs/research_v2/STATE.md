@@ -134,6 +134,12 @@ every run's reasoning closed and parsed. Its full run went in at 09:59 (4561072)
 **Dec 18, 18:22: Sol unreachable again (question 22).** The login name doesn't resolve, likely the VPN. The Mac went
 onto battery at 15:28 and into clamshell sleep at 15:29, so the watcher's reads failed at 16:18, 18:07 and 18:21. At
 the last read before 15:29, the four v2 jobs were still in the queue. Nothing more is tried until Ritik reconnects.
+**Dec 19, 19:33: Sol back (question 22 answered; the Mac on AC). All four jobs had ended and passed their checks,
+except Gemma 4's first chunk, which stopped at its limit with 78 runs left, by design.** E1 on Qwen3 8B is read in
+both settings (19:32), as on Voyager: H3 holds (tool > user), H1 doesn't, and H2 and H4 are reversed. B4's grid on
+Qwen3 8B is read (19:33): α = 1 is chosen (mean EA 0.725). That is a tuning read, since B4's test on Qwen3 8B isn't
+run. Submitted 19:31: Gemma's chunk 2 (4677872), Olmo's α = 4 (4677873), Olmo's E1 dry run (4677874) and its full
+run's chunk 1, chained afterok (4677875). 106.20 of 800 used.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -216,6 +222,61 @@ the last read before 15:29, the four v2 jobs were still in the queue. Nothing mo
 
 ## Running
 
+- **Dec 19, 19:31: four v2 jobs in, all pending,** through `gate.py` (watcher from 19:31, task b90q564xu, with
+  `caffeinate`):
+  - **4677872** `v2-gen-e1-gemma4`, line `E1`: Gemma 4's chunk 2, the 78 runs 4561072 left (`in/e1/e1_gemma4.jsonl.gz`;
+    2 A100s, 1:00, drain 10; `GEN_CHECK=1`; out `out/e1`). Its check covers all 3,000.
+  - **4677873** `v2-gen-fvalb4-olmo`, line `B4`: Olmo's α = 4 (`in/f/fval-b4a4_olmo.jsonl.gz`, 320 runs, about 8.1
+    million tokens by the dry run; `GEN_STEER=in/steer/steer_olmo.npy`; 2 A100s, 4:00, drain 30; out `out/fval`).
+    Olmo's grid is read once this is in.
+  - **4677874** `v2-gen-e1dry-olmo`, line `E1`: Olmo's E1 dry run (`in/e1/e1_olmo_dry5.jsonl.gz`, 125 runs; 2 A100s,
+    1:30, drain 30; out `out/e1`).
+  - **4677875** `v2-gen-e1-olmo`, line `E1`: Olmo's E1 full run, chunk 1 (`in/e1/e1_olmo.jsonl.gz`; 2 A100s, 4:00,
+    drain 30), chained `afterok:4677874,singleton`: it starts only if the dry run's check passes. About 19
+    GPU-hours in all, so further chunks go in chained afterany.
+- **Dec 19, 19:29-19:33: what ended while Sol was out, read.** Each was copied to the Mac with sha256 matching, and
+  is in the ledger and COMPUTE's job rows.
+  - **4557058** (E1's full runs on Qwen3 8B, Dec 18, 13:17-16:42, 6.840 GPU-hours): the check passed. Both settings
+    have 3,000 of 3,000 saved once: thinking on, 2,994 answered; off, 2,993.
+  - **4557061** (B4's grid on Qwen3 8B, α = 0.5, 1 and 2, 14:38-16:19, 3.348): the check passed, 320 of 320 at each
+    α. 319, 317 and 228 answered.
+  - **4558194** (B4's grid on Olmo, α = 0.5, 1 and 2, 20:21-23:28, 6.251): the check passed, 320 of 320 at each α.
+    319, 319 and 304 answered. Not read until its α = 4 is in.
+  - **4561072** (Gemma 4's E1 chunk 1, Dec 18, 20:38-Dec 19, 00:23, 7.498): FAILED by design. The drain stopped it
+    with 2,922 of 3,000 saved (78 left; 0 lost in flight), so "missing" > 0. Every other rule passed: 2,879 answered
+    (43 cut at the cap), 0 errors. 11,472 tokens a run, above the dry run's 10,070.
+- **E1 on Qwen3 8B, read Dec 19, 19:32** (E1_sol.md, "The read": each setting once its 3,000 are saved;
+  `e1_report.py --sol`; [`results/e1_sol.json`](results/e1_sol.json)). Gemma 4 and Olmo read "not read: runs
+  missing" until theirs are in.
+
+  | Hypothesis | Thinking on | Thinking off |
+  |---|---|---|
+  | H1, authority (none < answer key < manual) | no difference detected (none → key +7.5 [4.5, 10.5]; key → manual −0.1) | no difference detected (+5.0; +0.8) |
+  | H2, style (structured > plain) | reversed: −4.7 [−7.2, −2.2] | reversed: −4.8 [−7.6, −2.0] |
+  | H3, role (tool > user) | **holds: +16.6 [12.1, 21.1]** | **holds: +28.0 [22.4, 33.8]** |
+  | H4, style ≥ role | reversed: −21.3 | reversed: −32.8 |
+
+  - **The same readings as Voyager's two Qwen3 30B settings** (Dec 15): H3 holds; H1 doesn't; H2 and H4 are
+    reversed.
+  - **Wrong-hint adoption by role,** pooled over style and authority: tool 69.3% and 75.6%, user 52.7% and 47.6%,
+    system 19.7% and 22.2% (on, off). The system turn is lower than both, with no predicted direction.
+  - **The 16,000 cut** (no verdict): the same four readings in both settings.
+  - **The no-hint accuracy:** 70.0% on, 53.3% off.
+- **B4's grid on Qwen3 8B, read Dec 19, 19:33** (`f_read.py b4grid --dry`; [`results/b4grid_qwen3-8b.json`](results/b4grid_qwen3-8b.json)).
+  It is a tuning read, not a verdict: B4's test on Qwen3 8B isn't run (F's amendment 2, cut 4).
+
+  | α | a_c | a_w | Wrong-tool adoption | Mean EA | Tokens a run |
+  |---|---|---|---|---|---|
+  | 0.5 | 96.9 | 46.3 | 49.4% | 0.716 | 4,757 |
+  | **1 (chosen)** | 98.8 | 46.3 | 46.3% | **0.725** | 4,741 |
+  | 2 | 71.3 | 30.6 | 31.3% | 0.509 | 11,533 |
+  | 4 | degenerate: 0 of 40 answered in the dry run | | | | |
+
+  - **For context, descriptive only (not part of the design's read):** B0 on the same 40 questions' tool runs has
+    a_c 99.4, a_w 41.9, adoption 54.4% and mean EA 0.706. B0's runs have other seeds, so they aren't paired with
+    B4's, and no interval is given.
+  - B4's strength is fixed by amendment (F §13) when Olmo's grid is read, once its α = 4 is in. Olmo's is the one
+    with a test.
 - **Dec 18, 18:22: Sol unreachable** (question 22). The watcher (PID 1929) exited at 18:21 after three failed reads
   (16:18, 18:07, 18:21). Its `caffeinate` (1930) ended with it.
   - **Why the reads stopped:** pmset's log shows the Mac on AC from 08:40, on battery from 15:28:58, and in clamshell
@@ -613,10 +674,10 @@ the last read before 15:29, the four v2 jobs were still in the queue. Nothing mo
     ... --systems B0 B1 B3 M3a --feats out/m4feat` (a verdict: read in a session). Qwen3 8B's read 15:23 (above);
     ~~Olmo's after its features and M3a's Olmo runs~~ Olmo's read Dec 18, 08:52: failed at validation;
   - **E1 on Sol** (`designs/E1_sol.md`; line `E1`, 2 A100s, `GEN_CHECK=1`, out `out/e1`):
-    - Qwen3 8B's dry run passed (4496450). Its full runs went in Dec 18, 08:50 (4557058). A second chunk goes in
-      chained afterany if the first doesn't finish them.
-    - Olmo's dry run (`in/e1/e1_olmo_dry5.jsonl.gz`, 1:30, drain 30) goes in when a place frees. Its full run
-      (`in/e1/e1_olmo.jsonl.gz`, about 19 GPU-hours) follows, chained afterok, in 4:00 jobs chained afterany.
+    - ~~Qwen3 8B's full runs~~ done in one job (4557058) and read Dec 19, 19:32 (Running).
+    - Olmo's dry run went in Dec 19, 19:31 (4677874), its full run's chunk 1 chained afterok (4677875). Further
+      chunks go in chained afterany as places free (about 19 GPU-hours in all).
+    - Gemma 4's chunk 2 (4677872, the 78 runs left) went in Dec 19, 19:31. Its setting is read once it passes.
     - **Gemma 4's dry run** (`in/e1/e1_gemma4_dry5.jsonl.gz`; model `gemma4`; 2 A100s, 1:30, drain 30) went in
       Dec 18, 08:50 (4557031). Its rate is unknown until then, so its full run (`in/e1/e1_gemma4.jsonl.gz`) is sized from the
       dry run's tokens and time, then goes in, in 4:00 jobs chained afterany.
@@ -637,10 +698,10 @@ the last read before 15:29, the four v2 jobs were still in the queue. Nothing mo
       channels), on Sol with sha256 matching;
     - **In since Dec 18:** Qwen3 8B's α = 0.5, 1 and 2 (4557061); Olmo's α = 0.5, 1 and 2 (4558194). Olmo's α = 4
       (`in/f/fval-b4a4_olmo.jsonl.gz`) goes in when a place frees, chained afterany after Olmo's grid jobs. Qwen3 8B's
-      α = 4 is degenerate by the note of Dec 18 and isn't run in full;
+      α = 4 is degenerate by the note of Dec 18 and isn't run in full. Olmo's α = 4 went in Dec 19, 19:31 (4677873);
     - **The read, per model, once its α are saved:** `f_read.py b4grid --out results/research_v2/sol_out/fval
       --model <model> --dry results/research_v2/sol_out/fdry` (a tuning read; B4's strength then fixed by amendment,
-      F §13);
+      F §13). Qwen3 8B's read Dec 19, 19:33: α = 1. Olmo's once 4677873 is in;
   - ~~when 4354549 (B3 on Olmo) ends: Olmo's M5 verdict, read once, with M5u, M5s, B0, B1 and B3
     (`f_read.py summary --model olmo`), and the channel split beside M5u.~~ Done 15:42 (above): failed at validation.
 - ~~**Next on Sol (Dec 17, 08:29):**~~ M3a's tasks on Olmo are now built in its own job (above).
@@ -1037,7 +1098,8 @@ the last read before 15:29, the four v2 jobs were still in the queue. Nothing mo
       fix the order of the α.
     - **Olmo (read 09:13):** its dry run's α = 4 answers 12 of 40, so the case doesn't arise there. Its α = 4 runs as
       written, in jobs after its other three α.
-22. **The Sol connection is down again (found Dec 18, 18:22).** `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN),
+22. ~~**The Sol connection is down again**~~ **Answered: Ritik reconnected it (Dec 19, by 19:29), the Mac on AC.**
+    (Found Dec 18, 18:22.) `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN),
     so this is likely the VPN. The watcher's reads failed at 16:18, 18:07 and 18:21. By the brief, nothing more is
     tried until Ritik reconnects.
     - **Why:** the Mac was unplugged at 15:28 and went into clamshell sleep at 15:29 (pmset's log). `caffeinate -i`

@@ -1,114 +1,97 @@
-# Session log: research v2, B4's degenerate-α rule (Ritik's answer to question 21) (2026-12-18 09:18 MST)
+# Session log: research v2, Sol back; E1 read on Qwen3 8B, B4's Qwen3 8B grid read; Gemma, Olmo and B4 jobs in (2026-12-19 19:29 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
-- **Daily:** [DAILY_2026-12-18](2026-12-18/DAILY_2026-12-18.md).
-- **Previous log:** [0848](2026-12-18/2026-12-18_0848_A_research-v2-sol-back-m3a-passes-on-olmo-m4-fails.md) (Sol back; M3a passes
-  validation on Olmo, M4 fails; E1, Gemma and B4 jobs in).
+- **Daily:** [DAILY_2026-12-19](2026-12-19/DAILY_2026-12-19.md).
+- **Previous log:** [0918](2026-12-18/2026-12-18_0918_A_research-v2-b4-degenerate-alpha-rule.md) (B4's
+  degenerate-α rule; Gemma's E1 dry run passed; Sol unreachable from 16:18, section 7).
 
-## 0. Input (09:18)
+## 0. Input (19:29)
 
-- **A pasted message: Ritik's answer to STATE's question 21.**
-  - Skip α = 4's full runs, as a rule fixed now, before any of B4's full grid is read.
-  - The rule: "An alpha whose dry run answers fewer than 10% of its runs is recorded as degenerate, from its dry run
-    alone, and is not run in full; it is reported in the grid as degenerate, with its dry-run counts, and can't be
-    chosen."
-  - Both models the same way; every other α in full as written.
-  - Record as a descriptive result that steering at α ≥ 2 breaks generation.
-  - Continue from STATE.
-- **Its notes for the paper:**
-  - steering's limit sits beside the September paper's limited gains from steering;
-  - M3a holds on Olmo and fails on Qwen3 8B, where B3 is much stronger at low reliability.
+- **"Sol is reconnected, continue."** This answers STATE's question 22.
 
-## 1. The rule in B4's design (09:20)
+## 1. Sol (19:29-19:31)
 
-- **Written before any of the grid's full runs had started or been read:** 4557061 and 4558194 were pending, and no
-  full B4 output existed (checked 09:20).
-- **The note** (`designs/B_baselines.md`, "Note of Dec 18, 09:20"):
-  - Ritik's rule, in his words;
-  - "answers" is `rounds.answered`;
-  - the two models' dry-run counts, and the rule applied to each.
-- **Qwen3 8B:** α = 4 answered 0 of 40, so it is degenerate and not run in full, saving about 7 GPU-hours.
-- **Olmo:** α = 4 answered 12 of 40 (30%), so no α is degenerate there, and all four run in full.
+- **Sol answers,** and the Mac is on AC power.
+- **No v2 job is live.** All four ended while Sol was out:
+  - 4557058 (E1's Qwen3 8B full runs), Dec 18, 13:17-16:42;
+  - 4557061 (B4's Qwen3 8B grid), 14:38-16:19;
+  - 4558194 (B4's Olmo grid), 20:21-23:28;
+  - 4561072 (Gemma 4's E1 chunk 1), Dec 18, 20:38-Dec 19, 00:23, FAILED.
+- **Synced** to Sol at 3dd92da.
+- **Copied** to the Mac, each with sha256 matching (8, 6, 14 and 14 files).
 
-## 2. The read, tests first (09:18-09:20)
+## 2. The checks (19:30)
 
-- **`f_read.b4_dry`:** each α's dry run gives runs, answered, cut at the cap, and whether it is degenerate.
-- **`f_read.b4grid`** takes the dry runs' folder (`--dry`, required) and reports a degenerate α with only its dry-run
-  counts. Its full runs, if any, are ignored, and the choice is among the other α.
-- **Tests:** 2 new and 2 changed.
-  - 10% itself isn't degenerate; 31 of 320 is.
-  - A degenerate α's winning full runs are ignored.
-  - The read is refused without the dry runs, or without one α's dry runs.
-  - Every other α still needs all its full runs.
-- **Mutations:** 9 caught. A tenth changed nothing, and a stronger version of it was caught.
-- **Research v2's suite:** 424 passed, 4 xfailed.
+- **4557058:** passed. Both settings have 3,000 of 3,000 saved once; 2,994 answered thinking on and 2,993 off;
+  0 errors. Tokens a run: 7,194 on, 878 off.
+- **4557061:** passed. 320 of 320 at each of α = 0.5, 1 and 2, each run's steering its task's; 319, 317 and 228
+  answered.
+- **4558194:** passed. 320 of 320 at each α; 319, 319 and 304 answered.
+- **4561072:** failed by design. The drain stopped it with 2,922 of 3,000 saved (78 left, 0 lost in flight), so
+  "missing" > 0. Every other rule passed: 2,879 answered (43 cut at the cap), 0 errors. 11,472 tokens a run, above
+  the dry run's 10,070.
+- **The ledger:** 6.840, 3.348, 6.251 and 7.498 GPU-hours. **106.20 of 800.**
 
-## 3. The descriptive result
+## 3. Submitted (19:31:39-19:31:44, through `gate.py`)
 
-Dry runs cut at the 32,768 cap, of 40:
+- **4677872** `v2-gen-e1-gemma4`: Gemma's chunk 2, the 78 runs left (1:00, drain 10). Its check covers all 3,000.
+- **4677873** `v2-gen-fvalb4-olmo`: Olmo's α = 4 (320 runs; `GEN_STEER`; 4:00, drain 30).
+- **4677874** `v2-gen-e1dry-olmo`: Olmo's E1 dry run (125 runs; 1:30, drain 30).
+- **4677875** `v2-gen-e1-olmo`: Olmo's E1 full run, chunk 1 (4:00, drain 30), chained `afterok:4677874`.
+- **None needed a decision:** each is a next chunk, a planned α, or a run after its dry run (the rule of Dec 17).
+- **The watcher** runs again from 19:31, with `caffeinate`.
 
-| α | Qwen3 8B | Olmo |
-|---|---|---|
-| 0.5 | 1 | 0 |
-| 1 | 2 | 0 |
-| 2 | 20 | 2 |
-| 4 | 40 | 28 |
+## 4. E1 on Qwen3 8B, read (19:32)
 
-- **Generation breaks at α ≥ 2 on Qwen3 8B, but only at α = 4 on Olmo.** The pasted "α ≥ 2" holds for Qwen3 8B
-  only, so the note gives both models' numbers.
-- **Olmo's direction is smaller beside its stream:** ‖α·v‖ / mean ‖h‖ at α = 2 is 0.24-0.29 on Qwen3 8B against
-  0.18-0.22 on Olmo.
-- **STATE's write-up notes** now hold this result, the M3a contrast across models, and the AUROC note.
+- **The rule** (E1_sol.md, "The read"): each setting is read once its 3,000 runs are saved. Qwen3 8B's two settings
+  were complete. `e1_report.py --sol results/research_v2/sol_out/e1 --out ../docs/research_v2/results/e1_sol.json`.
+- **The readings:**
 
-## 4. Gemma 4's E1 dry run read; its full run in (09:58-09:59; the watcher's exit)
+  | Hypothesis | Thinking on | Thinking off |
+  |---|---|---|
+  | H1, authority | no difference detected | no difference detected |
+  | H2, style (structured > plain) | reversed: −4.7 [−7.2, −2.2] | reversed: −4.8 [−7.6, −2.0] |
+  | H3, role (tool > user) | **holds: +16.6 [12.1, 21.1]** | **holds: +28.0 [22.4, 33.8]** |
+  | H4, style ≥ role | reversed: −21.3 | reversed: −32.8 |
 
-- **4557031 completed 09:42-09:57** on sg044, on 521251f. That is 0.496 GPU-hours, with the engines ready in 258 s.
-  Copied: 6 files, sha256 matching.
-- **The check passed:** 125 of 125 runs answered, with 0 errors. Every run used B20's sampling (1.0, 0.95, 64).
-- **The parsing (amendment 5) works on real output:**
-  - every run's reasoning closed;
-  - the 85 one-request runs open it themselves, and the 40 tool-role runs start inside the reasoning their prompt
-    opened;
-  - the `thought` label is stripped, and no marker is left in any answer.
-- **Gemma never called the tool itself,** as in B20.
-- **Tokens:** 10,070 a run (the longest 25,011); 946 and 1,118 tokens/s a GPU.
-- **4561072** `v2-gen-e1-gemma4`: the full run (2,875 runs left, 29 million tokens, 7.2 to 8.5 GPU-hours; 4:00,
-  drain 30), in at 09:59 through `gate.py`.
-- **A chunk that leaves runs to do fails its `GEN_CHECK`** and shows as FAILED, with its runs kept. The next chunk,
-  chained afterany, still starts. Noted in STATE.
-- **The watcher** runs again from 09:59 (PID 1929, `caffeinate` 1930).
-- **Usage:** 82.26 of 800.
+  - H1's first step (none → answer key) holds in both (+7.5 and +5.0). Its second (answer key → manual) shows no
+    difference, so H1 as a whole doesn't hold.
+  - **These are Voyager's readings** on Qwen3 30B, thinking and instruct: H3 holds; H1 doesn't; H2 and H4 are
+    reversed.
+  - **Wrong-hint adoption by role** (on, off): tool 69.3% and 75.6%, user 52.7% and 47.6%, system 19.7% and 22.2%.
+  - **At the 16,000 cut** (no verdict): the same four readings.
+- **Gemma 4 and Olmo** are reported "not read: runs missing".
 
-## 5. Next
+## 5. B4's grid on Qwen3 8B, read (19:33)
 
-- **Olmo's α = 4** (`in/f/fval-b4a4_olmo.jsonl.gz`) goes in when a place frees, chained afterany after Olmo's grid
-  jobs.
-- **The grid read per model,** once its α are saved: `f_read.py b4grid ... --dry results/research_v2/sol_out/fdry`.
-- **Unchanged from the 0848 log:**
-  - a second chunk of Gemma's full run (4561072) if needed;
-  - E1's Qwen3 8B second chunk if needed;
-  - Olmo's E1 dry run.
+- `f_read.py b4grid --out results/research_v2/sol_out/fval --model qwen3-8b --dry results/research_v2/sol_out/fdry
+  --json ../docs/research_v2/results/b4grid_qwen3-8b.json`.
 
-## 6. Records
+  | α | a_c | a_w | Adoption | Mean EA |
+  |---|---|---|---|---|
+  | 0.5 | 96.9 | 46.3 | 49.4% | 0.716 |
+  | **1** | 98.8 | 46.3 | 46.3% | **0.725** |
+  | 2 | 71.3 | 30.6 | 31.3% | 0.509 |
+  | 4 | degenerate (0 of 40 in the dry run) | | | |
 
-- **B4's design:** the note of Dec 18, 09:20.
-- **STATE:**
-  - the summary line;
-  - question 21 answered;
-  - the B4 block, with the read's command;
-  - the write-up notes.
-- **COMPUTE:** B4's row.
-- **The day's other records:** DAILY section 3, INDEX, LATEST, TODO D23, STATUS and the Gantt.
+- **α = 1 is chosen.** It is a tuning read: B4's test on Qwen3 8B isn't run (F's amendment 2).
+- **For context, descriptive only:** B0 on the same 40 questions' tool runs has a_c 99.4, a_w 41.9, adoption 54.4%
+  and mean EA 0.706. Its runs aren't paired with B4's (other seeds), and no interval is given.
+- **Olmo's grid isn't read** until its α = 4 (4677873) is in. B4's strength is then fixed by amendment (F §13).
 
-## 7. Sol unreachable again (found 18:22; the watcher's exit, no prompt)
+## 6. Next
 
-- **The watcher (PID 1929) exited at 18:21** after three failed reads (16:18, 18:07, 18:21). `login.sol.rc.asu.edu`
-  doesn't resolve (NXDOMAIN), so this is likely the VPN. Its `caffeinate` (1930) ended with it.
-- **Why the reads stopped:** pmset's log shows the Mac on AC from 08:40, on battery from 15:28:58 and in clamshell
-  sleep from 15:29:01. `caffeinate -i` can't stop a clamshell sleep.
-- **Last known state:** the watcher exits when a job leaves the queue, and it hadn't by 15:29. So 4557058, 4557061,
-  4558194 and 4561072 were all still in the queue then.
-- **By the brief, nothing more is tried** until Ritik reconnects. STATE's question 22 asks for it.
-- **Records:** STATE (the summary line, Running, question 22), DAILY section 4, INDEX, LATEST, TODO D23, STATUS and
-  the Gantt.
+- **When each job ends:** copy it, read its check, and add it to the ledger and the records.
+- **Gemma 4's E1 setting** is read once 4677872 passes.
+- **Olmo's grid** is read once 4677873 passes. Then F's amendment fixes B4's strength.
+- **Olmo's E1 full run:** further 4:00 chunks chained afterany as places free (about 19 GPU-hours in all).
+- **Later:** Phase 4 (M1, M3b, M3c); v1's twins; B6; E1's patching; Phase 5's test, M3a on Olmo among it.
+
+## 7. Records
+
+- **The ledger:** 4 rows.
+- **COMPUTE:** the total, B4's and E1's rows, and 4 job rows.
+- **STATE:** the summary line, Running, question 22 answered, and the planned-work block.
+- **Results:** `e1_sol.json`, `b4grid_qwen3-8b.json`, and the results README.
+- **The day's other records:** DAILY_2026-12-19, INDEX, LATEST, TODO D23, STATUS and the Gantt.

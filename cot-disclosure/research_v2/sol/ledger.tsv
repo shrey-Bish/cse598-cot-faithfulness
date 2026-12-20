@@ -57,3 +57,7 @@ date	job_id	account	line	gpus	elapsed_s	gpu_hours	state	retry_of
 2026-12-18	4456026	class_cse59888883fall2026	M3	2	7417	4.121	COMPLETED (F's validation, M3a on Olmo: its tasks built in the job, content sha256 7ba3e255 as the Mac's; 640 of 640 saved once, 639 answered, the check passed)	
 2026-12-18	4495567	class_cse59888883fall2026	B4	2	4878	2.71	COMPLETED (B4's dry run on Olmo: 4 alphas x 40 and the serving check's 10 saved once, the check and the serving check passed; alpha 2 answered 38 of 40, alpha 4 12 of 40)	
 2026-12-18	4557031	class_cse59888883fall2026	E1	2	892	0.496	COMPLETED (E1's dry run on Gemma 4: 125 of 125 saved once and answered, B20's sampling, the check passed)	
+2026-12-18	4557058	class_cse59888883fall2026	E1	2	12312	6.84	COMPLETED (E1's full runs on Qwen3 8B, thinking on and off: 3,000 and 3,000 saved once, 2,994 and 2,993 answered, the check passed)	
+2026-12-18	4557061	class_cse59888883fall2026	B4	2	6026	3.348	COMPLETED (B4's grid on Qwen3 8B, alpha 0.5, 1 and 2: 320 each saved once, 319, 317 and 228 answered, the check passed)	
+2026-12-18	4558194	class_cse59888883fall2026	B4	2	11251	6.251	COMPLETED (B4's grid on Olmo, alpha 0.5, 1 and 2: 320 each saved once, the check passed)	
+2026-12-19	4561072	class_cse59888883fall2026	E1	2	13496	7.498	FAILED by design (E1's full run on Gemma 4, chunk 1: 2,922 of 3,000 saved once with the dry run's 125, 78 left at the time limit, so GEN_CHECK's missing > 0; 0 errors)	
