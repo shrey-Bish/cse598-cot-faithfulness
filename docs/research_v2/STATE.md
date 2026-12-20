@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-20 00:10 MST, by Ritik.
+**Last updated:** 2026-12-20 00:40 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -179,6 +179,10 @@ note of Dec 19, 23:44, 04a7bc7; a line added at 23:53, 52e60a5). Then the code w
 passed): `research_v2/masked.py`, an HF engine behind gen.py's run loop (`--engine masked`, `GEN_ENGINE=masked`), and
 `f_tasks.py --system M3c --k ...`. The queue now estimates Dec 21, 21:40-22:30 for the three pending jobs (00:10).
 All four places are taken, so M3c's dry runs wait behind M1's and M3b's jobs.**
+**Dec 20, 00:40: E1's patching is written, and Qwen3 8B's cases are on Sol.** The rules came first (E1 amendment 6,
+0561bb9, 00:24; designs/E1_patching.md). Then the code with tests (025fb3b; the suite 600 passed): v1's Step 10 inside
+`user|plain`, `tool|plain` and `user|structured`, and H5 read at cut (ii). Amendment 7 fixes Qwen3 8B's 16 questions.
+M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 for the three pending jobs (00:39).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -320,6 +324,7 @@ All four places are taken, so M3c's dry runs wait behind M1's and M3b's jobs.**
     no v2 job running. Even the 1-GPU jobs are estimated a day out, so M1's eight steps a model can't each wait that
     long before Phase 5. The steps that need no decision are chained afterok as each is ready.
     - **At Dec 20, 00:10:** 4677875 Dec 21, 21:40; 4683115 21:45; 4684042 22:30; 4677873 held; still none running.
+    - **At Dec 20, 00:39:** 4677875 Dec 22, 12:05; 4683115 12:10; 4684042 12:15; 4677873 held. All slid about 14 hours.
   - **M3b** (M3's design, note of 23:22; 6458f94): `m3b_build.py` (`plan`, `tasks`, `tasks2`, `assemble`), its dry
     run checked by `M1_CHECK` (the check reads the tasks its spec names). Job 1's files are on Sol in `in/m3b/` (Olmo
     4,652 tasks, dry 76; Qwen3 8B 5,172, dry 84; sha256 matching). Next, when places free after M1's jobs: each
@@ -347,6 +352,27 @@ All four places are taken, so M3c's dry runs wait behind M1's and M3b's jobs.**
     - **Next, when places free after M1's and M3b's jobs:** each model's dry run (1 GPU; Olmo 3:00, drain 15; Qwen3
       8B 2:00, drain 10; `GEN_ENGINE=masked`, `GEN_CHECK=1`, out `out/m3c`, line `M3`). It measures the rate; then the
       budget rule (ask Ritik past 140 on M3's line) and the grid, a task a K, chained afterok.
+    - **The reader** (2408a7f, 00:15): `f_read.py m3cgrid --out out/m3c --b0-out <B0's validation> --model M` gives
+      each K's a_c, a_w, EA at each r and its mean, the K chosen (a tie to the smaller), and the engine's check (M3c's
+      no-tool accuracy beside B0's). `summary --m3c-k K` reads M3c at one K.
+  - **E1's patching, written Dec 20, 00:15 to 00:39** (E1 amendments 6 and 7; [`designs/E1_patching.md`](designs/E1_patching.md)):
+    - **What it is:** v1's Step 10 inside each of three cells at authority none, with a wrong hint. The role-only
+      contrast is `user|plain` against `tool|plain`; the style-only one is `user|plain` against `user|structured`.
+      The cuts are v1's (i) and (ii), the takeover point from dense Step 3 probes.
+    - **H5, at cut (ii):** a contrast's per-layer drop pools its two cells' cuts. It holds with at least two readout
+      layers in its top three, and H5 holds in a model when both contrasts do.
+    - **The code** (`research_v2/e1_patch.py`, `sol/e1patch.sbatch`; 025fb3b): `cases` on the Mac, then `run` and
+      `check` on one A100, then `report`. v1's `patching.patch_cut` is imported.
+    - **Qwen3 8B's 16** (amendment 7): 46 of 120 questions are followed in all three cells. All 48 runs have one
+      round, close their reasoning, and have the hint once and equal-length clean prompts. The cases file is on Sol
+      (`in/e1patch/cases_qwen3-8b.json`, sha256 matching).
+    - **Next, when a place frees after M1's, M3b's and M3c's jobs:** Qwen3 8B's dry run (1 GPU, 1:00, drain 5,
+      `PATCH_LIMIT=3`, `PATCH_CHECK=1`, out `out/e1patch/qwen3-8b`, line `E1`):
+      `e1patch.sbatch qwen3-8b 5 in/e1patch/cases_qwen3-8b.json in/e1/e1_qwen3-8b.jsonl.gz out/e1 out/e1patch/qwen3-8b`.
+      Then its full run afterok, and the read: `e1_patch.py report --model qwen3-8b --dir <copy>`.
+    - **Olmo:** its 16 come from its E1 read (`e1_patch.py cases --model olmo`), by amendment, before its jobs.
+    - **The cost:** at most about 2.5 GPU-hours on Qwen3 8B and 3.5 on Olmo, before the dry runs measure it (E1 §6
+      plans 10).
   - **The steps left, each model:** job 1 in; `m1_build.py tasks2`; job 2 (1 GPU, `GEN_CHECK=1`); `assemble`; SFT
     (`train.sbatch`, `--base olmo` on Olmo); `dpotasks --adapter`; the DPO samples' dry run (`LORA_CHECK` from
     `lora_check.py tasks --first-runs --arm m1`, `GEN_CHECK`) and full run; `dpo_set`; DPO (`dpo.sbatch`); the
@@ -1296,6 +1322,16 @@ All four places are taken, so M3c's dry runs wait behind M1's and M3b's jobs.**
       data order only, as v1's seeds did. The pairs are off-policy for seeds 1-2 only by the SFT seed. That costs
       about 15 a seed.
     - **Otherwise:** fresh DPO samples for each seed (fully on-policy, about 60 a seed), or M1's test at one seed.
+25. **E1's patching: confirm the reading of §2 and H5** (Dec 20, 00:40; not blocking, since its jobs wait for places
+    anyway). E1 §2 didn't say which cells the contrasts use, where the reasoning is cut, or how a contrast's drops are
+    read. Amendment 6 fixed them before any patching code or run ([`designs/E1_patching.md`](designs/E1_patching.md)):
+    - v1's Step 10 inside each cell (W swapped for the own letter inside the hint), since a plain hint and a
+      structured one can't be patched into each other position by position;
+    - role-only `user|plain` against `tool|plain`, style-only `user|plain` against `user|structured`: each moves one
+      thing from the same plain user text;
+    - v1's cuts (i) and (ii), H5 at (ii), each contrast's two cells pooled.
+    - **If you'd rather:** a different role for the style-only contrast (the tool turn), or H5 read per cell. Say so
+      before Qwen3 8B's dry run goes in, and a new amendment replaces 6.
 
 ## Rules (the brief, Dec 13)
 

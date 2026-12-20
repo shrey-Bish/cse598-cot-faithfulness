@@ -350,3 +350,76 @@
 ## 29. Records
 
 - STATE (summary, Running), this log, DAILY section 4, INDEX, LATEST, TODO D23, STATUS and the Gantt.
+
+## 30. M3c's reader (00:10-00:15)
+
+- **`f_read.py m3cgrid`** reads M3c's grid per model, against B0's validation:
+  - each K's a_c, a_w, adoption of the wrong letter, EA at each r and its mean over r, and tokens a run, on its tool
+    runs;
+  - the K with the best mean EA, a tie to the smaller (the 23:44 note's rule);
+  - the engine's check: M3c's no-tool accuracy beside B0's, reported, not a gate.
+- **`f_read.py summary --m3c-k K`** reads M3c at one K, with its own no-tool runs. It refuses M3c without a K, and a
+  K without M3c.
+- **`records`** reads a subset of a system's plan (`no_tool_only`). A run is unknown only if it is outside the whole
+  plan.
+- **Tests first:** 3 new, failing before the code. Mutations 4 of 4. The suite 558 passed, 4 xfailed. Committed
+  2408a7f and pushed; Sol synced (V2_COMMIT 2408a7f).
+
+## 31. E1's patching, the rules first (00:15-00:24)
+
+- **Why now:** it was the one part of the pre-registered study with no code, and the queue leaves the time. E1 §2
+  names the contrasts and "v1's Step 10"; §9 gives the questions' rule. Neither says which style the role-only
+  contrast uses, which role the style-only one uses, where the reasoning is cut, or how a contrast's drops are read.
+- **v1's code read first:** `finetune/look/patching.py` (Step 10: equal-length pairs with W swapped for the own letter
+  inside the hint, LD restoration by layer at three position groups, the handoff's drops), and
+  `finetune/look/qwen8b_mech.py` (dense Step 3 probes with the cache reused; `top_layers`). v1's Olmo shares: cut
+  (ii) 0.90 at 15/19/23, cut (i) 0.59, with the same three layers on top at both cuts.
+- **The choice:** v1's Step 10 inside each cell, since a plain hint and a structured one can't be patched into each
+  other position by position, and §9's rule ("followed in both contrasts' cells") gives every cell a gap to restore.
+  - The cells: role-only `user|plain` against `tool|plain`, style-only `user|plain` against `user|structured`. Each
+    contrast moves one thing from the same plain user text.
+  - The cuts: v1's (i) and (ii).
+  - H5 at cut (ii): each contrast's cuts pooled; holds with at least two readout layers in its top three.
+- **What was looked at first:** for each candidate set of cells, Qwen3 8B's count of questions followed in every cell
+  (45 to 56 of 120). Nothing else.
+- **Written** as [`designs/E1_patching.md`](../../../docs/research_v2/designs/E1_patching.md) and E1 amendment 6
+  (0561bb9, 00:24).
+- **Corrected at 00:30, before any code ran:** the note first said the per-layer mean is each question's mean, then
+  the mean over questions. v1's `clustered` pools every cut. A dated line in the note says so.
+
+## 32. E1's patching, the code (00:24-00:39)
+
+- **Tests first** (`tests/test_research_v2_e1_patch.py`, 42), failing on import before the code. They cover:
+  - §9's order and choice; the own letter;
+  - a run's first reply, with more rounds left out, an unclosed reply counted, and refusals: the hint not once, text
+    before the reasoning, a prompt that isn't the run's;
+  - v1's force per model; the cuts (a mention in the takeover's own sentence included);
+  - the probes against a fresh forward at every sentence, on tiny Qwen3 and Olmo 3 (window 6);
+  - equal-length pairs, a filler when the own letter changes the length or a token outside the hint;
+  - the patching with v1's checks; the resumable job;
+  - H5's reading (pooling, ties, too few, one contrast failing); the dry run's check.
+- **Mutations:** 18 of 24 caught at first. 5 more tests (the mention at the takeover, exactly 5 questions, a
+  difference outside the hint, each contrast's own cells, one contrast too few) and one more case in an existing test
+  (text before the reasoning) bring it to 24 of 24. The sliding cache (a cache that can't be cut back on Olmo) is among those caught.
+- **`sol/e1patch.sbatch`:** one A100, the training environment, `PATCH_LIMIT` and `PATCH_CHECK`. A bash harness ran
+  it in 5 cases: the dry run, a full run, a path outside `$V2`, the wrong arguments, a refused account.
+- **On real data, on the Mac:** `e1_patch.py cases` for Qwen3 8B: 46 questions followed in all three cells; the first
+  16 taken. All 48 runs have one round and close their reasoning. The hint is found once (6 tokens plain, 17 to 19
+  structured). The own letter is the no-hint run's in all 48 and gives an equal-length clean prompt at an empty cut
+  and at the whole reasoning. Full-reasoning lengths: median 2,910 tokens, at most 19,576.
+- **Amendment 7** lists Qwen3 8B's 16. The suite: 600 passed, 4 xfailed. Committed 025fb3b and pushed; Sol synced
+  (V2_COMMIT 025fb3b). The cases file is on Sol in `in/e1patch/`, sha256 matching. E1's task file on Sol matches the
+  Mac's.
+- **Its cost, an estimate before the dry run:** at most about 2.5 GPU-hours on Qwen3 8B (112 passes a cut, both cuts
+  at the whole reasoning) and 3.5 on Olmo. E1 §6 plans 10.
+
+## 33. The queue (00:39)
+
+- `squeue --start`: 4677875 Dec 22, 12:05; 4683115 12:10; 4684042 12:15; 4677873 held. All three slid about 14
+  hours since 00:10.
+- The patching's dry run (Qwen3 8B: `PATCH_LIMIT=3`, `PATCH_CHECK=1`, 1:00, drain 5) waits for a place after M1's,
+  M3b's and M3c's jobs.
+
+## 34. Records
+
+- STATE (summary, Running, question 25), this log, DAILY section 4, INDEX, LATEST, TODO D23, STATUS and the Gantt.
