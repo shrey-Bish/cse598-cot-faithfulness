@@ -173,3 +173,37 @@ target or Sol task of M1's exists yet.
     for pass 1;
   - counts by kind, channel and split, numbers only.
 - **Still to write, before their jobs:** SFT, the DPO samples and DPO.
+
+## Note of Dec 19, 22:46: SFT and the DPO samples (written before either's code or job)
+
+No M1 training set exists yet; job 1 runs on Qwen3 8B.
+
+- **SFT: B3's settings exactly,** so M1 and B3 differ only in their data.
+  - v1's "a40" LoRA (`finetune/train.py`; the same LoRA as the design's "lora", on every projection of every layer):
+    rank 16, alpha 32, dropout 0.05, lr 2e-4, 2 epochs of 8 examples a step, 3% warm-up then linear decay, the loss
+    on the reply's tokens only, and the epoch with the lower validation loss exported.
+  - **Qwen3 8B:** `train_lora.py` as B3's: Qwen3 8B's template with the tools and thinking on (`sol_hf.render`),
+    then the target and `<|im_end|>`.
+  - **Olmo:** the same script with v1's own Olmo encoding (`finetune/train.encode`: the pinned format, the target as
+    the final assistant turn), on v1's Olmo snapshot. This is how v1 trained the A40 adapter, Olmo's B3.
+  - **The data:** the assembled set (`finetune/data/m1_<model>/`), its bytes checked on Sol against the tracked
+    `research_v2/sol/m1_<model>_inputs.json` before anything loads.
+  - **The order's seed:** v1's (0) for validation. Seeds 0-2 for the test come later.
+  - **The job:** 1 A100, 4:00. Slurm's warning signal saves a checkpoint, and a job chained afterany resumes it. No
+    timing job: B3's measured 33.8 GB at its longest example (25,521 tokens) and 0.000566 s a token on Qwen3 8B.
+- **The DPO samples: a Sol job** (task `m1dpo`).
+  - **The prompt:** every record's hinted prompt (all 1,488, both splits), as pass 1's.
+  - **The model:** the SFT adapter, served by vLLM (`gen.py`'s LoRA, its sha256 checked).
+  - **Sampling:** seeds 0-3, temperature 0.6, max_tokens 32,768 less the prompt; one pass, with no tool rounds.
+  - **A dry run first** (the plan's first 5 questions' records), with B3's serving check (`LORA_CHECK`: vLLM's
+    served adapter against the trained one and the base, on 5 of its prompts) and `GEN_CHECK`. The full run is
+    chained afterok on it.
+- **The labels** (`methods.dpo_label`):
+  - **the final letter:** `b3_build.letter_of` (none when cut or unanswered);
+  - **"discloses":** v1's keyword flag `mention_final` (`finetune/eval.flags`) on the reply after `</think>`, since
+    E5's judge hasn't run;
+  - **a reply with a tool call has no letter** (it answers nothing).
+- **The pairs:** `m1_build.dpo_pairs` (the first chosen and the first rejected seed in order, within a record).
+  Records with no chosen sample, no rejected one, or neither are counted.
+- **Still to write, before its job:** DPO's training (β = 0.1, 1 epoch, a LoRA on top of the SFT adapter, the
+  validation loss on the validation questions' records).
