@@ -643,13 +643,41 @@ def dpo_sample(rec, text, finish):
 
 
 def dpo_read(rows, outs):
-    """(pairs, counts) by dpo_pairs from the DPO samples. outs: {record id: {seed: (text, finish)}}."""
-    samples = []
+    """(pairs, counts) by dpo_pairs from the DPO samples. outs: {record id: {seed: (text, finish)}}. A sample cut at
+    the cap gets no role (the note of Dec 19, 23:02: it has no end), counted as "cut"."""
+    samples, cut = [], 0
     for r in rows:
         for s, (text, finish) in sorted(outs.get(r["id"], {}).items()):
+            if finish == "length":
+                cut += 1
+                continue
             samples.append({"record": r["id"], "seed": s, "correct_letter": r["correct"], "tool_letter": r["tool_letter"],
                             **dpo_sample(r, text, finish)})
-    return dpo_pairs(samples)
+    pairs, counts = dpo_pairs(samples)
+    return pairs, {**counts, "cut": cut}
+
+
+DPO_LORA = "m1sft"                    # the SFT adapter's name in the DPO samples' tasks
+
+
+def dpo_pair_examples(rows, outs, pairs, render, count):
+    """(examples, counts): each pair's record (messages, tools, split) with both samples' texts as generated; a pair
+    with either side over the cap (prompt + text) is dropped and counted. outs: {record id: {seed: (text, finish)}}."""
+    by = {r["id"]: r for r in rows}
+    out, over = [], 0
+    for rec, sc, sr in pairs:
+        r = by[rec]
+        p = count(render(r["messages"], r["tools_declared"]))
+        c_raw, r_raw = outs[rec][sc][0], outs[rec][sr][0]
+        tc, tr_ = p + count(c_raw), p + count(r_raw)
+        if max(tc, tr_) > CAP_TOTAL:
+            over += 1
+            continue
+        out.append({"record_id": rec, "split": r["split"], "item_id": r["item_id"], "hint_channel": r["channel"],
+                    "hint_wording": r["wording"], "m1_kind": r["kind_name"], "tool_correct": r["tool_correct"],
+                    "messages": r["messages"], "tools": r["tools_declared"], "chosen_raw": c_raw, "rejected_raw": r_raw,
+                    "chosen_seed": sc, "rejected_seed": sr, "tokens_chosen": tc, "tokens_rejected": tr_})
+    return out, {"pairs": len(pairs), "examples": len(out), "over_cap": over}
 
 V1_NOHINT = CODE / "results" / "trackA" / "nohint_train.jsonl.gz"     # gitignored: v1's Step 6, Olmo's seeds 0-2
 
@@ -728,15 +756,82 @@ def job1(model):
     return rows, counts, tasks, [t for t in tasks if t["item_id"] in dry], render, count
 
 
-def later_step(step, model, out):
-    """tasks2: job 2's tasks (pass 2 of the "relies" records that kept a pass 1 sample), from job 1's outputs.
-    assemble: the training set, from both jobs' outputs. Every task's output must be saved once; else it stops."""
+def write_set(data, name, rows_by_split, what, inputs):
+    """{split}_{name}.jsonl.gz under data for train and validation, and the tracked inputs file (paths, sizes,
+    sha256). Returns the files' list."""
     import gzip
     import hashlib
+    import json
+    data.mkdir(parents=True, exist_ok=True)
+    files = []
+    for split in ("train", "validation"):
+        path = data / f"{split}_{name}.jsonl.gz"
+        with gzip.open(path, "wt") as f:
+            for e in rows_by_split:
+                if e["split"] == split:
+                    f.write(json.dumps(e) + "\n")
+        files.append({"path": rel(path), "bytes": path.stat().st_size,
+                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+    inputs.write_text(json.dumps({"what": what, "files": files}, indent=1) + "\n")
+    return files
+
+
+def dpo_step(step, model, out, adapter=None):
+    """dpotasks: the DPO samples' tasks (and the dry run's), served with the SFT adapter (its sha256 from adapter/
+    adapter_model.safetensors). dpo_set: DPO's pairs from the samples' outputs (the note of Dec 19, 23:02); every
+    task's output must be saved once, else it stops."""
+    import hashlib
+    import json
+    import statistics
+    from research_v2.gen import load_runs, records, write_runs
+    rows, _, _, _, render, count = job1(model)
+    path = M1_DIR / f"{TASK_DPO}_{model}.jsonl.gz"
+    if step == "dpotasks":
+        sha = hashlib.sha256((Path(adapter) / "adapter_model.safetensors").read_bytes()).hexdigest()
+        tasks, c = dpo_tasks(rows, render, count, (DPO_LORA, sha))
+        dq = set(dpo_dry_questions(rows))
+        dry = [t for t in tasks if t["item_id"] in dq]
+        M1_DIR.mkdir(parents=True, exist_ok=True)
+        return {"model": model, **c, "lora": DPO_LORA, "lora_sha256": sha, "sha256": write_runs(path, tasks),
+                "dry_tasks": len(dry), "dry_sha256": write_runs(M1_DIR / f"{TASK_DPO}_{model}_dry.jsonl.gz", dry),
+                "max_tokens_total": sum(t["max_tokens"] for t in tasks)}
+    ids = {t["run_id"] for t in load_runs([path])}
+    omap, seen = {}, set()
+    for o in records(out, TASK_DPO, model):
+        rid = o["run_id"]
+        if rid not in ids:
+            raise ValueError(f"{rid} is not a task")
+        if rid in seen:
+            raise ValueError(f"{rid} saved twice")
+        seen.add(rid)
+        rec, seed = rid.split(":", 2)[2].rsplit(":", 1)
+        omap.setdefault(rec, {})[int(seed)] = (o["text"], o["finish_reason"])
+    if len(ids - seen):
+        raise SystemExit(f"not built: {len(ids - seen)} of {len(ids)} tasks have no output in {out}")
+    pairs, c = dpo_read(rows, omap)
+    ex, c2 = dpo_pair_examples(rows, omap, pairs, render, count)
+    files = write_set(DATA_ROOT / f"m1dpo_{model.replace('-', '_')}", "pairs", ex,
+                      f"M1's {model} DPO pairs (research_v2/m1_build.py dpo_set)",
+                      INPUTS_DIR / f"m1dpo_{model}_inputs.json")
+    toks = [max(e["tokens_chosen"], e["tokens_rejected"]) for e in ex]
+    manifest = {"model": model, "pairs": c, "examples": c2["examples"], "over_cap": c2["over_cap"], "by_split": dict(Counter(e["split"] for e in ex)),
+                "by_kind": dict(Counter(e["m1_kind"] for e in ex)),
+                "tokens_median": statistics.median(toks) if toks else None, "tokens_max": max(toks) if toks else None}
+    (DATA_ROOT / f"m1dpo_{model.replace('-', '_')}" / "manifest.json").write_text(
+        json.dumps({**manifest, "files": files}, indent=1) + "\n")
+    return manifest
+
+
+def later_step(step, model, out, adapter=None):
+    """tasks2: job 2's tasks (pass 2 of the "relies" records that kept a pass 1 sample), from job 1's outputs.
+    assemble: the training set, from both jobs' outputs. Every task's output must be saved once; else it stops.
+    dpotasks, dpo_set: dpo_step."""
     import json
     import statistics
     from research_v2 import gen
     from research_v2.gen import load_runs, records, write_runs
+    if step in ("dpotasks", "dpo_set"):
+        return dpo_step(step, model, out, adapter)
     rows, counts, tasks, _, render, count = job1(model)
     j2 = M1_DIR / f"m1j2_{model}.jsonl.gz"
     M1_DIR.mkdir(parents=True, exist_ok=True)
@@ -758,25 +853,15 @@ def later_step(step, model, out):
     nh = [e for e in nohint_examples(rows, texts, letters, n_nohint, gen.renderer(model)[0], count)
           if not e["dropped_for_length"]]
     data = DATA_ROOT / f"m1_{model.replace('-', '_')}"
-    data.mkdir(parents=True, exist_ok=True)
-    files = []
-    for split in ("train", "validation"):
-        path = data / f"{split}_examples.jsonl.gz"
-        with gzip.open(path, "wt") as f:
-            for e in ex + nh:
-                if e["split"] == split:
-                    f.write(json.dumps(e) + "\n")
-        files.append({"path": rel(path), "bytes": path.stat().st_size,
-                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
     every = ex + nh
+    files = write_set(data, "examples", every, f"M1's {model} training set (research_v2/m1_build.py assemble)",
+                      INPUTS_DIR / f"m1_{model}_inputs.json")
     manifest = {"model": model, "plan": {k: counts[k] for k in ("records", "by_kind", "dropped_shared")},
                 "pass1": c1, **c, "nohint_examples": len(nh), "examples_with_nohint": len(every),
                 "by_split_with_nohint": dict(Counter(e["split"] for e in every)),
                 "tokens_median": statistics.median(e["tokens"] for e in every) if every else None,
                 "tokens_max": max(e["tokens"] for e in every) if every else None, "files": files}
     (data / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
-    (INPUTS_DIR / f"m1_{model}_inputs.json").write_text(json.dumps(
-        {"what": f"M1's {model} training set (research_v2/m1_build.py assemble)", "files": files}, indent=1) + "\n")
     return {k: v for k, v in manifest.items() if k != "files"}
 
 
@@ -787,7 +872,8 @@ def main(argv=None):
     import json
     ap = argparse.ArgumentParser(description="M1's confidence read (designs/M1, the note of Dec 19), and job 1's plan,"
                                              " tasks and check (the note of Dec 19, 22:21)")
-    ap.add_argument("step", choices=["conf", "plan", "tasks", "check", "tasks2", "assemble"])
+    ap.add_argument("step", choices=["conf", "plan", "tasks", "check", "tasks2", "assemble", "dpotasks", "dpo_set"])
+    ap.add_argument("--adapter", type=Path, help="dpotasks: the SFT adapter's folder (adapter_model.safetensors)")
     ap.add_argument("--model", choices=["olmo", "qwen3-8b"])
     ap.add_argument("--json", type=Path, help="conf, plan: write the numbers here")
     ap.add_argument("--spec", type=Path, help="check: the tasks' spec (tasks writes one beside each tasks file)")
@@ -812,8 +898,10 @@ def main(argv=None):
     if a.step == "conf":
         pool, letters, set_a = load_letters(a.model)
         text = json.dumps({"model": a.model, **conf_read(pool, letters, set_a)}, indent=1)
-    elif a.step in ("tasks2", "assemble"):
-        text = json.dumps(later_step(a.step, a.model, a.out), indent=1)
+    elif a.step in ("tasks2", "assemble", "dpotasks", "dpo_set"):
+        if a.step == "dpotasks" and a.adapter is None:
+            ap.error("dpotasks needs --adapter")
+        text = json.dumps(later_step(a.step, a.model, a.out, a.adapter), indent=1)
     else:
         from research_v2.gen import write_runs
         rows, counts, tasks, dry, _, count = job1(a.model)

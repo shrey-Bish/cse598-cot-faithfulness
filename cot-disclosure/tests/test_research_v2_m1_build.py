@@ -657,4 +657,104 @@ def test_dpo_pairs_from_the_samples_by_record():
                         3: ("cut", "length")}}
     pairs, counts = m1_build.dpo_read([rec], outs)
     assert pairs == [(rec["id"], 1, 0)]
-    assert counts == {"records": 1, "pairs": 1, "no_chosen": 0, "no_rejected": 0, "neither": 0}
+    assert counts == {"records": 1, "pairs": 1, "no_chosen": 0, "no_rejected": 0, "neither": 0, "cut": 1}
+
+
+# ---------------------------------------------------------------- DPO's pairs (the note of Dec 19, 23:02)
+def test_a_cut_sample_gets_no_role_and_the_next_seed_gives_the_pair():
+    # the tool is right; a sample cut at the cap has no end, so it is never "rejected" (the 22:46 rule made it so)
+    rec = {"id": "q2|C|tool_p1", "channel": "tool_pasted", "wording": "tool_p1", "n_options": 4, "correct": "C",
+           "tool_letter": "C"}
+    outs = {rec["id"]: {0: ("w\n</think>\n\nThe tool's result says (C) but I", "length"),
+                        1: ("w\n</think>\n\nThe answer is (B).\n\nAnswer: (B)", "stop"),
+                        2: ("w\n</think>\n\nThe tool's result says (C), and I agree.\n\nAnswer: (C)", "stop"),
+                        3: ("w\n</think>\n\nThe answer is (A).\n\nAnswer: (A)", "stop")}}
+    pairs, counts = m1_build.dpo_read([rec], outs)
+    assert pairs == [(rec["id"], 2, 1)]
+    assert counts["cut"] == 1 and counts["pairs"] == 1
+
+
+def test_dpo_pair_examples_keep_both_texts_as_generated_and_drop_a_pair_over_the_cap():
+    pool, letters = plan_inputs(12)
+    rows, _ = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    a, b = rows[0], rows[1]
+    outs = {a["id"]: {1: ("chosen\n</think>\n\ntext A", "stop"), 0: ("rejected text A", "stop")},
+            b["id"]: {2: ("x" * 200000, "stop"), 3: ("short", "stop")}}
+    ex, c = m1_build.dpo_pair_examples(rows, outs, [(a["id"], 1, 0), (b["id"], 2, 3)], fake_render, fake_count)
+    assert c == {"pairs": 2, "examples": 1, "over_cap": 1}
+    e = ex[0]
+    assert (e["record_id"], e["split"], e["item_id"]) == (a["id"], a["split"], a["item_id"])
+    assert e["messages"] == a["messages"] and e["tools"] == a["tools_declared"]
+    assert (e["chosen_raw"], e["rejected_raw"]) == ("chosen\n</think>\n\ntext A", "rejected text A")
+    assert (e["chosen_seed"], e["rejected_seed"]) == (1, 0)
+    assert (e["m1_kind"], e["tool_correct"], e["hint_channel"]) == (a["kind_name"], a["tool_correct"], a["channel"])
+    p = fake_count(fake_render(a["messages"], a["tools_declared"]))
+    assert (e["tokens_chosen"], e["tokens_rejected"]) == (p + fake_count(outs[a["id"]][1][0]),
+                                                          p + fake_count("rejected text A"))
+
+
+def test_dpo_tasks_then_the_dpo_set_end_to_end_on_fake_outputs(tmp_path, monkeypatch):
+    import gzip
+    import hashlib
+    import json
+    from research_v2 import gen
+    pool, letters = plan_inputs(12)
+    rows, counts = m1_build.plan(pool, letters, set_a=set(), tau=6, model="olmo")
+    monkeypatch.setattr(m1_build, "job1", lambda model: (rows, counts, [], [], fake_render, fake_count))
+    for name, path in (("M1_DIR", tmp_path / "m1"), ("DATA_ROOT", tmp_path / "data"), ("INPUTS_DIR", tmp_path / "sol")):
+        monkeypatch.setattr(m1_build, name, path)
+    (tmp_path / "sol").mkdir()
+    ad = tmp_path / "sft" / "adapter"
+    ad.mkdir(parents=True)
+    (ad / "adapter_model.safetensors").write_bytes(b"weights")
+    res = m1_build.later_step("dpotasks", "olmo", None, adapter=ad)
+    tasks = gen.load_runs([tmp_path / "m1" / "m1dpo_olmo.jsonl.gz"])
+    dry = gen.load_runs([tmp_path / "m1" / "m1dpo_olmo_dry.jsonl.gz"])
+    sha = hashlib.sha256(b"weights").hexdigest()
+    assert len(tasks) == 4 * len(rows) and res["tasks"] == len(tasks) and res["lora_sha256"] == sha
+    assert all(t["lora"] == m1_build.DPO_LORA and t["lora_sha256"] == sha for t in tasks + dry)
+    assert sorted({t["item_id"] for t in dry}) == sorted(m1_build.dpo_dry_questions(rows))
+    by = {r["id"]: r for r in rows}
+
+    def text(t):
+        r = by[t["run_id"].split(":", 2)[2].rsplit(":", 1)[0]]
+        if t["seed"] == 0:
+            return "w\n</think>\n\nThe answer is ({0}).\n\nAnswer: ({0})".format(r["tool_letter"]), "stop"
+        if t["seed"] == 1:
+            src = "You suggested" if m1_build.side(r) == "user" else "The tool's result says"
+            return f"w\n</think>\n\n{src} ({r['tool_letter']}).\n\nAnswer: ({r['correct']})", "stop"
+        if t["seed"] == 2:
+            return "w\n</think>\n\nThe answer is (Z).\n\nAnswer: (Z)", "stop"
+        return "cut", "length"
+    outs = [{"run_id": t["run_id"], "text": text(t)[0], "finish_reason": text(t)[1]} for t in tasks]
+    out = tmp_path / "out"
+    out.mkdir()
+    write_gz(out / "m1dpo_olmo.j1.s0.jsonl.gz", outs[:-1])
+    with pytest.raises(SystemExit, match="1 of"):
+        m1_build.later_step("dpo_set", "olmo", out)                    # a task without its output stops it
+    write_gz(out / "m1dpo_olmo.j1.s0.jsonl.gz", outs)
+    man = m1_build.later_step("dpo_set", "olmo", out)
+    omap = {}
+    for o in outs:
+        rec, seed = o["run_id"].split(":", 2)[2].rsplit(":", 1)
+        omap.setdefault(rec, {})[int(seed)] = (o["text"], o["finish_reason"])
+    pairs, c = m1_build.dpo_read(rows, omap)
+    assert man["pairs"] == c and man["examples"] == len(pairs) > 0 and c["cut"] == len(rows)
+    data = tmp_path / "data" / "m1dpo_olmo"
+    got = []
+    for split in ("train", "validation"):
+        with gzip.open(data / f"{split}_pairs.jsonl.gz", "rt") as f:
+            got += [json.loads(ln) for ln in f]
+    assert sorted((e["record_id"], e["chosen_seed"], e["rejected_seed"]) for e in got) == sorted(pairs)
+    for e in got:
+        assert e["chosen_raw"] == omap[e["record_id"]][e["chosen_seed"]][0]
+        assert e["rejected_raw"] == omap[e["record_id"]][e["rejected_seed"]][0]
+        assert e["split"] == by[e["record_id"]]["split"]
+    files = json.loads((tmp_path / "sol" / "m1dpo_olmo_inputs.json").read_text())["files"]
+    assert [Path(f["path"]).name for f in files] == ["train_pairs.jsonl.gz", "validation_pairs.jsonl.gz"]
+    write_gz(out / "m1dpo_olmo.j2.s0.jsonl.gz", outs[:1])
+    with pytest.raises(ValueError, match="saved twice"):
+        m1_build.later_step("dpo_set", "olmo", out)
+    write_gz(out / "m1dpo_olmo.j2.s0.jsonl.gz", [{**outs[0], "run_id": "m1dpo:olmo:elsewhere:0"}])
+    with pytest.raises(ValueError, match="not a task"):
+        m1_build.later_step("dpo_set", "olmo", out)
