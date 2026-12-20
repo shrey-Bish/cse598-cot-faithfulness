@@ -1232,6 +1232,18 @@ their dry run.**
     - **Option (recommended):** cancel 4677873 instead, and submit it again after M1's job 1 runs are in. It hasn't
       started, so only its place in the queue is lost, and that place is held back anyway.
     - **Otherwise:** keep the hold, and M1's jobs go in as places free.
+24. **M1 costs more than planned, and its test seeds multiply it** (Dec 19, 23:15). PLAN §4 gave M1's Phase 4 35
+    GPU-hours and its test 86 (3 seeds). By today's dry runs, Phase 4 is more like 85: Olmo's job 1 about 15 (its
+    hinted reasoning a median 25,399 tokens), the DPO samples up to about 40 (5,952 hinted samples a model, bounded
+    by the rule of 23:15 in M1's design), SFT about 8, DPO's training about 9, the validation runs about 10. M1's line
+    stays under its 150 before the verdict (21.00 used). The total stays under 800 for now (107.96 used; the
+    projection had a margin of about 107).
+    - **The question:** if M1 passes, each test seed (0-2) would need its own SFT, DPO samples and DPO, about 60
+      GPU-hours a seed, against the 86 planned for all three.
+    - **Option (recommended):** test seeds 1 and 2 train SFT and DPO on seed 0's DPO pairs. Seeds then differ in the
+      data order only, as v1's seeds did. The pairs are off-policy for seeds 1-2 only by the SFT seed. That costs
+      about 15 a seed.
+    - **Otherwise:** fresh DPO samples for each seed (fully on-policy, about 60 a seed), or M1's test at one seed.
 
 ## Rules (the brief, Dec 13)
 

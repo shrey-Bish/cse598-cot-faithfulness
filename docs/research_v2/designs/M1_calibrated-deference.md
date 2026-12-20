@@ -252,3 +252,16 @@ No DPO sample exists yet; M1's job 1 is running on Olmo's dry run and waiting on
   then 5e-5, then the choice and the export. Each step is skipped on a resume once its output exists.
 - **Next, the validation runs** (F §9): the chosen adapter served by vLLM on F's 80 validation questions (10 runs a
   question), with `LORA_CHECK`. Their rules come in a note before their tasks.
+
+## Note of Dec 19, 23:15: the DPO samples' budget (written before their tasks or dry run)
+
+Olmo's job 1 dry run sampled its hinted reasoning at a median of 25,399 tokens (12 samples, on unsure questions). The
+DPO samples are 5,952 hinted samples a model, so on Olmo they could cost more than job 1. A rule fixed now bounds
+them:
+- **The projection:** the dry run's mean tokens a sample × the full run's samples, at the throughput the model's
+  full job 1 measured (`tokens_per_second` summed over its chunks' shards; a dry run's rate is set by its tail).
+- **M1's line before its verdict** is the ledger's M1 rows, plus the live M1 jobs at their limits, plus this
+  projection, plus 30 GPU-hours set aside for DPO's training and the validation runs on both models.
+- **If that passes 120,** the full run samples seeds 0-1 only (2 a record), leaving the 150 cap a margin of 30.
+- **If it passes 140 with 2 seeds,** the full run isn't submitted, and Ritik is asked.
+- The rule and its numbers are recorded with the dry run's result, before the full run goes in.
