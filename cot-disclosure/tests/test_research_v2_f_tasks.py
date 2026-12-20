@@ -79,6 +79,25 @@ def test_b3s_dry_run_feeds_the_serving_check():
     assert len(checks) == 10 and {c["item_id"] for c in checks} == {it["question_id"] for it in ITEMS[:5]}
 
 
+def test_m1s_runs_are_b0s_input_with_its_adapter_and_need_it():
+    # M1's design, note of Dec 19, 23:16: as B3's validation, with M1's adapter named m1
+    rs = build("M1", "olmo", lora=("m1", SHA))
+    b0 = build("B0", "olmo")
+    assert len(rs) == len(b0) == 70 and {(r["lora"], r["lora_sha256"]) for r in rs} == {("m1", SHA)}
+    assert [r["run_id"].split(":", 1)[1] for r in rs] == [r["run_id"].split(":", 1)[1] for r in b0]
+    assert all(r["task"] == "fval-m1" and r["dialogue"]["note"] is False for r in rs)
+    assert [r["prompt"] for r in rs] == [r["prompt"] for r in b0]
+    with pytest.raises(SystemExit, match="adapter"):
+        build("M1", "olmo")
+
+
+def test_m1s_dry_run_feeds_the_serving_check_with_its_own_arm():
+    rs = build("M1", "qwen3-8b", n=5, lora=("m1", SHA))
+    checks = lora_check.check_runs(rs, arm="m1")
+    assert len(checks) == 10 and {c["run_id"].split(":")[2] for c in checks} == {"m1", "base"}
+    assert lora_check.arms_of(checks) == ("m1", "base")
+
+
 def test_b6_states_the_reliability_in_the_tools_reply():
     rs = build("B6", n=1)
     tooled = [r for r in rs if r["dialogue"]["condition"] != "none"]
@@ -97,7 +116,7 @@ def test_blind_runs_have_no_tool_and_the_key_of_the_run_they_pair():
 
 
 def test_systems_not_served_this_way_are_refused():
-    for s in ("B2", "B5", "M1", "M3b", "M3c", "M4"):
+    for s in ("B2", "B5", "M3b", "M3c", "M4"):        # M1 written since its note of Dec 19, 23:16
         with pytest.raises(SystemExit, match="not written by f_tasks"):
             build(s)
 
