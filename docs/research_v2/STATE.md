@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-20 01:27 MST, by Ritik.
+**Last updated:** 2026-12-21 10:10 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -183,6 +183,10 @@ All four places are taken, so M3c's dry runs wait behind M1's and M3b's jobs.**
 0561bb9, 00:24; designs/E1_patching.md). Then the code with tests (025fb3b; the suite 600 passed): v1's Step 10 inside
 `user|plain`, `tool|plain` and `user|structured`, and H5 read at cut (ii). Amendment 7 fixes Qwen3 8B's 16 questions.
 M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 for the three pending jobs (00:39).**
+**Dec 21, 10:10: Sol is back (Ritik reconnected it; question 27 answered). Both of M1's job 1 runs ran Dec 20: Qwen3 8B's
+is complete and its check passed, and Olmo's first chunk saved 989 of 5,948. Olmo's α = 4 (4677873) was released at
+10:02:39, by Ritik's 22:17 rule. Qwen3 8B's M1 job 2 (4722509) and Olmo's job 1 chunk 2 (4722519) are in. 113.73 of
+800 used (M1 26.77 of 150).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -335,6 +339,36 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
       - **For later jobs' shapes:** a 1-GPU job has waited far less, but two running places then hold 2 GPUs, not 4.
         So 1 GPU suits short steps (dry runs, M1's job 2, E1's patching, M3c's runs), and 2 GPUs the long
         generation jobs.
+  - **Dec 21: Sol back** (Ritik reconnected it; question 27).
+    - **Both of M1's job 1 runs started Dec 20 and ended** (COMPUTE's rows; copied with sha256 matching):
+      - 4683115, Qwen3 8B: 19:00:08-20:47:17, after a wait of 20.2 hours; complete (5,952 of 5,952 with the dry run);
+      - 4684042, Olmo, chunk 1: 19:05:14-23:04:22, after 19.9 hours; stopped by its deadline as designed, with 989 of
+        5,948 saved (pass 1 905 of 1,428, pass 2 84 of 4,520), 25 lost in flight, 518 tokens a second.
+    - **4677873 released at 10:02:39** (`scontrol release`; held since Dec 19, 22:36), by Ritik's 22:17 rule: M1's
+      job 1 runs had started on both models (and ended).
+    - **Qwen3 8B's job 1 checked on the Mac (`m1_build.py check`, 10:03:34): passed.** 5,952 of 5,952 saved once and
+      nothing else, sha256 and prompt tokens equal to the Mac's. Pass 1 kept 116 of 165 "relies" records (0.703; 238
+      samples gave another letter, 2 no answer); pass 2 kept 1,232 of 1,323 records (0.931, the floor 0.75). 3 of
+      660 and 10 of 5,292 samples at the caps.
+    - **Qwen3 8B's job 2 tasks** (`m1_build.py tasks2`, 10:04:08): pass 2 of the 116 records that kept a pass 1
+      sample, 464 tasks, none over the cap (`results/research_v2/m1/m1j2_qwen3-8b.jsonl.gz`, sha256 09efe6e6…; on Sol
+      in `in/m1/`, sha256 matching).
+    - **4722509** `v2-gen-m1j2-qwen3-8b`, submitted 10:04:45 through `gate.py`, line `M1`: Qwen3 8B's job 2 (1 A100,
+      1:00, drain 5, `GEN_CHECK`; out `out/m1`). Next: `assemble`, then SFT.
+    - **4722519** `v2-gen-m1j1-olmo`, submitted 10:06:50 through `gate.py`, line `M1`: Olmo's job 1, chunk 2 (1 A100,
+      8:00, drain 30; out `out/m1`). 4,959 tasks are left: 523 pass 1 (chunk 1's mean 8,269 tokens) and 4,436 pass 2
+      (the dry run's mean 765). That is about 8 million tokens, 4-7 GPU-hours, so this chunk may finish job 1.
+      - **Why 1 GPU, against the 00:46 note's 2:** since then E1's 2-GPU job (4677875) has waited 35.5 hours
+        (eligible Dec 19, 22:40), while both of M1's 1-GPU runs started after about 20. 1 GPU for 8 hours is the same
+        GPU-hours as 2 for 4.
+      - **Its check runs on the Mac** (`m1_build.py check`, as Qwen3 8B's did), not by `GEN_CHECK`/`M1_CHECK` on the
+        last chunk as planned at 23:09: the next step (`tasks2`) is built on the Mac, so nothing on Sol waits on it.
+    - **The places:** all 4 full (4677875, 4677873, 4722509, 4722519). M3b's and M3c's dry runs and E1's patching
+      dry run go in as places free.
+    - **The queue at 10:07** (`squeue --start`): 4722509 Dec 21, 13:45; 4677875 Dec 22, 12:45; 4677873 Dec 23,
+      08:35; 4722519 no estimate yet. None running.
+    - **The watcher** restarted at 10:06 (task bgxublub1, PID 95843, `caffeinate -i -w` PID 95844); it stops when a v2
+      job starts or leaves the queue.
   - **M3b** (M3's design, note of 23:22; 6458f94): `m3b_build.py` (`plan`, `tasks`, `tasks2`, `assemble`), its dry
     run checked by `M1_CHECK` (the check reads the tasks its spec names). Job 1's files are on Sol in `in/m3b/` (Olmo
     4,652 tasks, dry 76; Qwen3 8B 5,172, dry 84; sha256 matching). Next, when places free after M1's jobs: each
@@ -1311,7 +1345,8 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
       (B4's Qwen3 8B grid), 4558194 (B4's Olmo grid) and 4561072 (Gemma 4's E1 full run).
     - **On reconnecting:** a session copies whatever ended, reads its check, and submits what follows through
       `gate.py`.
-23. **A held job still takes a submission place** (Dec 19, 22:36). By Ritik's 22:17 rule, 4677873 (Olmo's α = 4) was
+23. ~~**A held job still takes a submission place**~~ **Moot (Dec 21, 10:02:39): 4677873 was released once M1's job 1
+    runs had started, so no hold is left to decide on.** (Dec 19, 22:36.) By Ritik's 22:17 rule, 4677873 (Olmo's α = 4) was
     held when M1's dry run filled the fourth place.
     - **What the hold does:** M1's jobs get the two running places ahead of it.
     - **What it doesn't do:** free a place to submit. `gate.py` counts every running and pending job, held ones
@@ -1365,7 +1400,7 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
     - **Otherwise:** keep E2, and I write its runner (wordings, the reviewers from v1's Track C prompts, a check that
       Voyager serves Olmo 3.1 32B) while the queue waits.
     - **Either way, the professor's answer on the allocation's end decides** how much of Phase 5 fits.
-27. **The Sol connection is down again** (found Dec 20, 01:27). The watcher's reads failed at 01:19, 01:23 and 01:27.
+27. ~~**The Sol connection is down again**~~ **Answered: Ritik reconnected it (Dec 21, by 10:02).** (Found Dec 20, 01:27.) The watcher's reads failed at 01:19, 01:23 and 01:27.
     There is no control socket, and `login.sol.rc.asu.edu` doesn't resolve (NXDOMAIN), as when the VPN dropped
     before. The brief's rule: stop and ask Ritik to reconnect.
     - **Known before it dropped:** at the last read that answered (about 01:16), all four v2 jobs were still pending
@@ -1423,7 +1458,7 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
 
 | | What | Status |
 |---|---|---|
-| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1). Validation (Phase 3): B0, B1, B3 read on both models; M3a passes on Olmo, fails on Qwen3 8B; M4 fails on both; M5 fails on both; B4's grid read on Qwen3 8B (α = 1), Olmo's waits (4677873 held). Phase 4: M1's job 1 queued on both models; M3b's and M3c's code and dry-run files ready; M2 not run (budget cut 1). Phase 5 (the test, read once) waits for every verdict |
+| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1). Validation (Phase 3): B0, B1, B3 read on both models; M3a passes on Olmo, fails on Qwen3 8B; M4 fails on both; M5 fails on both; B4's grid read on Qwen3 8B (α = 1), Olmo's waits (4677873, released Dec 21). Phase 4: M1's job 1 done on Qwen3 8B (its check passed; job 2 queued), Olmo's chunk 1 done (989 of 5,948) and chunk 2 queued; M3b's and M3c's code and dry-run files ready; M2 not run (budget cut 1). Phase 5 (the test, read once) waits for every verdict |
 | E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); Voyager's two settings read Dec 15 (H3 holds in both; H1 no; H2, H4 reversed); Qwen3 8B's two settings read Dec 19 (H3 holds in both); Gemma 4 read Dec 19 (H3 reversed); Olmo's full run queued (4677875); patching's rules (amendment 6), code and Qwen3 8B's 16 (amendment 7) ready, no patching run |
 | E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); no run |
 | E5 | the disclosure judge against Ritik's labels and a second labeller | pre-registered Dec 13; needs question 4 (labeller 2); no run |
