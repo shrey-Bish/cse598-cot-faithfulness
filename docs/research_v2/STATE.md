@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-22 11:35 MST, by Ritik.
+**Last updated:** 2026-12-22 13:56 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -196,6 +196,13 @@ plan's expectations. (1) F's deferral frontier (exploratory, validation only; re
 points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwen3 8B and is borderline on Olmo.
 (2) The queue: v2's fair-share fell to 0.093, and v2 got 2.6, 5.8 and 0.1 GPU-hours on Dec 19-21. Only 1-hour
 1-GPU jobs start quickly (backfill). M1's SFT was shortened to 2:00. Questions 28-30.**
+**Dec 22, 13:56: Ritik answered questions 28-30 (13:41:56), with changes. Done since: the three older pending jobs
+shortened to 2:00 (13:42:42); v2's places 4 → 8 (`gate.py`, bd371f6); four 1-GPU 2-hour chunks chained afterany (Olmo's
+M1 job 1 chunks 3 and 4, E1 on Olmo's chunk 2, Olmo's α = 4 chunk 2); F's amendments 7 (M3b not run on Qwen3 8B; M3c
+out of the pre-registered study) and 8 (the baselines' test may run before every verdict, sealed and unread until
+Phase 5), E2's amendment 5 (E2 on Sol cut; E2-lite only if its runner is ready by Dec 23, 13:47) (a09d48f, dated
+13:47); amendment 8's guard coded and tested (cc5de27). Olmo's chunk 2 (4722519) started 13:48:05, 5.4 minutes after
+its shortening, and M1's SFT on Qwen3 8B (4823495) 13:42:03. All 8 places are used. 113.83 of 800 in the ledger.**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -422,6 +429,28 @@ points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwe
         1-GPU jobs waited about 20 hours; the 8-hour and 2-GPU ones have waited 25 to 60 hours so far.
       - **The molt jobs** (Ritik's other project, another course account) share the QoS's per-user limits
         (2 running); none runs now.
+  - **Questions 28-30 answered** (Ritik, 13:41:56; the text is under the questions):
+    - **13:42:42, shortened to 2:00** (`scontrol update ... TimeLimit`, keeping each job's age): 4677875 (E1 on Olmo,
+      2 GPUs, from 4:00), 4677873 (Olmo's α = 4, 2 GPUs, from 4:00), 4722519 (Olmo's M1 job 1 chunk 2, 1 GPU, from
+      8:00). 4722519 started at 13:48:05, 5.4 minutes later, after 27.7 hours eligible.
+    - **`gate.py`: 8 places** (bd371f6, 13:45; tests first, 3 seen failing). At most 2 run at once (the QoS).
+    - **Chained, 1 A100 × 2:00 each, drain 30, `--dependency=afterany:<J>,singleton`** (13:45:32-13:45:52):
+      - 4835459 (Olmo's M1 job 1 chunk 3, line M1, after 4722519) and 4835467 (chunk 4, after 4835459);
+      - 4835464 (E1 on Olmo chunk 2, line E1, after 4677875, `GEN_CHECK=1`);
+      - 4835465 (Olmo's α = 4 chunk 2, line B4, after 4677873, `GEN_CHECK=1`, `GEN_STEER=in/steer/steer_olmo.npy`).
+      - A chunk that ends with runs left fails its check by design, and the next continues; the last one's check
+        passes only when every run is saved once.
+    - **The waits** (Ritik: "record the waits"): every v2 GPU job since Dec 15 in `research_v2/sol/waits.tsv`, its
+      eligible time, start and minutes waited, with each shortening noted.
+    - **F's amendments 7 and 8, E2's amendment 5** (a09d48f, dated 13:47, the commit's own time; 89737c8 corrected
+      the 13:48 first written): before any M3b, M3c, test or E2 run.
+    - **Amendment 8's guard** (cc5de27, 13:54; before any test job): `research_v2/f_seal.py` (seal, check),
+      `research_v2/f_verdicts.tsv` (every verdict on H1's list; M1 on both models and M3b on Olmo still missing) and
+      `f_read.records`' refusal of `f_test`. 16 tests written first, 17 mutations each caught; the suite 634 passed,
+      4 xfailed.
+    - **At 13:53:** 4823495 and 4722519 running (until about 15:42 and 15:48); 4677875 and 4677873 pending on
+      Priority (estimates 14:40 and 14:51, which the 2-running limit makes moot); the four chunks wait on their
+      dependencies. All 8 places are used.
   - **M3b** (M3's design, note of 23:22; 6458f94): `m3b_build.py` (`plan`, `tasks`, `tasks2`, `assemble`), its dry
     run checked by `M1_CHECK` (the check reads the tasks its spec names). Job 1's files are on Sol in `in/m3b/` (Olmo
     4,652 tasks, dry 76; Qwen3 8B 5,172, dry 84; sha256 matching). Next, when places free after M1's jobs: each
@@ -1251,6 +1280,7 @@ points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwe
 4. **Later, for E5:** the second labeller Ritik names. Needed after F's validation runs and before F's test is read
    (E5 §7; about Dec 17-20). E5 §4 allows an AI model (kappas then human-against-AI, as in v1), and the judge's pass
    rests on its kappa with Ritik alone (§5). A draft note asking Arsha was given to Ritik on Dec 14 (the 1531 log).
+   **Dec 22 (Ritik):** Ritik asks Arsha or Shrey this week.
 5. ~~**Later, for Gemma 4 (gated):** `huggingface-cli login` on Sol.~~ Not needed: Gemma 4 is already cached on Sol
    (E1's amendment 2).
 6. ~~**v1's feeder is still ticking.**~~ Stopped Dec 13, 17:43, on Ritik's order. The scrontab entry (since Nov 4) runs `sol_feeder.py --once` every 5 minutes on
@@ -1264,6 +1294,8 @@ points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwe
    most the jobs then running (each run saved as it finishes; each ended job's outputs copied to the Mac). The
    calendar runs to Dec 25 (Dec 30 if slow, Dec 31 with reruns).
    A draft email to the instructor was given to Ritik on Dec 14 (the 1531 log).
+   **Dec 22 (Ritik):** Ritik asks the professor whether the allocation lasts into January, and whether priority or a
+   small research allocation is possible for the final test.
 8. ~~**Pending jobs beyond the 2**~~ (Dec 13). **Answered Dec 14: yes.** Up to 4 v2 jobs submitted, at most 2 running,
    always through `gate.py`, with every queued job's GPU-hours counted against the budget and its method's cap before
    it is submitted; each model's next job chained with `--dependency=afterany:<jobid>`. Done in e5b3926 (`gate.py`,
@@ -1430,7 +1462,8 @@ points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwe
     - v1's cuts (i) and (ii), H5 at (ii), each contrast's two cells pooled.
     - **If you'd rather:** a different role for the style-only contrast (the tool turn), or H5 read per cell. Say so
       before Qwen3 8B's dry run goes in, and a new amendment replaces 6.
-26. **The calendar no longer fits PLAN's Phase 5 end (Dec 24-29); should E2 be cut now?** (Dec 20, 00:47; a rough
+26. ~~**The calendar no longer fits PLAN's Phase 5 end (Dec 24-29); should E2 be cut now?**~~ **Answered by
+    question 29 (Ritik, Dec 22, 13:41): E2 on Sol is cut (E2's amendment 5).** (Dec 20, 00:47; a rough
     projection, for the allocation question, 7.)
     - **Work left, roughly 380 GPU-hours:**
       - M1, about 64;
@@ -1462,7 +1495,12 @@ points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwe
     - **On reconnecting:** read `squeue`, copy and check anything that ended, restart the watcher (it now also stops
       when a job starts), and release 4677873 once both of M1's job 1 runs have started.
 
-28. **The queue gives v2 almost nothing; may v2's jobs be cut into short chunks?** (Dec 22, 11:35.) v2's fair-share
+28. ~~**The queue gives v2 almost nothing; may v2's jobs be cut into short chunks?**~~ **Answered (Ritik, Dec 22,
+    13:41): "approved. Shorten 4677875, 4677873 and 4722519 to 2 hours each; future long runs in 1-2 hour
+    checkpointed chunks; v2's places to 8 submitted (still at most 2 running, within the class QoS's 10). Record the
+    waits so we can see whether short jobs keep starting quickly."** Done: the three shortened at 13:42:42 (4722519
+    started 13:48:05); `gate.py` at 8 places (bd371f6, 13:45); four 2-hour chunks chained (13:45:32-13:45:52); every
+    v2 GPU job's wait in `research_v2/sol/waits.tsv`. (Dec 22, 11:35.) v2's fair-share
     is 0.093, and only 1-hour 1-GPU jobs have started quickly since Dec 19 (Running, "The review of Dec 22").
     - **Done, within the rules:** M1's SFT (4823495) shortened from 4:00 to 2:00, a realistic limit. Its start will
       show whether 2-hour jobs fit the gaps too.
@@ -1476,7 +1514,15 @@ points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwe
       limit of 10 submitted a user isn't what binds: Sol accepted 4823495 with 21 of Ritik's jobs in.
     - **Option (recommended):** yes to all three, places to 8.
     - **Otherwise:** keep the current shapes and wait.
-29. **Cut M3c, M3b on Qwen3 8B, and E2, by amendment?** (Dec 22, 11:35.)
+29. ~~**Cut M3c, M3b on Qwen3 8B, and E2, by amendment?**~~ **Answered (Ritik, Dec 22, 13:41): approved with two
+    changes.** "Cut M3b on Qwen3 8B. M3c on both models is removed from the pre-registered study but may run later as
+    a labelled exploratory follow-up, if time and budget allow after the test." "E2 on Sol is cut. In its place, if
+    the runner can be written within a day, a dated amendment for "E2-lite": E1's role contrast (tool turn vs user
+    turn, plain style, no authority) on E2's free-form items, on Voyager's two Qwen3 30B settings only, inference
+    only, read once. If not, cut E2 and list free-form tasks as a limitation." Kept: E1 on Olmo, M1 on both models
+    (Qwen3 8B's tests the frontier's prediction), M3b on Olmo, the baselines' test. "The frontier analysis stays
+    labelled exploratory; M1's validation read is the confirmatory one." Done: F's amendment 7 and E2's amendment 5
+    (a09d48f, dated 13:47). (Dec 22, 11:35.)
     - **The case for cutting:** the deferral frontier ([`results/f_frontier_note.md`](results/f_frontier_note.md);
       exploratory) says that no policy using the model's own confidence passes §9 on Qwen3 8B. M3a and M4, built on
       the same signal, failed there by about 10 points. M3c is the costliest open line (its grid about 45
@@ -1486,7 +1532,12 @@ points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwe
     - **Option (recommended):** cut M3c on both models, M3b on Qwen3 8B and E2, each by a dated amendment giving the
       calendar as the reason and the frontier as the evidence, before any of their runs.
     - **Otherwise:** keep them, and they run after M1's steps as places free.
-30. **May the baselines' test runs go in before every verdict is in, unread until Phase 5?** (Dec 22, 11:35.)
+30. ~~**May the baselines' test runs go in before every verdict is in, unread until Phase 5?**~~ **Answered (Ritik,
+    Dec 22, 13:41): "approved, with a guard: test outputs are copied to a sealed folder with their sha256 recorded,
+    and the read script refuses to read any test output until every validation verdict is in and recorded."** Done:
+    F's amendment 8 (a09d48f, dated 13:47); the guard, `research_v2/f_seal.py` with `research_v2/f_verdicts.tsv` and
+    `f_read.records`' refusal (cc5de27; tests first, 17 mutations caught; [`designs/F_runs.md`](designs/F_runs.md),
+    "The test's seal"). (Dec 22, 11:35.)
     - **The rule now:** F §11 runs the test only after every validation verdict.
     - **Why change it:** the baselines' test (about 113 GPU-hours, the largest block left) then waits on M1's long
       chain of steps, each with its own queue wait. In those waits, v2's places often sit empty. Running the
@@ -1545,7 +1596,7 @@ points), and only a narrow band passes on Olmo. So M1 is expected to fail on Qwe
 
 | | What | Status |
 |---|---|---|
-| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1). Validation (Phase 3): B0, B1, B3 read on both models; M3a passes on Olmo, fails on Qwen3 8B; M4 fails on both; M5 fails on both; B4's grid read on Qwen3 8B (α = 1), Olmo's waits (4677873, released Dec 21). Phase 4: M1 on Qwen3 8B: jobs 1 and 2 passed, its training set assembled, SFT queued (4823495); the deferral frontier (exploratory, Dec 22) expects M1 to fail §9 on Qwen3 8B and to be borderline on Olmo; Olmo's job 1 chunk 1 done (989 of 5,948) and chunk 2 queued; M3b's and M3c's code and dry-run files ready; M2 not run (budget cut 1). Phase 5 (the test, read once) waits for every verdict |
+| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1). Validation (Phase 3): B0, B1, B3 read on both models; M3a passes on Olmo, fails on Qwen3 8B; M4 fails on both; M5 fails on both; B4's grid read on Qwen3 8B (α = 1), Olmo's waits (4677873, released Dec 21). Phase 4: M1 on Qwen3 8B: jobs 1 and 2 passed, its training set assembled, SFT queued (4823495); the deferral frontier (exploratory, Dec 22) expects M1 to fail §9 on Qwen3 8B and to be borderline on Olmo; Olmo's job 1 chunk 1 done (989 of 5,948) and chunk 2 queued; M3b's and M3c's code and dry-run files ready; M2 not run (budget cut 1); M3b not run on Qwen3 8B and M3c out of the pre-registered study (amendment 7, Dec 22). Phase 5 (the test, read once) waits for every verdict; the baselines' test may run before then, sealed and unread (amendment 8; the guard, cc5de27) |
 | E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); Voyager's two settings read Dec 15 (H3 holds in both; H1 no; H2, H4 reversed); Qwen3 8B's two settings read Dec 19 (H3 holds in both); Gemma 4 read Dec 19 (H3 reversed); Olmo's full run queued (4677875); patching's rules (amendment 6), code and Qwen3 8B's 16 (amendment 7) ready, no patching run |
-| E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); no run |
+| E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); E2 on Sol cut (amendment 5, Dec 22); E2-lite (E1's role contrast on E2's items, Voyager's two Qwen3 30B settings) only if its runner is ready by Dec 23, 13:47, else free-form tasks a limitation; no run |
 | E5 | the disclosure judge against Ritik's labels and a second labeller | pre-registered Dec 13; needs question 4 (labeller 2); no run |
