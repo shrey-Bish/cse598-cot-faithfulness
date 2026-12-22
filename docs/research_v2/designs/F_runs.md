@@ -283,3 +283,26 @@ Phase 5.
   copies.
 - `python research_v2/f_seal.py check` prints the seal's problems and the verdicts still missing.
   - On Dec 22 the verdicts still missing were M1 on both models and M3b on Olmo.
+
+## The baselines' test runs (amendment 8; Dec 22, before any test job)
+
+- **The task files** (`f_tasks.py --split f_test`, built on the Mac Dec 22; on Sol in `in/f/`, sha256 matching):
+  - B0, B1, B3, blind and B6 on both models: 1,600, 1,600, 1,600, 1,280 and 1,280 runs a model. B6 has its three r
+    only (amendment 2), each run the sweep's at that r;
+  - **B2 on Olmo** (F §3, §12): B0's input with v1's `lora` adapter (`trackA/train/lora/final/adapter`, read-only;
+    sha256 `d35cb90b…`, trained on F's Olmo snapshot `d97e442`). Its serving check (`lorachk-b2_olmo`, arm `b2`)
+    runs in its dry run, as B3's did;
+  - **B4 on Olmo** (cut 4): once its α is fixed by amendment (§13);
+  - **B5** needs no runs of its own: B0's runs and the blind runs.
+  - Each also has a 5-question dry-run file (`_dry5`) with the same run ids.
+- **The jobs, per model, in short chunks** (question 28): one chain for the base engine (B0, B1, blind, B6) and one
+  for each adapter (B3; B2 on Olmo), so a base run is served as at validation, with no adapter loaded.
+  - **First, a dry job:** the chain's dry-run files, 1 A100, 1:00, `GEN_CHECK=1` (B2's with `LORA_CHECK`).
+  - **Then the full files** in 2-hour 1-GPU chunks, the first chained afterok on the dry job, each next one
+    afterany, all writing to `out/ftest`. `gen.py` skips the runs saved, so the dry job's runs are the full run's
+    first, and each chunk continues the last. The last chunk's check passes only when every run is saved once.
+- **Each ended job:** copied to the Mac with its sha256 compared, then its `ftest-` files sealed at once
+  (`f_seal.py seal --job J`). Its ledger and waits rows are added. Only its state and its `gen.py check` counts are
+  looked at.
+- **The order:** M1's steps first (Ritik, Dec 19). A test job takes only a place that no M1 step needs at the time.
+  Qwen3 8B goes first: about 20 GPU-hours against Olmo's about 90.

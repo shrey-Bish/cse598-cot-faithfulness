@@ -46,10 +46,12 @@ sys.path.insert(0, str(CODE / "progress"))
 from research_v2 import f_runs, gen  # noqa: E402
 
 ITEMS = CODE / "research_v2" / "items" / "items_v2.json"
-WRITTEN = ("B0", "B1", "B3", "B4", "B6", "blind", "M5u", "M5s", "M3a", "M1", "M3b", "M3c")   # the systems gen.py serves
+WRITTEN = ("B0", "B1", "B2", "B3", "B4", "B6", "blind", "M5u", "M5s", "M3a", "M1", "M3b", "M3c")  # the systems gen.py
+                                                                                                    # serves
 BLIND = ("M3a", "M3b")                          # the decision pass needs each paired blind run's answer (--blind)
-ADAPTER = ("B3", "M1", "M3b")                  # its adapter on every request (B2, Olmo only, when its adapter is set);
-                                               # M1: designs/M1, note of Dec 19, 23:16; M3b: designs/M3, 23:22
+ADAPTER = ("B2", "B3", "M1", "M3b")            # its adapter on every request; B2: v1's "lora" adapter, Olmo only
+                                               # (F §3, §12; Dec 22); M1: designs/M1, note of Dec 19, 23:16; M3b: 23:22
+OLMO_ONLY = ("B2",)
 STEERED = ("B4",)                               # its steering on every run (gen.py's run_steered)
 MASKED = ("M3c",)                               # the tool reply masked for the first K tokens (gen.py --engine masked)
 M3C_GRID = (256, 1024, 4096)                    # designs/M3, note of Dec 19, 23:44
@@ -81,6 +83,8 @@ def build(system, model, split, items, questions, get_render, count, lora=None, 
         raise SystemExit(f"refused: {system} is not written by f_tasks (it writes {', '.join(WRITTEN)})")
     if model not in F_MODELS:
         raise SystemExit(f"refused: {model!r} is not one of F's models ({', '.join(F_MODELS)})")
+    if system in OLMO_ONLY and model != "olmo":
+        raise SystemExit(f"refused: {system} is Olmo only (F §3, §12)")
     if (system in ADAPTER) != (lora is not None):
         raise SystemExit(f"refused: {', '.join(ADAPTER)}'s runs need their adapter (--lora NAME=PATH), and only they")
     if (system in BLIND) != (blind is not None):

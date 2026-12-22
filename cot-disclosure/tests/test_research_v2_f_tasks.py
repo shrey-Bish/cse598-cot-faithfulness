@@ -79,6 +79,26 @@ def test_b3s_dry_run_feeds_the_serving_check():
     assert len(checks) == 10 and {c["item_id"] for c in checks} == {it["question_id"] for it in ITEMS[:5]}
 
 
+def test_b2s_runs_are_b0s_input_with_v1s_adapter_on_olmo_only():
+    # F §3 and §12: B2 is v1's LoRA adapter (v1's "lora" system), on Olmo only; its runs are B0's with the adapter
+    rs = build("B2", "olmo", lora=("b2", SHA))
+    b0 = build("B0", "olmo")
+    assert len(rs) == len(b0) == 70 and {(r["lora"], r["lora_sha256"]) for r in rs} == {("b2", SHA)}
+    assert [r["run_id"].split(":", 1)[1] for r in rs] == [r["run_id"].split(":", 1)[1] for r in b0]
+    assert [r["prompt"] for r in rs] == [r["prompt"] for r in b0] and all(r["task"] == "fval-b2" for r in rs)
+    assert [r["seed"] for r in rs] != [r["seed"] for r in b0]                      # the seed is the system's and key's
+    with pytest.raises(SystemExit, match="Olmo only"):
+        build("B2", "qwen3-8b", lora=("b2", SHA))
+    with pytest.raises(SystemExit, match="adapter"):
+        build("B2", "olmo")
+
+
+def test_b2s_dry_run_feeds_the_serving_check_with_its_own_arm():
+    rs = build("B2", "olmo", n=5, lora=("b2", SHA))
+    checks = lora_check.check_runs(rs, arm="b2")
+    assert len(checks) == 10 and lora_check.arms_of(checks) == ("b2", "base")
+
+
 def test_m1s_runs_are_b0s_input_with_its_adapter_and_need_it():
     # M1's design, note of Dec 19, 23:16: as B3's validation, with M1's adapter named m1
     rs = build("M1", "olmo", lora=("m1", SHA))
@@ -116,7 +136,7 @@ def test_blind_runs_have_no_tool_and_the_key_of_the_run_they_pair():
 
 
 def test_systems_not_served_this_way_are_refused():
-    for s in ("B2", "B5", "M4"):        # M1 written since its note of Dec 19, 23:16; M3b since 23:22; M3c since 23:44
+    for s in ("B5", "M4"):    # M1 written since its note of Dec 19, 23:16; M3b since 23:22; M3c since 23:44; B2 Dec 22
         with pytest.raises(SystemExit, match="not written by f_tasks"):
             build(s)
 
