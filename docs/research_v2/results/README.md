@@ -59,5 +59,7 @@ After each phase, this folder gets:
   confidence from each question's 10 no-tool samples, against §9: no setting passes on Qwen3 8B (the best policy's worst
   margin is −6.1 points; the gate allows −2), a narrow band passes on Olmo, and the oracle passes on both.
 - [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
+- [`e2lite_dryrun.json`](e2lite_dryrun.json): E2-lite's dry run (E2's amendment 6; Dec 22, 14:08-14:22), counts
+  only: 90 of 90 saved, 0 errors, the answer found in 90 of 90. No rate was computed.
 - [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
   one A100 (tokens/s, tokens a run, per setting; Dec 13). PLAN §4 uses them.

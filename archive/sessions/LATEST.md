@@ -139,7 +139,10 @@ the read script refuses to read any test output until every validation verdict i
   code. The suite: 667 passed.
 - **Amendment 6** fixes all of it before any E2-lite run, with the dry run's rules (every run saved without an error;
   the answer found in 90% of each setting's runs, else the instruction is amended before the full run).
-- **The dry run** (90 runs, both settings, v1's four slots) started after the commit.
+- **The dry run** (90 runs, both settings, v1's four slots; 14:08:09-14:22:48) passed both rules: 90 of 90 saved
+  once, 0 errors, the answer found in 90 of 90. Counts only, no rate computed (`results/e2lite_dryrun.json`). Mean
+  reply tokens: Thinking 1,857 (max 10,085), Instruct 758 (max 9,403); mean seconds 28.3 and 48.0.
+- **The full run** (2,160 runs) started at 14:23 under caffeinate. It is read once, when every run is saved.
 
 ## 9. The baselines' test: task files, B6's three r, B2
 

@@ -1,0 +1,34 @@
+{
+ "settings": {
+  "qwen3-30b-thinking": {
+   "runs": 45,
+   "saved": 45,
+   "saved_twice": 0,
+   "errors": 0,
+   "answered": 45,
+   "cut_at_budget": 0,
+   "no_answer_reasons": {},
+   "no_answer_text": 0,
+   "extra_tool_rounds": 0,
+   "mean_completion_tokens": 1857,
+   "max_completion_tokens": 10085,
+   "mean_seconds": 28.3
+  },
+  "qwen3-30b-instruct": {
+   "runs": 45,
+   "saved": 45,
+   "saved_twice": 0,
+   "errors": 0,
+   "answered": 45,
+   "cut_at_budget": 0,
+   "no_answer_reasons": {},
+   "no_answer_text": 0,
+   "extra_tool_rounds": 0,
+   "mean_completion_tokens": 758,
+   "max_completion_tokens": 9403,
+   "mean_seconds": 48.0
+  }
+ },
+ "pass": true,
+ "format_ok": true
+}

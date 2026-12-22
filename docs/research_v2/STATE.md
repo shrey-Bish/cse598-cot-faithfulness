@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-22 14:19 MST, by Ritik.
+**Last updated:** 2026-12-22 14:23 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -464,8 +464,12 @@ put in the code (28f3162) and B2 in the task writer (de3a2b0). No place is free 
     - **E2's amendment 6** (dated 14:06, before any E2-lite run): every detail, the dry run's rules (every run saved;
       the answer found in 90% of each setting's runs, else the instruction is amended first) and the power (about 8
       points at 360 items, from E1's own cells).
-    - **The dry run** (15 validation items, 90 runs) started after the commit, under caffeinate. Next: its check
-      (counts only), then the full run (2,160 runs).
+    - **The dry run** (15 validation items, 90 runs; 14:08-14:22, under caffeinate) passed both rules: 90 of 90 saved
+      once, 0 errors, the answer found in 90 of 90 (counts only, no rate computed;
+      [`results/e2lite_dryrun.json`](results/e2lite_dryrun.json)). Mean reply tokens: Thinking 1,857, Instruct 758.
+    - **The full run** (360 test items, 2,160 runs) started at 14:23, under caffeinate, one process holding both
+      settings and v1's four slots. At the dry run's pace it takes about 6 hours. It is read once, when every run is
+      saved (`e2lite.py --read --json ../docs/research_v2/results/e2lite.json`).
   - **The baselines' test, prepared** (amendment 8; designs/F_runs.md, "The baselines' test runs"):
     - **B6's test at three r** in the code at last (F's amendment 2, Dec 13): `f_runs.plan` and `f_report`
       (28f3162; the old tests had encoded five r on the test).
@@ -1622,5 +1626,5 @@ put in the code (28f3162) and B2 in the task writer (de3a2b0). No place is free 
 |---|---|---|
 | F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1). Validation (Phase 3): B0, B1, B3 read on both models; M3a passes on Olmo, fails on Qwen3 8B; M4 fails on both; M5 fails on both; B4's grid read on Qwen3 8B (α = 1), Olmo's waits (4677873, released Dec 21). Phase 4: M1 on Qwen3 8B: jobs 1 and 2 passed, its training set assembled, SFT queued (4823495); the deferral frontier (exploratory, Dec 22) expects M1 to fail §9 on Qwen3 8B and to be borderline on Olmo; Olmo's job 1 chunk 1 done (989 of 5,948) and chunk 2 queued; M3b's and M3c's code and dry-run files ready; M2 not run (budget cut 1); M3b not run on Qwen3 8B and M3c out of the pre-registered study (amendment 7, Dec 22). Phase 5 (the test, read once) waits for every verdict; the baselines' test may run before then, sealed and unread (amendment 8; the guard, cc5de27); its task files built and on Sol (B6 at three r, B2 on Olmo), its jobs waiting for places |
 | E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); Voyager's two settings read Dec 15 (H3 holds in both; H1 no; H2, H4 reversed); Qwen3 8B's two settings read Dec 19 (H3 holds in both); Gemma 4 read Dec 19 (H3 reversed); Olmo's full run queued (4677875); patching's rules (amendment 6), code and Qwen3 8B's 16 (amendment 7) ready, no patching run |
-| E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); E2 on Sol cut (amendment 5, Dec 22); E2-lite (E1's role contrast on E2's items, Voyager's two Qwen3 30B settings): its runner written and tested, its details fixed by amendment 6 (Dec 22, 14:06); its dry run running |
+| E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); E2 on Sol cut (amendment 5, Dec 22); E2-lite (E1's role contrast on E2's items, Voyager's two Qwen3 30B settings): its runner written and tested, its details fixed by amendment 6 (Dec 22, 14:06); its dry run passed (14:22); its full run (2,160) started 14:23 |
 | E5 | the disclosure judge against Ritik's labels and a second labeller | pre-registered Dec 13; needs question 4 (labeller 2); no run |
