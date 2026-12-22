@@ -486,3 +486,58 @@ Dec 16, by 09:08).**
 - **The same reading holds for every method** (M1, M3a, M3b, M3c, M4).
 - **Nothing else changes:** §8's rule, §9's thresholds, amendment 4's check and note 5.
 
+
+**7. Dec 22, 13:48 MST, before any M3b or M3c run: M3b isn't run on Qwen3 8B, and M3c leaves the pre-registered
+study (Ritik, Dec 22; STATE's question 29).**
+
+- **Why: the calendar.**
+  - v2's fair-share on Sol fell to 0.093, and v2 got 2.6, 5.8 and 0.1 GPU-hours on Dec 19-21 (STATE, question 28).
+  - The work left doesn't fit before the allocation's likely end (STATE, questions 7 and 26).
+- **The evidence used to choose which to cut** (exploratory, validation only;
+  [`results/f_frontier_note.md`](../results/f_frontier_note.md)):
+  - no policy that keeps the model's own answer when its 10 no-tool samples agree, and takes the tool otherwise,
+    passes §9 on Qwen3 8B;
+  - M3a and M4, built on the same signal, failed there by about 10 points.
+- **What changes:**
+  - **M3b:** run on Olmo only. On Qwen3 8B it reads "not run (amendment 7)", not "failed at validation".
+  - **M3c:** removed from H1's list on both models, as M2 was (amendment 2).
+    - Its code and its dry runs' files stay.
+    - It may run after the test as a labelled exploratory follow-up, if time and budget allow. It then gives no H1
+      verdict and no reading under §8.
+  - **H1's list is now:** M1 and M3a on both models, M3b on Olmo, M4 and M5 on both models.
+  - **H3's average:** M3b counts on Olmo only.
+- **Nothing else changes:**
+  - §8 and §9;
+  - M1 on both models (its Qwen3 8B result tests the frontier's expectation);
+  - the verdicts already read (M3a, M4, M5);
+  - the baselines.
+- **Compute saved, by PLAN §4's lines:**
+  - M3c's validation (67) and test (41);
+  - M3b's Qwen3 8B half (about 13 before validation, about 39 at the test).
+
+**8. Dec 22, 13:48 MST, before any test run: the baselines' test runs may be generated before every validation
+verdict is in. Nothing from the test is read until Phase 5, and a guard enforces it (Ritik, Dec 22; STATE's
+question 30).**
+
+- **Why:**
+  - §11 runs the test only after every validation verdict;
+  - the baselines' test (about 113 GPU-hours) is the largest block left;
+  - M1's long chain of steps leaves v2's places empty between steps, and in this queue every wait is long.
+- **§11's last line now reads:**
+  - a baseline's test runs may be generated once the baseline is fixed, B4 once its α is fixed by amendment (§13);
+  - a method's test runs still wait for its own verdict (§9);
+  - no system changes once its test runs start;
+  - the test is read once, in Phase 5, after every validation verdict.
+- **The guard, physical rather than a promise:**
+  - **Sealed:** each test job's outputs, once copied to the Mac, go into a sealed folder
+    (`results/research_v2/sealed/f_test/`, gitignored, files made read-only), and their sha256 go into a tracked
+    manifest.
+  - **The verdicts:** a tracked file records every validation verdict: method, model, verdict, when read and where.
+  - **The reader refuses any test output unless:**
+    - every method on H1's list (amendment 7) has a verdict there on each of its models;
+    - and every sealed file still matches its recorded sha256.
+  - **Before any test job:** the guard is coded and tested.
+- **Nothing else changes:**
+  - the test's questions, systems and seeds;
+  - §8's rule;
+  - the read once.
