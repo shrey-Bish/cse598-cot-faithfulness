@@ -1,0 +1,15 @@
+{
+ "what": "M1's qwen3-8b training set (research_v2/m1_build.py assemble)",
+ "files": [
+  {
+   "path": "finetune/data/m1_qwen3_8b/train_examples.jsonl.gz",
+   "bytes": 3990501,
+   "sha256": "3a57ccc6686104c4a1ced9cefec2a6b6a1c3d2d3d9a9fc30c033ba60d328b68a"
+  },
+  {
+   "path": "finetune/data/m1_qwen3_8b/validation_examples.jsonl.gz",
+   "bytes": 434635,
+   "sha256": "7e148003dc491f0a37a9cc18e3ae8ad4bba7b7bff3f96ae63cad2e66bfd6c0b8"
+  }
+ ]
+}
