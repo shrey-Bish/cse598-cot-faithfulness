@@ -1,5 +1,5 @@
-"""Research v2's submission gate (research_v2/sol/gate.py): accounts, the job name, up to 4 jobs submitted (Ritik,
-Dec 14: at most 2 running, the QoS's own limit, the rest queued), the account's limits, the budget with every live
+"""Research v2's submission gate (research_v2/sol/gate.py): accounts, the job name, up to 8 jobs submitted (Ritik,
+Dec 22; 4 from Dec 14: at most 2 running, the QoS's own limit, the rest queued), the account's limits, the budget with every live
 job's GPU-hours counted in advance (the 800 and each method's 150), squeue's listing, and each model's chain."""
 import sys
 from pathlib import Path
@@ -55,14 +55,16 @@ def test_a_listed_account_within_every_limit_passes():
     assert ref(gpus=1, hours=2) == []
 
 
-def test_up_to_four_jobs_submitted_and_the_rest_wait_for_the_qos():
-    """Ritik, Dec 14: at most 4 submitted (running + pending); the QoS itself runs at most 2 and holds the rest."""
-    three = [job(1, "v2-a", "RUNNING", line="E1"), job(2, "v2-b", "RUNNING", line="E1"), job(3, "v2-c", line="E1")]
-    assert ref(live=three) == []                                        # a fourth, queued behind two running
-    four = three + [job(4, "v2-d", line="E1")]
-    assert any("a fifth job" in w for w in ref(live=four))
-    small = {"class_x": dict(ACC["class_x"], max_submit=3.0)}
-    assert any("max_submit" in w for w in ref(live=three, accounts=small))
+def test_up_to_eight_jobs_submitted_and_the_rest_wait_for_the_qos():
+    """Ritik, Dec 22 (question 28; 4 from Dec 14): at most 8 submitted (running + pending), so short chunks can be
+    chained; the QoS itself runs at most 2 and holds the rest."""
+    seven = [job(1, "v2-a", "RUNNING", line="E1"), job(2, "v2-b", "RUNNING", line="E1")] + \
+        [job(i, f"v2-{i}", line="E1") for i in range(3, 8)]
+    assert ref(live=seven) == []                                        # an eighth, queued behind two running
+    eight = seven + [job(8, "v2-h", line="E1")]
+    assert any("past the 8 places" in w for w in ref(live=eight))
+    small = {"class_x": dict(ACC["class_x"], max_submit=7.0)}
+    assert any("max_submit" in w for w in ref(live=seven, accounts=small))
 
 
 def test_a_job_queued_behind_running_ones_may_pass_the_running_cap_but_never_alone():
@@ -175,8 +177,8 @@ def test_jobs_under_another_qos_dont_count_against_research_v2s_class_limits(tmp
     assert gate.main(base) == 0
     out = capsys.readouterr().out
     assert "Live: 2 (0 running)" in out and "not counted: 2 not research v2's (molt-data, molt-pretrain)" in out
-    sq.write_text("\n".join([HEADER, *OTHER_QOS, *v2_rows(4)]) + "\n")
-    assert gate.main(base) == 1 and "a fifth job" in capsys.readouterr().err
+    sq.write_text("\n".join([HEADER, *OTHER_QOS, *v2_rows(8)]) + "\n")
+    assert gate.main(base) == 1 and "past the 8 places" in capsys.readouterr().err
 
 
 def test_another_qos_jobs_hours_dont_count_against_the_budget(tmp_path):
@@ -204,8 +206,8 @@ def test_only_research_v2s_own_jobs_count_other_class_jobs_are_named(tmp_path, c
     out = capsys.readouterr().out
     assert "Live: 2 (0 running), 2 GPU-hours requested" in out
     assert "not counted: 24 not research v2's (molt-transplant x16, molt-probe x6, molt-data, molt-pretrain)" in out
-    sq.write_text("\n".join([HEADER, *CLASS_NOT_V2, *v2_rows(4)]) + "\n")
-    assert gate.main(base) == 1 and "a fifth job" in capsys.readouterr().err
+    sq.write_text("\n".join([HEADER, *CLASS_NOT_V2, *v2_rows(8)]) + "\n")
+    assert gate.main(base) == 1 and "past the 8 places" in capsys.readouterr().err
 
 
 def test_a_class_job_that_isnt_v2s_doesnt_count_against_the_budget():

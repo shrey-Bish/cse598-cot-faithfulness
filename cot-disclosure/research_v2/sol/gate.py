@@ -1,8 +1,9 @@
 """Research v2's submission gate (docs/research_v2/COMPUTE.md), stdlib only (Python 3.6 on Sol), run before every
 sbatch, on the Mac or on Sol. It reads the user's live jobs from squeue's own listing and refuses, naming every reason:
   - an account not in research_v2/sol/accounts.conf, and grp_hdavulcu always (the lab account);
-  - a fifth job submitted (running or pending): Ritik, Dec 14 (it was 2 from Dec 13). The QoS class runs at most 2
-    of a user's jobs (max_jobs) and holds the rest pending, so up to 2 wait in the queue and start as others end;
+  - a ninth job submitted (running or pending): Ritik, Dec 22, question 28 (4 from Dec 14, 2 from Dec 13), so short
+    chunks can be chained. The QoS class runs at most 2 of a user's jobs (max_jobs) and holds the rest pending, so
+    up to 6 wait in the queue and start as others end;
   - a job name that doesn't start with "v2-" (research v2 submits and cancels only its own jobs);
   - more than the account's max_submit; a time limit over its max wall time; GPUs over its max; a job whose own
     GPU-minutes are over the account's running cap (it could never start). Running and queued jobs together may pass
@@ -37,7 +38,8 @@ HERE = Path(__file__).resolve().parent
 ACCOUNTS, LEDGER = HERE / "accounts.conf", HERE / "ledger.tsv"
 NEVER = {"grp_hdavulcu", "grp_davalcu"}
 TOTAL_CAP, METHOD_CAP = 800.0, 150.0
-MAX_SUBMITTED = 4      # Ritik, Dec 14: running + pending. The QoS's max_jobs (2) keeps the rest pending.
+MAX_SUBMITTED = 8      # Ritik, Dec 22 (question 28; 4 from Dec 14): running + pending. The QoS's max_jobs (2)
+                       # keeps the rest pending.
 PREFIX = "v2-"
 METHOD_LINES = {"M1", "M2", "M3", "M4", "M5"}  # capped before their validation verdicts (M5: F's amendment 3)
 COLUMNS = ("account", "partition", "qos", "gpu_run_min", "max_jobs", "max_submit", "max_wall_h", "max_gpus")
@@ -131,7 +133,7 @@ def refusals(account, line, gpus, hours, live, accounts, ledger, verdict_done=Fa
         why.append(f"the job name {name!r} doesn't start with {PREFIX!r}")
     n = len(live)
     if n + 1 > MAX_SUBMITTED:
-        why.append(f"a fifth job submitted ({n} live, running or pending; at most {MAX_SUBMITTED})")
+        why.append(f"a job past the {MAX_SUBMITTED} places ({n} live, running or pending)")
     if acc:
         if n + 1 > acc["max_submit"]:
             why.append(f"over {account}'s max_submit ({acc['max_submit']:g})")
