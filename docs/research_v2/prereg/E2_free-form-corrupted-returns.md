@@ -154,12 +154,12 @@ is a budget cut, on Ritik's order (F's amendment 2).**
   - reading (a) stays secondary, with no verdict. On Olmo it isn't reported, and that is said where it would be.
   - No other hypothesis, metric, sample size or reading rule changes. Ritik can reverse this before Phase 5.
 
-**5. Dec 22, 13:48 MST, before any E2 run: E2 on Sol is cut. A slim version on Voyager ("E2-lite") replaces it only if
+**5. Dec 22, 13:47 MST, before any E2 run: E2 on Sol is cut. A slim version on Voyager ("E2-lite") replaces it only if
 its runner is ready within a day (Ritik, Dec 22; STATE's questions 26 and 29).**
 
 - **Why: the calendar on Sol** (F's amendment 7). Voyager has no queue and costs no Sol GPU-hours.
 - **What is cut:** E2 as pre-registered, readings (a) and (b), with every Sol run.
-- **E2-lite, if its runner is written by Dec 23, 13:48:**
+- **E2-lite, if its runner is written by Dec 23, 13:47:**
   - **The contrast:** E1's role contrast (the wrong answer from the tool turn against the same answer from the user,
     plain style, no authority), on E2's drawn free-form items.
   - **The settings:** Voyager's two Qwen3 30B settings only.

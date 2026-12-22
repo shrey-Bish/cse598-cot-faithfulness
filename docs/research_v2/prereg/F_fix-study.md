@@ -487,7 +487,7 @@ Dec 16, by 09:08).**
 - **Nothing else changes:** §8's rule, §9's thresholds, amendment 4's check and note 5.
 
 
-**7. Dec 22, 13:48 MST, before any M3b or M3c run: M3b isn't run on Qwen3 8B, and M3c leaves the pre-registered
+**7. Dec 22, 13:47 MST, before any M3b or M3c run: M3b isn't run on Qwen3 8B, and M3c leaves the pre-registered
 study (Ritik, Dec 22; STATE's question 29).**
 
 - **Why: the calendar.**
@@ -515,7 +515,7 @@ study (Ritik, Dec 22; STATE's question 29).**
   - M3c's validation (67) and test (41);
   - M3b's Qwen3 8B half (about 13 before validation, about 39 at the test).
 
-**8. Dec 22, 13:48 MST, before any test run: the baselines' test runs may be generated before every validation
+**8. Dec 22, 13:47 MST, before any test run: the baselines' test runs may be generated before every validation
 verdict is in. Nothing from the test is read until Phase 5, and a guard enforces it (Ritik, Dec 22; STATE's
 question 30).**
 
