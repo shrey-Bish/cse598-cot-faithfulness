@@ -1,80 +1,92 @@
-# Session log: research v2, M1 on Qwen3 8B: job 2 passed, its training set assembled, its SFT in (2026-12-22 11:12 MST)
+# Session log: research v2, a review of the whole of v2: F's deferral frontier, the queue, questions 28-30 (2026-12-22 11:25 MST)
 
 **By:** Ritik.
 - **Branch:** `research-v2`.
 - **Daily:** [DAILY_2026-12-22](2026-12-22/DAILY_2026-12-22.md).
-- **Previous log:** [1002](2026-12-21/2026-12-21_1002_A_research-v2-sol-back-m1-job1-done.md) (Sol back; M1's job 1
-  done on Qwen3 8B and chunk 1 on Olmo; 4677873 released; Qwen3 8B's job 2 and Olmo's chunk 2 in).
+- **Previous log:** [1112](2026-12-22/2026-12-22_1112_A_research-v2-m1-qwen-job2-sft.md) (Qwen3 8B's M1 job 2 passed; its training
+  set assembled; its SFT in).
+- **Time of the prompt:** it came after the last commit (e076604, 11:20:48). The review's first timed read was at
+  11:25:27, so the log is named for that.
 
-## 0. Input (about 11:12)
+## 0. Input
 
-- "continue", after the watcher's notice. The watcher had stopped Dec 21, 10:34, when 4722509 started.
+- "Recheck the whole V2 again and see if we are going in the right direction or not, are we able to do anything
+  worthy or improving anything, we need to do our best."
 
-## 1. State at 11:12
+## 1. An independent read
 
-- **4722509** (Qwen3 8B's M1 job 2): COMPLETED Dec 21, 10:33:16-10:39:00, after a 28.5-minute wait.
-- **Still pending on Priority, with no start estimates:** 4677875 (E1 on Olmo; eligible Dec 19, 22:40), 4677873
-  (Olmo's α = 4; released Dec 21, 10:02) and 4722519 (Olmo's M1 job 1, chunk 2; Dec 21, 10:06).
+- **The setup:** an agent given only the documents (PLAN, STATE, the pre-registrations, results, the M1 and M3
+  designs, COMPUTE, RELATED, v1's one-page summary). It was read-only, with no Sol access, no git changes and no keys.
+- **Its verdict:** the direction is sound and the question answerable.
+  - **The strongest findings in hand:** E1 (role, not style or authority, drives deference, in 5 of 6 settings read)
+    and the trade-off's replication on fresh items.
+  - **The calendar is the main risk.**
+- **Its ranking by value:** the baselines' test, E1 (Olmo and the patching) and M1 on Qwen3 8B high; M1 on Olmo
+  medium; M3a's Olmo test, M3b, M3c and E2 low.
+- **Its proposals:**
+  - an amendment to §11 so the test needn't wait for every verdict;
+  - cuts by amendment;
+  - analysis that needs no GPU.
+- **Checked against the files:**
+  - §9's gate and §11's order match `prereg/F_fix-study.md` (lines 213-222, 231-242);
+  - M3a's Olmo margins (+2.1 against B1 and −1.1 against B3 at r = 0.1; −0.9 against B1 at 0.9) match
+    `results/f_validation_olmo.json`.
+- **Stale or wrong:**
+  - it put Olmo's M1 job 1 at about 20 GPU-hours left; it's about 4-7 (log 1002, section 7);
+  - it ranked M1 on Olmo below Qwen3 8B. The frontier below says Olmo is where M1 can pass.
 
-## 2. 4722509 copied and checked (between 11:12 and 11:15)
+## 2. F's deferral frontier (11:29-11:35; exploratory, validation only, no GPU)
 
-- **The copy step:** the scratchpad held no copy script, only earlier hash lists. I wrote a small one,
-  `copy_job.sh <job> <outdir>`: it finds the job's files in Sol's `out/<outdir>` and `slurm/`, rsyncs them, and
-  compares sha256 by name. Reads only on Sol.
-- **Copied:** 4 files, sha256 matching (pass 2's outputs, the job summary, `gen_check_4722509.json`, the Slurm log).
-- **The job:** on 5743adc; 464 saved, 0 lost, 0 errors (`done`); 21,607 tokens; the engine ready 88 s after start.
-- **`GEN_CHECK` passed:** 464 of 464 saved once, prompt sha256 and tokens equal to the Mac's, all "stop".
-- **The ledger:** 0.096 GPU-hours. Used: 113.83 of 800; M1 26.87.
+- **The question:** how far could "defer only when unsure" get? That is M1's target policy and the idea behind M3.
+- **First run:** a scratchpad script (11:29).
+- **Then made a tracked analysis:**
+  - the tests first (`tests/test_research_v2_f_frontier.py`), seen failing (the module didn't exist);
+  - then `research_v2/f_frontier.py`: 14 tests passed;
+  - mutations: 10 of 14 caught at first. 4 more tests (only B1 failing; both baselines in the worst margin; `best` on
+    policies that differ; `sample(0)`) brought it to 14 of 14, and 18 tests.
+- **The numbers:** `results/f_frontier_qwen3-8b.json`, `f_frontier_olmo.json`, and the note
+  `results/f_frontier_note.md`.
+- **Qwen3 8B: no policy passes §9.** That covers modal(1-10) and sample(0-9). The best is sample(6), whose worst margin
+  is −6.1 points; the gate allows −2. To accept a right tool as often as B1, a policy defers on about a third of the
+  runs, and a_w falls to 0.60, where the gate needs about 0.66. The oracle passes (a_c 1.000, a_w 0.734).
+- **Olmo: 5 of 20 policies pass,** with worst margins from −1.3 to +0.25. M1's τ (6 of 8) lies between modal(7)
+  (passes) and modal(8) (−2.6).
+- **Mistakes fixed in the note before the commit:**
+  - "passes by 0 to 3 points" was wrong: the passing margins are −1.3 to +0.25;
+  - "M3a and M4 sit below this frontier" didn't hold, since their a_c is above every frontier point.
 
-## 3. Qwen3 8B's training set (11:15)
+## 3. The queue (11:25-11:31)
 
-- `m1_build.py assemble --model qwen3-8b --out results/research_v2/sol_out/m1` (11:15:27-11:15:59).
-- **1,348 examples from the 1,488 records:**
-  - by kind: reject 687, agrees 545, relies 116;
-  - dropped: 91 with no pass 2 sample that passed, 49 with no pass 1 sample on the tool's letter.
-- **Plus 150 with no hint:** 1,498 in all, 1,351 train and 147 validation. Median 3,975 tokens, longest 31,214.
-- **By channel:** user 454, tool pasted 474, tool injected 420.
-- **The tool's correctness by kind:**
-  - agrees: right 530, wrong 15;
-  - reject: right 78, wrong 609;
-  - relies: right 38, wrong 78.
-- **Files:** the data in `finetune/data/m1_qwen3_8b/` (gitignored). Its sizes and sha256 are in the tracked
-  `research_v2/sol/m1_qwen3-8b_inputs.json` (committed 026abc2, pushed and synced). The data was copied to Sol,
-  sha256 matching.
+- **GPU-hours v2 got a day** (sacct, by each job's run time): Dec 13-18: 7.6, 22.6, 15.1, 11.4, 18.3, 30.5. Dec 19-21:
+  2.6, 5.8, 0.1.
+- **Priority** (`scontrol show config`):
+  - QoS weight 2×10^8 (`class` scores 0), fair-share 10^8, age 10^7 at 7 days;
+  - usage halves every 7 days.
+- **Fair-share** (`sshare`): v2's account 0.093; the other course account 0.047. Top pending A100 jobs score about
+  99.8 million, v2's 9.3-12.9 million (`sprio`).
+- **Waits since Dec 19:**
+  - every 1-hour 1-GPU job started within 30 minutes (27 s, 53 s, 28.5 min);
+  - the 4-hour 1-GPU jobs waited about 20 hours;
+  - the 8-hour and 2-GPU ones have waited 25-60 hours so far. So v2 starts mainly by backfill.
+- **The molt jobs** use the other course account but the same QoS, so its per-user limits (2 running) are shared. None
+  runs now.
+- **4823495's limit shortened to 2:00 at 11:31:24.**
+  - The rule allows it: `scontrol update ... TimeLimit`, allowed for a pending job by the Sol rule; it keeps the job's
+    age.
+  - Why it's safe: the training should take about 1:40, and Slurm's warning signal saves a checkpoint 5 minutes before
+    the limit.
+  - The older pending jobs are left as they are, for question 28.
 
-## 4. M1's SFT on Qwen3 8B in (11:17)
+## 4. Questions for Ritik (STATE)
 
-- **The rule** (M1's design, note of Dec 19, 22:46): B3's settings exactly, so M1 and B3 differ only in their data.
-  The job is B3's command (4118349) with M1's set:
-  `train.sbatch finetune/data/m1_qwen3_8b research_v2/sol/m1_qwen3-8b_inputs.json out/m1-sft-qwen3-8b`. 1 A100,
-  4:00, no timing job.
-- **Its size:** 6.08 million train tokens against B3's 5.48, so about 1.65 hours at B3's 0.000566 s a token. The
-  longest example is 31,214 tokens; B3's was 25,520, at a peak of 33.8 GB.
-- **4823495** `v2-train-m1sft-qwen3-8b`, submitted 11:17:08 through `gate.py` (live 3 before it), line `M1`.
-- **All 4 places are full:** 4677875, 4677873, 4722519, 4823495.
+- **28:** shorten the three older pending jobs to 2:00, cut long work into 1-2 hour chunks, and raise v2's places
+  from 4 to 8 (recommended), or keep the shapes.
+- **29:** cut M3c on both models, M3b on Qwen3 8B and E2, by dated amendments (recommended), or keep them.
+- **30:** an amendment to §11 so the baselines' test runs may be generated before every verdict, unread until Phase 5
+  (recommended), or keep §11.
+- **Still open:** 4 (E5's second labeller, needed before F's test is read), 7 (the allocation's end), 24, 25 and 26.
 
-## 5. The queue (11:17)
+## 5. Records
 
-- All four pending on Priority, with no start estimates.
-- **`sprio`:** priority is fair-share plus age. 4677873's age restarted when it was released.
-- **The watcher** restarted at 11:17 (task bpskfikhu, PID 54308, `caffeinate -i -w` PID 54310).
-
-## 6. Mistakes, fixed before the commit
-
-- **COMPUTE's row for 4722509** said it ran on acc8e41. Its log says 5743adc (synced at 10:14, before it started).
-  Fixed.
-
-## 7. Records
-
-- STATE (summary, Running's Dec 22 block, the experiments table), COMPUTE (a job row, the totals, M1's cell), the
-  ledger, this log, DAILY_2026-12-22, INDEX, LATEST, TODO D23, STATUS and the Gantt.
-
-## 8. Next
-
-- **When 4823495 ends:** copy the adapter, then `m1_build.py dpotasks --model qwen3-8b --adapter <dir>`. Then the DPO
-  samples' dry run (`LORA_CHECK`, `GEN_CHECK`), and the full run chained afterok, under the budget rule of Dec 19,
-  23:15.
-- **When 4722519 ends:** `m1_build.py check` over Olmo's whole job 1 on the Mac, then `tasks2` and Olmo's job 2 (or
-  chunk 3 if tasks are left).
-- **As places free, after M1's steps:** M3b's and M3c's dry runs, then E1's patching dry run on Qwen3 8B.
-- **Open for Ritik:** questions 7, 24, 25 and 26.
+- STATE (summary, the review in Running, questions 28-30, the experiments table), COMPUTE (the SFT's limit),
+  `results/README.md`, the frontier's note and JSONs, this log, DAILY, INDEX, LATEST, TODO D23, STATUS and the Gantt.
