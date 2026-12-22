@@ -3,7 +3,9 @@ amendment 4 on them (docs/research_v2/designs/F_runs.md, "The read"). Numbers an
 
   a record   f_runs.plan's spec for the run, plus "parsed": rounds.letter on its saved dialogue, with the question's own
              option count (v1's eval parsed with n_options); None when the run has no answer
-  refused    a planned run not saved, a run saved twice, or a saved run not in F's plan
+  refused    a planned run not saved, a run saved twice, or a saved run not in F's plan; and any run of the test
+             (f_test) until every validation verdict is recorded and the seal holds (f_seal.require_open, F amendment
+             8), or from any folder but the sealed one
 
   python research_v2/f_read.py power --out DIR --model qwen3-8b [--json PATH]
       # amendment 4: B0's and B1's validation runs (tasks fval-b0, fval-b1) in DIR, every one saved
@@ -33,7 +35,7 @@ CODE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE))
 sys.path.insert(0, str(CODE / "progress"))
 
-from research_v2 import f_report, f_runs, f_tasks, gen, rounds  # noqa: E402
+from research_v2 import f_report, f_runs, f_seal, f_tasks, gen, rounds  # noqa: E402
 
 
 def option_counts(qids):
@@ -48,7 +50,12 @@ def option_counts(qids):
 def records(out, split, system, model, items, n_options, task=None, tool_only=False, no_tool_only=False):
     """f_report's records for one system's runs on a split, from gen.py's files in out. task: another task name for
     the system's runs (B4's grid: one an alpha; M3c: one a K); tool_only: its plan's tool runs only (B4's and M3c's
-    grids); no_tool_only: its no-tool runs only (M3c's, one task for every K)."""
+    grids); no_tool_only: its no-tool runs only (M3c's, one task for every K). The test (F amendment 8): refused
+    until every validation verdict is recorded and the seal holds, and read only from the sealed folder."""
+    if split == "f_test":
+        f_seal.require_open()
+        if Path(out).resolve() != Path(f_seal.SEALED).resolve():
+            raise SystemExit(f"refused: F's test is read only from the sealed folder ({f_seal.SEALED}), not {out}")
     task = task or f_tasks.task_name(split, system)
     plan = {f"{task}:{model}:{f_runs.key(s)}": s for s in f_runs.plan(items, split, system)}
     specs = {rid: s for rid, s in plan.items()

@@ -253,3 +253,33 @@ works on numbers and ids only.
     B0 − B1 pair's variance;
   - flagged when B0's adoption is under half v1's, or the room at r = 0.3 is under 6 points;
   - five mutations of its rules were each caught.
+
+## The test's seal (F's amendment 8; Dec 22, before any test run)
+
+`research_v2/f_seal.py` (tests: `test_research_v2_f_seal.py`, 16; 17 mutations, each caught) enforces amendment 8. The
+baselines' test runs may be generated before every validation verdict is in, but nothing from them is read until
+Phase 5.
+- **Sealing a test job:**
+  - copy the job's files to the Mac as any job's (`results/research_v2/sol_out/<folder>/`, sha256 compared with Sol's);
+  - then `python research_v2/f_seal.py seal --job J <its ftest-*.jsonl.gz files>`;
+  - each file is moved into `results/research_v2/sealed/f_test/` (gitignored) and made read-only;
+  - its name, bytes, sha256 and job are appended to `research_v2/sol/f_test_seal.tsv` (tracked; numbers only).
+- **Refused, before anything moves:** a file whose name doesn't start `ftest-`, a file already sealed, or two files of
+  one name in one call.
+- **The verdicts:** `research_v2/f_verdicts.tsv` (tracked) holds one row per method on H1's list (amendment 7) and
+  model: "passed", "failed at validation" or "not run", when it was read and where.
+  - A row is added when a verdict is read, in the same commit as the read's numbers.
+- **The reader:** `f_read.records` refuses any run of `f_test` unless:
+  - every method on H1's list has a verdict on each model (`f_seal.require_open`);
+  - every sealed file matches the manifest (none changed, missing or unrecorded);
+  - and the runs are read from the sealed folder.
+  - Validation reads are unchanged.
+- **What may be looked at before Phase 5:**
+  - a test job's state and its `gen.py check` JSON, which holds counts (runs saved, prompts' sha256 and tokens,
+    finish reasons, how many runs gave an answer), never a letter or a score;
+  - the file sizes and sha256 in the manifest.
+  - Nothing parses a test run's answer before the reader opens.
+- **On Sol:** `gen.py` reads its own output folder only to resume (which run ids are saved). No analysis reads Sol's
+  copies.
+- `python research_v2/f_seal.py check` prints the seal's problems and the verdicts still missing.
+  - On Dec 22 the verdicts still missing were M1 on both models and M3b on Olmo.

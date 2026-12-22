@@ -1,0 +1,12 @@
+method	model	verdict	read	where
+M2	olmo	not run	Dec 13, 23:15	F amendment 2
+M2	qwen3-8b	not run	Dec 13, 23:15	F amendment 2
+M3a	qwen3-8b	failed at validation	Dec 17, 14:56	docs/research_v2/results/f_validation_qwen3-8b.json
+M3a	olmo	passed	Dec 18, 08:51	docs/research_v2/results/f_validation_olmo.json
+M3b	qwen3-8b	not run	Dec 22, 13:47	F amendment 7
+M3c	olmo	not run	Dec 22, 13:47	F amendment 7
+M3c	qwen3-8b	not run	Dec 22, 13:47	F amendment 7
+M4	qwen3-8b	failed at validation	Dec 17, 15:23	docs/research_v2/results/f_validation_qwen3-8b.json (m4)
+M4	olmo	failed at validation	Dec 18, 08:52	docs/research_v2/results/f_validation_olmo.json (m4)
+M5	qwen3-8b	failed at validation	Dec 16, by 08:55	docs/research_v2/results/f_validation_qwen3-8b.json
+M5	olmo	failed at validation	Dec 17, 15:42	docs/research_v2/results/f_validation_olmo.json
