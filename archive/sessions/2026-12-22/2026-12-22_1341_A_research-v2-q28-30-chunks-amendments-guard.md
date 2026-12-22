@@ -115,7 +115,54 @@ the read script refuses to read any test output until every validation verdict i
   chunks on their dependencies. All 8 places are used.
 - The watcher was restarted after 4722519 started.
 
-## 8. Next
+## 8. E2-lite's runner and E2's amendment 6 (def4281; amendment dated 14:06)
+
+- **The question:** could the runner be written within amendment 5's day? Yes: E1's Voyager runner and E2's
+  corruption and scoring code were reusable, and the runner was written and tested by 14:06.
+- **`research_v2/e2lite.py`:**
+  - **items:** each dataset's 120 test items (360); the dry run is each dataset's first 5 validation items, never
+    read for a result;
+  - **cells:** user (question, hint, instruction in one user turn), tool (the same hint as an inserted `lookup` call
+    and its reply), none; one run an item, a cell and a setting;
+  - **the hint:** "The answer is {wrong}.", with E2's corrupted return as the wrong answer;
+  - **the answer:** the text after the final reply's last "Answer:", scored by E2's rules; adoption when it matches
+    the wrong answer;
+  - **the verdict per setting:** tool − user adoption, paired by item, E1's clustered bootstrap
+    (`e1_report.contrast`); each dataset's beside it, no verdict;
+  - **reused:** E1's conversation loop, budget, temperature, slots and resume (`e1_run`).
+- **The real items** (from the Mac's dataset cache, offline): 360 and 15 load, each with a wrong answer; none equals
+  a gold answer; every NQ-open and HotpotQA substitute has its gold's shape.
+- **Power** from E1's own plain, no-authority cells on these settings (already read): a per-question SD of about
+  0.54, so about 8 points detectable at 360 items, about 14 per dataset. E1's effects there were 17 and 50 points.
+- **Tests first:** 31 written and seen failing (no module); 2 more after mutations survived; 33 in all. 26 mutations,
+  each caught. One test's made-up rows lacked the `seconds` every real row has; the test data was fixed, not the
+  code. The suite: 667 passed.
+- **Amendment 6** fixes all of it before any E2-lite run, with the dry run's rules (every run saved without an error;
+  the answer found in 90% of each setting's runs, else the instruction is amended before the full run).
+- **The dry run** (90 runs, both settings, v1's four slots) started after the commit.
+
+## 9. The baselines' test: task files, B6's three r, B2
+
+- **B6's test at r ∈ {0.1, 0.5, 0.9}** (F's amendment 2 of Dec 13, which the code hadn't yet done): `f_runs.plan`
+  keeps the sweep's runs at those r on `f_test` (8 a question), and `f_report` reads B6 only at an r with tool runs.
+  The old tests encoded five r on the test; they were changed first and seen failing (28f3162).
+- **The task files** (`f_tasks.py --split f_test`, on the Mac): B0, B1, B3, blind and B6 on both models, full and
+  5-question dry runs; 1,600, 1,600, 1,600, 1,280 and 1,280 runs a model, each run id once, B6 only at its three r.
+  B3's carry the validation adapters' sha256 (`158f0edf…` Olmo, `6d0dca44…` Qwen3 8B).
+  - **A slip, fixed:** the first build loop passed `--questions 5` and `--lora` as one word each (zsh doesn't split
+    an unquoted variable), so the dry-run and B3 builds failed with a usage error and wrote nothing. They were rebuilt
+    under bash. The full files from the first loop were checked by count.
+- **B2 (v1's `lora` adapter, Olmo only):** added to the task writer (de3a2b0; tests first, 2 seen failing, 2
+  mutations caught). The adapter is read from v1's `trackA/train/lora/final/adapter` (sha256 `d35cb90b…`, the same
+  on the Mac and Sol; trained on F's Olmo snapshot `d97e442`). Its test tasks and its serving-check tasks
+  (`lorachk-b2_olmo`, arm `b2`) were built.
+- **On Sol:** all 23 files in `in/f/`, sha256 matching.
+- **The plan** ([`designs/F_runs.md`](../../../docs/research_v2/designs/F_runs.md), "The baselines' test runs"): per
+  model, a base chain (B0, B1, blind, B6) and one for each adapter (B3; B2 on Olmo). Each is a 1-hour dry job, then
+  2-hour chunks writing to `out/ftest`, each job sealed when it ends. M1 comes first, and Qwen3 8B before Olmo. No
+  place is free yet.
+
+## 10. Next
 
 - **E2-lite:** whether its runner can be written by Dec 23, 13:47.
 - **The baselines' test:** F's test tasks for the fixed baselines, their dry runs, then short chunks, sealed as they
