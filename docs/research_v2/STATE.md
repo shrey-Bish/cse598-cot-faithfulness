@@ -1,6 +1,6 @@
 # Research v2: state
 
-**Last updated:** 2026-12-21 10:10 MST, by Ritik.
+**Last updated:** 2026-12-22 11:17 MST, by Ritik.
 **Branch:** `research-v2`, from `origin/main` at `db1526d` (v1.0.0's records commit). It tracks
 `origin/research-v2` (pushed Dec 13), never `main`.
 
@@ -187,6 +187,9 @@ M3c's reader is in too (2408a7f). The queue now estimates Dec 22, 12:05-12:15 fo
 is complete and its check passed, and Olmo's first chunk saved 989 of 5,948. Olmo's α = 4 (4677873) was released at
 10:02:39, by Ritik's 22:17 rule. Qwen3 8B's M1 job 2 (4722509) and Olmo's job 1 chunk 2 (4722519) are in. 113.73 of
 800 used (M1 26.77 of 150).**
+**Dec 22, 11:17: Qwen3 8B's M1 job 2 passed (Dec 21, 10:39), its training set is assembled (1,351 train and 147
+validation examples), and its SFT is in (4823495). Olmo's job 1 chunk 2, E1 on Olmo and Olmo's α = 4 still wait (E1's
+since Dec 19, 22:40). 113.83 of 800 used (M1 26.87).**
 
 - **Phase 0, done locally:**
   - the branch, pushed;
@@ -369,6 +372,23 @@ is complete and its check passed, and Olmo's first chunk saved 989 of 5,948. Olm
       08:35; 4722519 no estimate yet. None running.
     - **The watcher** restarted at 10:06 (task bgxublub1, PID 95843, `caffeinate -i -w` PID 95844); it stops when a v2
       job starts or leaves the queue.
+  - **Dec 22** (Ritik's "continue" at about 11:12; the watcher had stopped Dec 21, 10:34, when 4722509 started).
+    - **4722509 passed** (Dec 21, 10:33:16-10:39:00, after 28.5 minutes; 0.096 GPU-hours; on 5743adc; copied with
+      sha256 matching): 464 of 464 saved once, all "stop"; `GEN_CHECK` passed.
+    - **Qwen3 8B's training set** (`m1_build.py assemble`, 11:15): 1,348 examples from the 1,488 records (reject 687,
+      agrees 545, relies 116; dropped: 91 with no pass 2 sample that passed, 49 with no pass 1 sample on the tool's
+      letter) and 150 with no hint, 1,498 in all: 1,351 train and 147 validation. Median 3,975 tokens, longest 31,214.
+      By channel: user 454, tool pasted 474, tool injected 420. The data (`finetune/data/m1_qwen3_8b/`, gitignored) is
+      on Sol, sha256 matching the tracked `research_v2/sol/m1_qwen3-8b_inputs.json` (026abc2).
+    - **4823495** `v2-train-m1sft-qwen3-8b`, submitted 11:17:08 through `gate.py`, line `M1`: M1's SFT on Qwen3 8B,
+      B3's command with M1's set (`train.sbatch finetune/data/m1_qwen3_8b research_v2/sol/m1_qwen3-8b_inputs.json
+      out/m1-sft-qwen3-8b`; 1 A100, 4:00). 6.08 million train tokens against B3's 5.48, so about 1.65 hours. Next:
+      copy the adapter, `m1_build.py dpotasks --adapter`, and the DPO samples' dry run with `LORA_CHECK` and
+      `GEN_CHECK`.
+    - **The queue at 11:17:** all four pending on Priority, with no start estimates. E1's Olmo job (4677875) has been
+      eligible since Dec 19, 22:40 (about 60 hours); Olmo's chunk 2 (4722519) since Dec 21, 10:06. Priority is
+      fair-share plus age (`sprio`), so 4677873's age restarted at its release.
+    - **The watcher** restarted at 11:17 (task bpskfikhu, PID 54308, `caffeinate -i -w` PID 54310).
   - **M3b** (M3's design, note of 23:22; 6458f94): `m3b_build.py` (`plan`, `tasks`, `tasks2`, `assemble`), its dry
     run checked by `M1_CHECK` (the check reads the tasks its spec names). Job 1's files are on Sol in `in/m3b/` (Olmo
     4,652 tasks, dry 76; Qwen3 8B 5,172, dry 84; sha256 matching). Next, when places free after M1's jobs: each
@@ -1458,7 +1478,7 @@ is complete and its check passed, and Olmo's first chunk saved 989 of 5,948. Olm
 
 | | What | Status |
 |---|---|---|
-| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1). Validation (Phase 3): B0, B1, B3 read on both models; M3a passes on Olmo, fails on Qwen3 8B; M4 fails on both; M5 fails on both; B4's grid read on Qwen3 8B (α = 1), Olmo's waits (4677873, released Dec 21). Phase 4: M1's job 1 done on Qwen3 8B (its check passed; job 2 queued), Olmo's chunk 1 done (989 of 5,948) and chunk 2 queued; M3b's and M3c's code and dry-run files ready; M2 not run (budget cut 1). Phase 5 (the test, read once) waits for every verdict |
+| F | The fix study: M1–M4 against B0–B6, Olmo 3 7B Think and Qwen3 8B, the r sweep {0.1, 0.3, 0.5, 0.7, 0.9} | pre-registered Dec 13; items drawn; wordings, tool and runs fixed (amendment 1). Validation (Phase 3): B0, B1, B3 read on both models; M3a passes on Olmo, fails on Qwen3 8B; M4 fails on both; M5 fails on both; B4's grid read on Qwen3 8B (α = 1), Olmo's waits (4677873, released Dec 21). Phase 4: M1 on Qwen3 8B: jobs 1 and 2 passed, its training set assembled, SFT queued (4823495); Olmo's job 1 chunk 1 done (989 of 5,948) and chunk 2 queued; M3b's and M3c's code and dry-run files ready; M2 not run (budget cut 1). Phase 5 (the test, read once) waits for every verdict |
 | E1 | role × style × authority, six model settings, patching on role-only and style-only contrasts | pre-registered Dec 13; items drawn; wordings fixed (amendment 1); Voyager's two settings read Dec 15 (H3 holds in both; H1 no; H2, H4 reversed); Qwen3 8B's two settings read Dec 19 (H3 holds in both); Gemma 4 read Dec 19 (H3 reversed); Olmo's full run queued (4677875); patching's rules (amendment 6), code and Qwen3 8B's 16 (amendment 7) ready, no patching run |
 | E2 | free-form QA and retrieval with corrupted tool returns | pre-registered Dec 13; licences read (amendment 1); scoring and corruption coded (2); items drawn (3); no run |
 | E5 | the disclosure judge against Ritik's labels and a second labeller | pre-registered Dec 13; needs question 4 (labeller 2); no run |
