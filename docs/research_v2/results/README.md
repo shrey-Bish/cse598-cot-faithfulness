@@ -53,6 +53,11 @@ After each phase, this folder gets:
   - Regenerated again Dec 18, 08:52 with M4 (`f_read.py m4`) and its `m4` block: H4's tool-wrong AUROC 0.805, the
     cutoff tuned on these runs, the trigger rate 35.0%. M4 fails §9 (3.4 points below B3 at r = 0.1), so it is
     "failed at validation" on both models. Every other system's numbers are unchanged.
+- **F's deferral frontier (exploratory, not pre-registered; Dec 22):** [`f_frontier_note.md`](f_frontier_note.md), the
+  short note; [`f_frontier_qwen3-8b.json`](f_frontier_qwen3-8b.json), [`f_frontier_olmo.json`](f_frontier_olmo.json),
+  its numbers (`research_v2/f_frontier.py`, validation only). How far "defer only when unsure" could get, with
+  confidence from each question's 10 no-tool samples, against §9: no setting passes on Qwen3 8B (the best policy's worst
+  margin is −6.1 points; the gate allows −2), a narrow band passes on Olmo, and the oracle passes on both.
 - [`e1_voyager_dryrun.json`](e1_voyager_dryrun.json): E1's Voyager dry run, plumbing numbers only.
 - [`bench_olmo.json`](bench_olmo.json), [`bench_qwen3-8b.json`](bench_qwen3-8b.json): Phase 0's throughput bench on
   one A100 (tokens/s, tokens a run, per setting; Dec 13). PLAN §4 uses them.
