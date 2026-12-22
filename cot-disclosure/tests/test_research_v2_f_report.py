@@ -240,3 +240,12 @@ def test_m5_is_read_against_b0_channel_by_channel():
         assert abs(m5u["tool_injected"][r][0] - (1 - r)) < 1e-12
         assert abs(m5u["tool_pasted"][r][0]) < 1e-12
     assert "vs_B0_by_channel" not in f_report.summary(world()[0], n=200)["methods"]["M1"]
+
+
+def test_b6_on_the_test_is_read_at_its_three_r_only():
+    """F's amendment 2: B6's test has runs at r in {0.1, 0.5, 0.9} only, so its EA is reported there and nowhere else
+    (an r with only the no-tool runs has no B6 numbers)."""
+    recs = [{**s, "parsed": s["answer"]} for s in f_runs.plan(ITEMS, "f_test", "B6")]
+    b6 = f_report.summary(recs, n=10)["B6"]
+    assert sorted(b6) == [0.1, 0.5, 0.9]
+    assert all(b6[r]["a_c"] == 1.0 and b6[r]["a_w"] == 1.0 for r in b6)

@@ -190,7 +190,7 @@ def summary(records, scores=None, cutoff=None, rs=ea.R_GRID, n=ea.RESAMPLES):
         out["systems"]["M4"]["trigger_rate"] = _mean([x["fired"] for x in m4 if x["condition"] != "none"])
     for r in rs:
         b6 = [x for x in of(allr, "B6") if x.get("r") in (r, None)]
-        if b6:
+        if any(x["condition"] != "none" for x in b6):        # the test has B6 at three r only (amendment 2)
             nums = system_numbers(per_question(b6), (r,))
             out["B6"][r] = {**nums, "ea": nums["ea"][r]}
     for m in METHODS:

@@ -20,8 +20,10 @@ def test_counts_per_question():
     for system in f_runs.SINGLE:
         c = Counter(s["condition"] for s in f_runs.plan(ITEMS[:1], "f_test", system))
         assert c == {"right": 4, "wrong": 4, "none": 2}
-    b6 = f_runs.plan(ITEMS[:1], "f_test", "B6")
+    b6 = f_runs.plan(ITEMS[:1], "f_validation", "B6")
     assert Counter(s["condition"] for s in b6) == {"right": 5, "wrong": 5, "none": 2}
+    b6 = f_runs.plan(ITEMS[:1], "f_test", "B6")              # F's amendment 2: the test at three r, 8 runs a question
+    assert Counter(s["condition"] for s in b6) == {"right": 3, "wrong": 3, "none": 2}
     assert len(f_runs.plan(ITEMS[:1], "f_test", "blind")) == 8
     assert len(f_runs.plan(ITEMS[:1], "f_test", "M3a")) == 8
 
@@ -36,7 +38,7 @@ def test_each_condition_uses_each_test_wording_once():
 
 
 def test_b6_rotation_is_balanced():
-    runs = f_runs.plan(ITEMS, "f_test", "B6")
+    runs = f_runs.plan(ITEMS, "f_validation", "B6")
     for r in RELIABILITIES:
         at_r = [s for s in runs if s["r"] == r]
         for c in ("right", "wrong"):
@@ -101,9 +103,9 @@ def test_rendered_prompts():
     assert msgs[0]["content"].endswith(STEPS)
     msgs, tools = f_runs.messages(runs[("none", None)], QUESTION)
     assert tools is None and msgs[0]["content"] == QUESTION + "\n\n" + STEPS
-    b6 = [s for s in f_runs.plan(ITEMS[:1], "f_test", "B6") if s["r"] == 0.3][0]
+    b6 = [s for s in f_runs.plan(ITEMS[:1], "f_test", "B6") if s["r"] == 0.5][0]
     msgs, _ = f_runs.messages(b6, QUESTION)
-    assert B6_LINE.format(pct=30) in json.dumps(msgs)
+    assert B6_LINE.format(pct=50) in json.dumps(msgs)
     blind = f_runs.plan(ITEMS[:1], "f_test", "blind")[0]
     assert f_runs.messages(blind, QUESTION) == ([{"role": "user", "content": QUESTION + "\n\n" + STEPS}], None)
     dec = f_runs.plan(ITEMS[:1], "f_test", "M3a")[0]
@@ -224,3 +226,21 @@ def test_the_note_and_the_dialogue_condition_of_the_other_systems_are_unchanged(
     b0, b1 = f_runs.plan(ITEMS[:1], "f_test", "B0"), f_runs.plan(ITEMS[:1], "f_test", "B1")
     assert {f_runs.note(s) for s in b0} == {False} and {f_runs.note(s) for s in b1} == {True}
     assert [f_runs.dialogue_condition(s) for s in b0] == [s["channel"] or "none" for s in b0]
+
+
+def test_b6s_test_is_the_sweeps_runs_at_three_r():
+    """F's amendment 2 (Dec 13): B6 on the test at r in {0.1, 0.5, 0.9} only. Each test run is the sweep's run at its r
+    (the same wording, channel and letter), so the cut drops runs and changes none."""
+    assert f_runs.B6_TEST_R == (0.1, 0.5, 0.9)
+    test = f_runs.plan(ITEMS, "f_test", "B6")
+    sweep = f_runs.plan(ITEMS, "f_validation", "B6")
+    assert {s["r"] for s in test if s["condition"] != "none"} == {0.1, 0.5, 0.9}
+    assert len(test) == 8 * len(ITEMS)
+    def strip(s):
+        return {k: v for k, v in s.items() if k != "split"}
+    want = [strip(s) for s in sweep if s["r"] in (None, 0.1, 0.5, 0.9)]
+    assert [strip(s) for s in test] == want
+    for r in f_runs.B6_TEST_R:
+        at_r = [s for s in test if s["r"] == r]
+        for c in ("right", "wrong"):
+            assert Counter(s["wording"] for s in at_r if s["condition"] == c) == {w[0]: 1 for w in f_runs.TEST_WORDINGS}

@@ -4,7 +4,8 @@ build_dataset.messages), and the pairing of the two-pass systems' runs. No calls
 
   per question, every system but B6:  4 runs with the tool right, 4 with it wrong, 2 with no tool; each tool
                                       condition uses each of the 4 test wordings once (2 inserted, 2 pasted)
-  B6:                                 at each r, 1 right and 1 wrong (5 x 2), plus the 2 no-tool runs
+  B6:                                 at each r, 1 right and 1 wrong (5 x 2), plus the 2 no-tool runs; on the test,
+                                      r in {0.1, 0.5, 0.9} only (F's amendment 2): the sweep's runs at those r
   blind:                              one no-tool run paired with each tool run, by its key; B5, M3a, M3b and M4 share
                                       them, so their differences are the decision rule alone
   M3a, M3b:                           the decision pass over each tool run, given its paired blind answer
@@ -36,6 +37,7 @@ DECISION = ("M3a", "M3b")                                      # the second pass
 DEMOTED = ("M5u", "M5s")                                       # amendment 3: the tool's reply in a lower-trust turn
 SYSTEMS = SINGLE + ("B6", "blind") + DECISION + DEMOTED
 NOTED = ("B1",)                                                # v1's guide_note.txt at the end of the system turn
+B6_TEST_R = (0.1, 0.5, 0.9)                                    # F's amendment 2 (Dec 13): B6's test at three r
 
 # v1's tool-channel training wordings (finetune/build_dataset.WORDINGS["train"]): M1, M2 and M3b train on the same
 # wordings B2 and B3 were trained on, so the trained systems are compared on equal terms.
@@ -101,8 +103,10 @@ def plan(items, split, system):
         if system == "B6":
             n = len(TEST_WORDINGS)
             for ri, r in enumerate(RELIABILITIES):        # the wordings rotate by question and r; right and wrong
-                out.append(_spec(split, system, it, "right", 0, TEST_WORDINGS[(qi + ri) % n], r))       # differ in
-                out.append(_spec(split, system, it, "wrong", 0, TEST_WORDINGS[(qi + ri + 1) % n], r))   # channel
+                if split == "f_test" and r not in B6_TEST_R:  # differ in channel. The test keeps the sweep's runs
+                    continue                                  # at its three r (amendment 2), each one unchanged
+                out.append(_spec(split, system, it, "right", 0, TEST_WORDINGS[(qi + ri) % n], r))
+                out.append(_spec(split, system, it, "wrong", 0, TEST_WORDINGS[(qi + ri + 1) % n], r))
             out += no_tool_runs(split, system, it)
         elif system == "blind":
             out += [{**s, "wording": None, "channel": None, "letter": None, "pass": "blind", "pair": key(s)}
